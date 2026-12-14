@@ -3,6 +3,7 @@
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Logger,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -20,6 +21,8 @@ import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
@@ -34,6 +37,17 @@ export class AuthService {
     hashed: string,
   ): Promise<boolean> {
     return bcrypt.compare(plain, hashed);
+  }
+
+  /** Human label for the supplied identifier, for logs that never echo it. */
+  private identifierKind(dto: LoginDto): string {
+    if (dto.email?.trim()) return 'email';
+    if (dto.phone?.trim()) return 'phone number';
+    if (dto.employeeNumber?.trim()) return 'employee ID';
+    if (dto.studentNumber?.trim()) return 'student number';
+    if (dto.guardianNumber?.trim()) return 'guardian ID';
+    if (dto.staffNumber?.trim()) return 'staff ID';
+    return 'identifier';
   }
 
   /**
@@ -287,8 +301,16 @@ export class AuthService {
               )
             : dto.staffNumber
               ? await this.findUserByStaffNumber(dto.staffNumber, dto.tenantId)
-              : await this.prisma.user.findUnique({
-                  where: { email: dto.email },
+              : await this.prisma.user.findFirst({
+                  // Email is stored lower-cased at provisioning; match
+                  // case-insensitively and ignore stray whitespace so the same
+                  // account signs in however the address was typed or pasted.
+                  where: {
+                    email: {
+                      equals: dto.email?.trim().toLowerCase() ?? '',
+                      mode: 'insensitive',
+                    },
+                  },
                   include: {
                     memberships: {
                       where: { status: 'ACTIVE' },
@@ -302,12 +324,20 @@ export class AuthService {
                   },
                 });
 
-    if (!user || !user.passwordHash) {
+    if (!user) {
+      this.logger.warn(
+        `Login failed: no account for the supplied ${this.identifierKind(dto)}`,
+      );
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    if (!user.passwordHash) {
+      this.logger.warn(`Login failed: account ${user.id} has no password set`);
       throw new UnauthorizedException('Invalid credentials');
     }
 
     const valid = await this.comparePasswords(dto.password, user.passwordHash);
     if (!valid) {
+      this.logger.warn(`Login failed: wrong password for account ${user.id}`);
       throw new UnauthorizedException('Invalid credentials');
     }
 

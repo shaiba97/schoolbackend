@@ -304,6 +304,11 @@ export class PlatformProvisioningService {
   }
 
   private assertStrongPassword(password: string) {
+    if (password !== password.trim()) {
+      throw new BadRequestException(
+        'The administrator password cannot start or end with spaces',
+      );
+    }
     if (!password || password.length < 8) {
       throw new BadRequestException(
         'The administrator password must be at least 8 characters long',

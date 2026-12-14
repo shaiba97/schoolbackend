@@ -53,6 +53,7 @@ function build(
 ) {
   const user = {
     findUnique: jest.fn().mockResolvedValue(null),
+    findFirst: jest.fn().mockResolvedValue(null),
     findMany: jest.fn().mockResolvedValue(findManyResult),
     update: jest.fn().mockResolvedValue(undefined),
   };
@@ -380,7 +381,7 @@ describe('AuthService.login identifier rules', () => {
 
   it('keeps the email path working unchanged', async () => {
     const { service, user } = build();
-    user.findUnique.mockResolvedValue(
+    user.findFirst.mockResolvedValue(
       activeUser({ email: 'mazin@example.com' }),
     );
 
@@ -389,8 +390,29 @@ describe('AuthService.login identifier rules', () => {
       password: 'secret',
     });
 
-    expect(user.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { email: 'mazin@example.com' } }),
+    expect(user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { email: { equals: 'mazin@example.com', mode: 'insensitive' } },
+      }),
+    );
+    expect(result.user.email).toBe('mazin@example.com');
+  });
+
+  it('trims and matches the email case-insensitively', async () => {
+    const { service, user } = build();
+    user.findFirst.mockResolvedValue(
+      activeUser({ email: 'mazin@example.com' }),
+    );
+
+    const result = await service.login({
+      email: '  Mazin@Example.COM ',
+      password: 'secret',
+    });
+
+    expect(user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { email: { equals: 'mazin@example.com', mode: 'insensitive' } },
+      }),
     );
     expect(result.user.email).toBe('mazin@example.com');
   });
