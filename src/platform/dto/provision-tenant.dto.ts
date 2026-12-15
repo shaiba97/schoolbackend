@@ -14,7 +14,7 @@ import {
 
 import { MARKETS } from '../platform-markets';
 
-const MARKET_CODES = MARKETS.map((market) => market.code);
+const MARKET_CODES = MARKETS.map((market) => market.iso);
 
 /**
  * The school a super admin provisions.

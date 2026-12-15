@@ -3,6 +3,7 @@ import {
   isValidSlugFormat,
   normalizeSlug,
 } from '../common/onboarding/onboarding-rules';
+import { marketByIso } from '../platform/platform-markets';
 import {
   LEVEL_KEYS,
   SECONDARY_TYPES,
@@ -156,7 +157,7 @@ export function validateOnboardingPayload(
     errors.schoolType = 'Choose the school type';
   }
 
-  if (!/^[A-Z]{2}$/.test(input.countryCode)) {
+  if (!marketByIso(input.countryCode)) {
     errors.countryCode = 'Choose a country';
   }
 

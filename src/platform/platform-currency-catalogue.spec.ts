@@ -1,3 +1,4 @@
+import { MARKETS } from './platform-markets';
 import {
   BASE_CURRENCY,
   CURRENCY_CATALOGUE,
@@ -8,16 +9,55 @@ describe('CURRENCY_CATALOGUE', () => {
   it('covers the base currency and every supported market', () => {
     expect([...CURRENCY_CATALOGUE.map((currency) => currency.code)].sort()).toEqual([
       'AED',
+      'AOA',
       'BHD',
+      'BIF',
+      'BWP',
+      'CDF',
+      'CVE',
+      'DJF',
+      'DZD',
       'EGP',
+      'ERN',
+      'ETB',
       'EUR',
-      'IQD',
+      'GHS',
+      'GMD',
+      'GNF',
+      'KES',
+      'KMF',
       'KWD',
+      'LRD',
+      'LSL',
+      'LYD',
+      'MAD',
+      'MGA',
+      'MRU',
+      'MUR',
+      'MWK',
+      'MZN',
+      'NAD',
+      'NGN',
       'OMR',
       'QAR',
+      'RWF',
       'SAR',
+      'SCR',
       'SDG',
+      'SLE',
+      'SOS',
+      'SSP',
+      'STN',
+      'SZL',
+      'TND',
+      'TZS',
+      'UGX',
       'USD',
+      'XAF',
+      'XOF',
+      'ZAR',
+      'ZMW',
+      'ZWG',
     ]);
   });
 
@@ -32,14 +72,29 @@ describe('CURRENCY_CATALOGUE', () => {
     }
   });
 
-  it('gives every market currency a country', () => {
-    // The base currency and the euro span more than one market, so they
-    // carry no country of their own.
-    const multiCountry = [BASE_CURRENCY, 'EUR'];
+  it('gives every single-market currency a country', () => {
+    // The base currency, the euro and the two CFA francs span more than one
+    // market, so they carry no country of their own.
+    const multiCountry = [BASE_CURRENCY, 'EUR', 'XOF', 'XAF'];
     for (const currency of CURRENCY_CATALOGUE) {
-      if (multiCountry.includes(currency.code)) continue;
+      if (multiCountry.includes(currency.code)) {
+        expect(currency.countryCode).toBeNull();
+        continue;
+      }
       expect(currency.countryCode).toMatch(/^[A-Z]{2}$/);
     }
+  });
+
+  it('names exactly the currencies the markets bill in', () => {
+    const marketCurrencies = new Set(
+      MARKETS.map((market) => market.currency.code),
+    );
+    const otherCurrencies = CURRENCY_CATALOGUE.map((currency) => currency.code).filter(
+      (code) => !marketCurrencies.has(code),
+    );
+    // USD and EUR are the two currencies the platform can price in that no
+    // market in the list bills in.
+    expect(otherCurrencies.sort()).toEqual(['EUR', 'USD']);
   });
 
   it('never repeats a currency code', () => {

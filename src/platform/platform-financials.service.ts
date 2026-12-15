@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { marketByIso, marketsOfCurrency } from './platform-markets';
 import {
   monthlyEquivalent,
   termTotal,
@@ -68,7 +69,12 @@ export class PlatformFinancialsService {
     const [rates, payments, expenses] = await Promise.all([
       this.rates(),
       this.prisma.platformPayment.findMany({
-        select: { amount: true, currency: true, paidAt: true },
+        select: {
+          amount: true,
+          currency: true,
+          paidAt: true,
+          tenant: { select: { countryCode: true } },
+        },
       }),
       this.prisma.platformExpense.findMany({
         select: {
@@ -97,13 +103,21 @@ export class PlatformFinancialsService {
         continue;
       }
       revenue += amount / rate;
-      const country = this.countryOfCurrency(payment.currency, rates);
-      if (country) {
-        incomeByCountry.set(
-          country,
-          (incomeByCountry.get(country) ?? 0) + amount,
-        );
-      }
+      // Money belongs to the country of the school that paid it. A currency
+      // whose area crosses borders (the CFA francs) cannot name a country on
+      // its own, so the tenant supplies it and the currency's own country is
+      // only a fallback for tenants with no country recorded.
+      const country =
+        payment.tenant?.countryCode ??
+        this.singleCountryOfCurrency(payment.currency, rates);
+      if (!country) continue;
+      // Only money in the country's own currency is comparable with its
+      // costs; a payment in another currency stays in the totals alone.
+      if (this.currencyOfCountry(country, rates) !== payment.currency) continue;
+      incomeByCountry.set(
+        country,
+        (incomeByCountry.get(country) ?? 0) + amount,
+      );
     }
 
     let totalExpenses = 0;
@@ -118,6 +132,13 @@ export class PlatformFinancialsService {
       }
       totalExpenses += amount / rate;
       if (expense.countryCode) {
+        // A cost counts against a market only when it was paid in that
+        // market's currency; otherwise the row would add dollars to dinars.
+        if (
+          this.currencyOfCountry(expense.countryCode, rates) !== expense.currency
+        ) {
+          continue;
+        }
         expenseByCountry.set(
           expense.countryCode,
           (expenseByCountry.get(expense.countryCode) ?? 0) + amount,
@@ -126,22 +147,18 @@ export class PlatformFinancialsService {
     }
 
     const countryCodes = [
-      ...new Set(
-        rates
-          .map((rate) => rate.countryCode)
-          .filter((code): code is string => Boolean(code)),
-      ),
+      ...new Set([...incomeByCountry.keys(), ...expenseByCountry.keys()]),
     ].sort();
 
     const countries = countryCodes.map((countryCode) => {
       const localIncome = incomeByCountry.get(countryCode) ?? 0;
       const localExpenses = expenseByCountry.get(countryCode) ?? 0;
       const localNet = localIncome - localExpenses;
-      const currency =
-        rates.find((rate) => rate.countryCode === countryCode)?.code ?? 'USD';
+      const currency = this.currencyOfCountry(countryCode, rates) ?? 'USD';
       const rate = rateOf(currency) ?? 1;
       return {
         countryCode,
+        countryName: marketByIso(countryCode)?.country.en ?? countryCode,
         currency,
         rateToUsd: rate,
         localIncome: round2(localIncome),
@@ -647,7 +664,31 @@ export class PlatformFinancialsService {
     return rows.map((row) => ({ ...row, rateToUsd: Number(row.rateToUsd) }));
   }
 
-  private countryOfCurrency(currency: string, rates: RateRow[]): string | null {
+  /**
+   * The currency a country bills in: the market catalogue is the source of
+   * truth, and the rate table is only consulted for a country the catalogue
+   * no longer lists (a school left in a retired market).
+   */
+  private currencyOfCountry(
+    countryCode: string,
+    rates: RateRow[],
+  ): string | null {
+    const market = marketByIso(countryCode);
+    if (market) return market.currency.code;
+    return rates.find((rate) => rate.countryCode === countryCode)?.code ?? null;
+  }
+
+  /**
+   * The country a currency can name on its own, or null when its area spans
+   * more than one market (the CFA francs, the euro, the dollar).
+   */
+  private singleCountryOfCurrency(
+    currency: string,
+    rates: RateRow[],
+  ): string | null {
+    const markets = marketsOfCurrency(currency);
+    if (markets.length === 1) return markets[0].iso;
+    if (markets.length > 1) return null;
     return rates.find((rate) => rate.code === currency)?.countryCode ?? null;
   }
 
