@@ -33,6 +33,7 @@ import { TransportModule } from './transport/transport.module';
 import { PlatformModule } from './platform/platform.module';
 import { SchoolAdminModule } from './school-admin/school-admin.module';
 import { PublicInquiriesModule } from './public-inquiries/public-inquiries.module';
+import { PublicOnboardingModule } from './public-onboarding/public-onboarding.module';
 import { SupportContactsModule } from './support-contacts/support-contacts.module';
 
 @Module({
@@ -72,6 +73,7 @@ import { SupportContactsModule } from './support-contacts/support-contacts.modul
     PlatformModule,
     SchoolAdminModule,
     PublicInquiriesModule,
+    PublicOnboardingModule,
     SupportContactsModule,
   ],
   controllers: [AppController],

@@ -1,12 +1,19 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PortalModule } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import {
+  assertStrongPassword,
+  nextStaffNumber,
+  slugify,
+} from '../common/onboarding/onboarding-rules';
+import {
+  ALL_MODULES,
+  DEFAULT_FEATURE_FLAGS,
+} from '../common/onboarding/tenant-defaults';
 import { PrismaService } from '../prisma/prisma.service';
 import type { PlatformActor } from './platform-tenants.service';
 import { marketDefaults } from './platform-markets';
@@ -26,26 +33,6 @@ export type ProvisionTenantInput = {
   years?: number;
   studentCount?: number;
 };
-
-/** Feature flags a freshly provisioned school starts from, all off. */
-const DEFAULT_FEATURE_FLAGS: Record<string, boolean> = {
-  'portal.transport.tracking': false,
-  'notifications.whatsapp': false,
-  'compliance.vat': false,
-  'payments.bankak': false,
-  'payments.mada_knet': false,
-};
-
-const ALL_MODULES: PortalModule[] = [
-  'ADMIN',
-  'ACADEMIC',
-  'FINANCIAL',
-  'TEACHER',
-  'GUARDIAN',
-  'STUDENT',
-  'TRANSPORT',
-  'RECEPTION',
-];
 
 /**
  * Provisions a new school in one transaction: tenant, administrator account
@@ -69,7 +56,7 @@ export class PlatformProvisioningService {
       throw new ForbiddenException('This action requires super admin access');
     }
 
-    this.assertStrongPassword(input.adminPassword);
+    assertStrongPassword(input.adminPassword);
 
     const name = input.name.trim();
     const nameAr = input.nameAr?.trim() || null;
@@ -125,7 +112,7 @@ export class PlatformProvisioningService {
           firstName: adminFirstName || 'Administrator',
           lastName: adminLastName,
           phone: input.adminPhone?.trim(),
-          staffNumber: await this.nextStaffNumber(tx),
+          staffNumber: await nextStaffNumber(tx),
           passwordHash,
         },
       });
@@ -264,7 +251,7 @@ export class PlatformProvisioningService {
    * rather than a conflict.
    */
   private async uniqueSlug(tx: any, name: string): Promise<string> {
-    const base = this.slugify(name) || 'school';
+    const base = slugify(name) || 'school';
     const taken = new Set(
       (
         await tx.tenant.findMany({
@@ -278,53 +265,5 @@ export class PlatformProvisioningService {
     let suffix = 2;
     while (taken.has(`${base}-${suffix}`)) suffix += 1;
     return `${base}-${suffix}`;
-  }
-
-  /**
-   * Staff IDs for school administrators: STF plus a sequence, walked forward
-   * while the number is taken so a deletion never hands out a live ID.
-   */
-  private async nextStaffNumber(tx: any): Promise<string> {
-    const prefix = 'STF';
-    const existing = await tx.user.findMany({
-      where: { staffNumber: { startsWith: prefix } },
-      select: { staffNumber: true },
-    });
-    const taken = new Set(
-      existing
-        .map((row: { staffNumber: string | null }) => row.staffNumber)
-        .filter((value): value is string => Boolean(value)),
-    );
-
-    let sequence = taken.size + 1;
-    while (taken.has(`${prefix}${String(sequence).padStart(3, '0')}`)) {
-      sequence += 1;
-    }
-    return `${prefix}${String(sequence).padStart(3, '0')}`;
-  }
-
-  private assertStrongPassword(password: string) {
-    if (password !== password.trim()) {
-      throw new BadRequestException(
-        'The administrator password cannot start or end with spaces',
-      );
-    }
-    if (!password || password.length < 8) {
-      throw new BadRequestException(
-        'The administrator password must be at least 8 characters long',
-      );
-    }
-    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-      throw new BadRequestException(
-        'The administrator password must contain a letter and a number',
-      );
-    }
-  }
-
-  private slugify(name: string) {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
   }
 }

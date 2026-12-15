@@ -20,6 +20,14 @@ enum TenantStatus {
   @@map("tenant_status")
 }
 
+enum SchoolType {
+  PUBLIC
+  PRIVATE
+  INTERNATIONAL
+
+  @@map("school_type")
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -331,8 +339,12 @@ model Tenant {
   email String? @db.VarChar(320)
   phone String? @db.VarChar(30)
 
-  logoUrl    String? @map("logo_url")
-  websiteUrl String? @map("website_url")
+  logoUrl        String?    @map("logo_url")
+  websiteUrl     String?    @map("website_url")
+  schoolType     SchoolType? @map("school_type")
+  addressLine    String?    @map("address_line") @db.VarChar(200)
+  city           String?    @db.VarChar(100)
+  registrationNo String?    @map("registration_no") @db.VarChar(60)
 
   countryCode  String? @map("country_code") @db.Char(2)
   currencyCode String  @default("SDG") @map("currency_code") @db.Char(3)
@@ -441,6 +453,11 @@ model Tenant {
   impersonations   ImpersonationSession[]
   platformBackups  PlatformBackup[]
   platformPayments PlatformPayment[]
+
+  academicProfile    TenantAcademicProfile?
+  grades             TenantGrade[]
+  tracks             TenantTrack[]
+  onboardingRequests OnboardingRequest[]
 
   @@index([status])
   @@map("tenants")
@@ -3244,4 +3261,92 @@ model SupportContact {
   @@unique([region, contact])
   @@index([region])
   @@map("support_contacts")
+}
+
+// ---------------------------------------------------------------------------
+// SELF-SERVE ONBOARDING
+// ---------------------------------------------------------------------------
+
+// The academic shape a school picked during self-serve onboarding. It is kept
+// beside the existing Sudan-style classes (EducationLevel/SchoolClassGrade)
+// rather than replacing them, because the academic portal still reads those.
+model TenantAcademicProfile {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @unique @map("tenant_id") @db.Uuid
+
+  // Free-form level keys chosen in the wizard (e.g. KINDERGARTEN, PRIMARY,
+  // SECONDARY, UNIVERSITY, COURSE_CENTER). Kept as strings so the catalogue
+  // can grow without a migration.
+  levels         String[] @default([])
+  secondaryTypes String[] @default([]) @map("secondary_types")
+
+  // { "PRIMARY": 6, "SECONDARY": 3 } - how many grades each graded level has.
+  gradeCounts Json @default("{}") @map("grade_counts")
+
+  // First secondary grade that splits into tracks, or null when untracked.
+  trackStartGrade Int? @map("track_start_grade")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_academic_profiles")
+}
+
+model TenantGrade {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  level       String @db.VarChar(30)
+  gradeNumber Int    @map("grade_number")
+  nameEn      String @map("name_en") @db.VarChar(80)
+  nameAr      String @map("name_ar") @db.VarChar(80)
+  sortOrder   Int    @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, level, gradeNumber])
+  @@index([tenantId, sortOrder])
+  @@map("tenant_grades")
+}
+
+model TenantTrack {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  nameEn String @map("name_en") @db.VarChar(80)
+  nameAr String @map("name_ar") @db.VarChar(80)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, nameAr])
+  @@map("tenant_tracks")
+}
+
+// Idempotency ledger for the public onboarding endpoint. A retried request with
+// the same Idempotency-Key returns the stored response instead of provisioning
+// a second school.
+model OnboardingRequest {
+  id             String @id @default(uuid()) @db.Uuid
+  idempotencyKey String @unique @map("idempotency_key") @db.VarChar(120)
+  requestHash    String @map("request_hash") @db.VarChar(64)
+
+  status String @default("PENDING") @db.VarChar(20)
+
+  tenantId String? @map("tenant_id") @db.Uuid
+
+  responseJson Json? @map("response_json")
+
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@map("onboarding_requests")
 }
