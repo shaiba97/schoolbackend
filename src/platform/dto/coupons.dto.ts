@@ -53,6 +53,19 @@ export class CreateCouponDto {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsUUID()
+  partnerId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  partnerCommissionPercent?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
   @MaxLength(40)
   region?: string;
@@ -101,6 +114,19 @@ export class UpdateCouponDto {
   @IsOptional()
   @IsUUID()
   planId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  partnerId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  partnerCommissionPercent?: number | null;
 
   @ApiPropertyOptional()
   @IsOptional()

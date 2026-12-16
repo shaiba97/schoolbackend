@@ -3187,6 +3187,12 @@ model PlatformCoupon {
   planId     String? @map("plan_id") @db.Uuid
   region     String? @db.VarChar(40)
 
+  // Optional partner attribution: a coupon can be handed to a partner so
+  // that each successful (paid) redemption earns them a commission while the
+  // school still receives the discount.
+  partnerId               String?  @map("partner_id") @db.Uuid
+  partnerCommissionPercent Decimal? @map("partner_commission_percent") @db.Decimal(5, 2)
+
   status         CouponStatus @default(ACTIVE)
   redemptions    Int          @default(0)
   maxRedemptions Int?         @map("max_redemptions")
@@ -3197,7 +3203,8 @@ model PlatformCoupon {
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   createdBy PlatformAdmin @relation("PlatformCouponAuthor", fields: [createdById], references: [id], onDelete: Restrict)
-  plan      PlatformPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  plan      PlatformPlan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
+  partner   PlatformPartner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([code])
@@ -3220,6 +3227,8 @@ model PlatformPartner {
   updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   createdBy PlatformAdmin @relation("PlatformPartnerAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  coupons PlatformCoupon[]
 
   @@index([status])
   @@map("platform_partners")

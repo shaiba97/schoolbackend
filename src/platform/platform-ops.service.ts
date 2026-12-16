@@ -254,7 +254,10 @@ export class PlatformOpsService {
   async listCoupons() {
     const rows = await this.prisma.platformCoupon.findMany({
       orderBy: { createdAt: 'desc' },
-      include: { plan: { select: { id: true, name: true, code: true } } },
+      include: {
+        plan: { select: { id: true, name: true, code: true } },
+        partner: { select: { id: true, name: true } },
+      },
     });
     return rows.map((r) => ({
       id: r.id,
@@ -265,6 +268,11 @@ export class PlatformOpsService {
       scopeLabel: r.scopeLabel,
       planId: r.planId,
       planName: r.plan?.name ?? null,
+      partnerId: r.partnerId,
+      partnerName: r.partner?.name ?? null,
+      partnerCommissionPercent: r.partnerCommissionPercent
+        ? Number(r.partnerCommissionPercent)
+        : null,
       region: r.region,
       status: r.status === 'ACTIVE' ? 'active' : r.status === 'PAUSED' ? 'paused' : 'expired',
       redemptions: r.redemptions,
@@ -286,6 +294,8 @@ export class PlatformOpsService {
         scope: input.scope,
         scopeLabel: input.scopeLabel?.trim() ?? null,
         planId: input.planId ?? null,
+        partnerId: input.partnerId ?? null,
+        partnerCommissionPercent: input.partnerCommissionPercent ?? null,
         region: input.region ?? null,
         maxRedemptions: input.maxRedemptions ?? null,
         expiresAt: input.expiresAt ?? null,
@@ -318,6 +328,9 @@ export class PlatformOpsService {
     if (input.value !== undefined) data.value = input.value;
     if (input.scope !== undefined) data.scope = input.scope;
     if (input.planId !== undefined) data.planId = input.planId;
+    if (input.partnerId !== undefined) data.partnerId = input.partnerId;
+    if (input.partnerCommissionPercent !== undefined)
+      data.partnerCommissionPercent = input.partnerCommissionPercent;
     if (input.region !== undefined) data.region = input.region;
     if (input.maxRedemptions !== undefined) data.maxRedemptions = input.maxRedemptions;
     if (input.expiresAt !== undefined) data.expiresAt = input.expiresAt;
