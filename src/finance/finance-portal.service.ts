@@ -1064,6 +1064,46 @@ export class FinancePortalService {
     });
   }
 
+  // POST /fees/assign-class — link every active student in a class to a fee structure.
+  async assignFeeStructureToClass(tenantId: string, dto: { feeStructureId: string; classId: string }) {
+    return this.prisma.withTenant(tenantId, async (tx) => {
+      const structure = await tx.feeStructure.findFirst({
+        where: { id: dto.feeStructureId, tenantId },
+        include: { installments: { orderBy: { installmentNo: 'asc' } } },
+      });
+      if (!structure) throw new NotFoundException('Fee structure not found');
+      const schoolClass = await tx.schoolClass.findFirst({ where: { id: dto.classId, tenantId } });
+      if (!schoolClass) throw new NotFoundException('Class not found');
+      const year = await this.latestAcademicYear(tx, tenantId);
+      const enrollments = await tx.studentEnrollment.findMany({
+        where: { tenantId, classId: dto.classId, academicYearId: year.id, status: 'ACTIVE' },
+      });
+      const totalFee = num(structure.tuitionFee) + num(structure.registrationFee);
+      let assigned = 0;
+      for (const e of enrollments) {
+        const existing = await tx.studentFeeStructure.findFirst({
+          where: { tenantId, academicYearId: year.id, studentId: e.studentId },
+        });
+        const data = {
+          tenantId,
+          studentId: e.studentId,
+          academicYearId: year.id,
+          feeStructureId: structure.id,
+          classId: dto.classId,
+          totalFee,
+          currencyCode: structure.currencyCode,
+        };
+        if (existing) {
+          await tx.studentFeeStructure.update({ where: { id: existing.id }, data });
+        } else {
+          await tx.studentFeeStructure.create({ data });
+        }
+        assigned++;
+      }
+      return { assigned, classId: dto.classId, feeStructureId: structure.id };
+    });
+  }
+
   // POST /fees/assign — link a student to a fee structure (explicit assignment).
   async assignFeeStructure(tenantId: string, dto: { studentId: string; feeStructureId: string; classId?: string }) {
     return this.prisma.withTenant(tenantId, async (tx) => {

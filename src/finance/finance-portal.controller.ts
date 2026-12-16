@@ -85,6 +85,15 @@ export class FinancePortalController {
     return this.service.assignFeeStructure(t, dto);
   }
 
+  @Post('fees/assign-class')
+  @Roles(...WRITE)
+  assignFeeStructureToClass(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: { feeStructureId: string; classId: string },
+  ) {
+    return this.service.assignFeeStructureToClass(t, dto);
+  }
+
   @Get('fees/classes')
   @Roles(...READ)
   listAssignableClasses(@CurrentTenant('tenantId') t: string) {
