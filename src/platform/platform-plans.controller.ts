@@ -100,6 +100,21 @@ export class PlatformPlansController {
     return this.platformPlansService.upgrade(tenantId, dto, platformActor(request));
   }
 
+  @Get('upgrade-requests')
+  upgradeRequests() {
+    return this.platformPlansService.listUpgradeRequests();
+  }
+
+  @Post('upgrade-requests/:id/approve')
+  @UseGuards(PlatformRoleGuard)
+  @PlatformRoles('SUPER_ADMIN')
+  approveUpgradeRequest(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: Request,
+  ) {
+    return this.platformPlansService.approveUpgradeRequest(id, platformActor(request));
+  }
+
   @Post('expiration-audit')
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN')

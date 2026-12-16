@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -778,6 +779,137 @@ export class PlatformPlansService {
       features: (plan.features ?? {}) as Record<string, boolean | number | string>,
       isActive: plan.isActive,
     };
+  }
+
+  // ---- Upgrade requests (school-initiated tier change requests) ----
+  async listUpgradeRequests() {
+    const rows = await this.prisma.platformAuditLog.findMany({
+      where: { action: 'tenant.tier_change_requested' },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    const pending = rows.filter((row) => {
+      const values = (row.newValues ?? {}) as Record<string, unknown>;
+      return !values.approvedAt && !values.rejectedAt;
+    });
+
+    const tenantIds = [
+      ...new Set(pending.map((row) => row.tenantId).filter(Boolean)),
+    ] as string[];
+    const planIds = [
+      ...new Set(
+        pending
+          .map((row) => (row.newValues as Record<string, unknown>)?.requestedPlanId)
+          .filter(Boolean),
+      ),
+    ] as string[];
+
+    const [tenants, plans] = await Promise.all([
+      tenantIds.length
+        ? this.prisma.tenant.findMany({
+            where: { id: { in: tenantIds } },
+            select: { id: true, name: true, slug: true },
+          })
+        : Promise.resolve([]),
+      planIds.length
+        ? this.prisma.platformPlan.findMany({
+            where: { id: { in: planIds } },
+            select: { id: true, code: true, name: true },
+          })
+        : Promise.resolve([]),
+    ]);
+    const tenantMap = new Map<string, (typeof tenants)[number]>(
+      tenants.map((t) => [t.id, t] as [string, (typeof tenants)[number]]),
+    );
+    const planMap = new Map<string, (typeof plans)[number]>(
+      plans.map((p) => [p.id, p] as [string, (typeof plans)[number]]),
+    );
+
+    return pending.map((row) => {
+      const values = (row.newValues ?? {}) as Record<string, unknown>;
+      const tenant = row.tenantId ? tenantMap.get(row.tenantId) : null;
+      const plan = values.requestedPlanId
+        ? planMap.get(String(values.requestedPlanId))
+        : null;
+      return {
+        id: row.id,
+        tenantId: row.tenantId,
+        tenantName: tenant?.name ?? null,
+        tenantSlug: tenant?.slug ?? null,
+        requestedPlanId: values.requestedPlanId ?? null,
+        requestedPlanCode: values.requestedPlan ?? plan?.code ?? null,
+        requestedPlanName: plan?.name ?? null,
+        requestedYears: values.requestedYears ?? null,
+        requestedYearlyPrice: values.requestedYearlyPrice ?? null,
+        requestedMonthlyPrice: values.requestedMonthlyPrice ?? null,
+        requestedTermTotal: values.requestedTermTotal ?? null,
+        note: values.note ?? null,
+        requestedBy: values.requestedBy ?? null,
+        requestedAt: row.createdAt,
+      };
+    });
+  }
+
+  async approveUpgradeRequest(requestId: string, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('This action requires super admin access');
+    }
+    const row = await this.prisma.platformAuditLog.findUnique({
+      where: { id: requestId },
+    });
+    if (!row || row.action !== 'tenant.tier_change_requested') {
+      throw new NotFoundException('Upgrade request not found');
+    }
+    const values = (row.newValues ?? {}) as Record<string, unknown>;
+    if (values.approvedAt || values.rejectedAt) {
+      throw new BadRequestException('This request has already been handled');
+    }
+    const tenantId = row.tenantId;
+    const planId = values.requestedPlanId
+      ? String(values.requestedPlanId)
+      : null;
+    if (!tenantId || !planId) {
+      throw new BadRequestException('The request is missing tenant or plan data');
+    }
+    const years =
+      typeof values.requestedYears === 'number' ? values.requestedYears : 1;
+    const yearlyPrice =
+      typeof values.requestedYearlyPrice === 'number'
+        ? values.requestedYearlyPrice
+        : undefined;
+
+    const result = await this.upgrade(
+      tenantId,
+      { planId, years, yearlyPrice },
+      actor,
+    );
+
+    const updatedValues = {
+      ...values,
+      approvedAt: new Date().toISOString(),
+      approvedBy: actor.id,
+      approvedLicenseId: result.licenseId,
+    };
+    await this.prisma.platformAuditLog.update({
+      where: { id: requestId },
+      data: { newValues: updatedValues as never },
+    });
+
+    await this.audit(actor, {
+      action: 'platform.subscription.upgrade_approved',
+      entityType: 'tenant',
+      entityId: tenantId,
+      tenantId,
+      newValues: {
+        requestId,
+        planId,
+        years,
+        licenseId: result.licenseId,
+      },
+    });
+
+    return { ...result, requestId };
   }
 
   private async audit(
