@@ -249,4 +249,295 @@ export class PlatformOpsService {
 
     return announcement;
   }
+
+  // ---- Coupons ----
+  async listCoupons() {
+    const rows = await this.prisma.platformCoupon.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { plan: { select: { id: true, name: true, code: true } } },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      code: r.code,
+      kind: r.kind === 'PERCENT' ? 'percent' : 'fixed',
+      value: Number(r.value),
+      scope: r.scope,
+      scopeLabel: r.scopeLabel,
+      planId: r.planId,
+      planName: r.plan?.name ?? null,
+      region: r.region,
+      status: r.status === 'ACTIVE' ? 'active' : r.status === 'PAUSED' ? 'paused' : 'expired',
+      redemptions: r.redemptions,
+      maxRedemptions: r.maxRedemptions,
+      expiresAt: r.expiresAt,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async createCoupon(input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('This action requires super admin access');
+    }
+    const coupon = await this.prisma.platformCoupon.create({
+      data: {
+        code: input.code.trim().toUpperCase(),
+        kind: input.kind === 'percent' ? 'PERCENT' : 'FIXED',
+        value: input.value,
+        scope: input.scope,
+        scopeLabel: input.scopeLabel?.trim() ?? null,
+        planId: input.planId ?? null,
+        region: input.region ?? null,
+        maxRedemptions: input.maxRedemptions ?? null,
+        expiresAt: input.expiresAt ?? null,
+        status: input.isActive === false ? 'PAUSED' : 'ACTIVE',
+        createdById: actor.id,
+      },
+    });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'coupon.created',
+        entityType: 'platform_coupon',
+        entityId: coupon.id,
+        newValues: { code: coupon.code, kind: coupon.kind, value: Number(coupon.value) },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return coupon;
+  }
+
+  async updateCoupon(id: string, input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('This action requires super admin access');
+    }
+    const existing = await this.prisma.platformCoupon.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Coupon not found');
+    const data: Record<string, unknown> = {};
+    if (input.scopeLabel !== undefined) data.scopeLabel = input.scopeLabel?.trim() ?? null;
+    if (input.value !== undefined) data.value = input.value;
+    if (input.scope !== undefined) data.scope = input.scope;
+    if (input.planId !== undefined) data.planId = input.planId;
+    if (input.region !== undefined) data.region = input.region;
+    if (input.maxRedemptions !== undefined) data.maxRedemptions = input.maxRedemptions;
+    if (input.expiresAt !== undefined) data.expiresAt = input.expiresAt;
+    if (input.isActive !== undefined) {
+      data.status = input.isActive ? 'ACTIVE' : 'PAUSED';
+    }
+    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
+    const coupon = await this.prisma.platformCoupon.update({ where: { id }, data });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'coupon.updated',
+        entityType: 'platform_coupon',
+        entityId: id,
+        oldValues: { code: existing.code },
+        newValues: data as any,
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return coupon;
+  }
+
+  async deleteCoupon(id: string, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('This action requires super admin access');
+    }
+    const existing = await this.prisma.platformCoupon.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Coupon not found');
+    await this.prisma.platformCoupon.delete({ where: { id } });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'coupon.deleted',
+        entityType: 'platform_coupon',
+        entityId: id,
+        oldValues: { code: existing.code },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return { id };
+  }
+
+  // ---- Partners ----
+  async listPartners() {
+    const rows = await this.prisma.platformPartner.findMany({ orderBy: { createdAt: 'desc' } });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      region: r.region,
+      contactEmail: r.contactEmail,
+      contactPhone: r.contactPhone,
+      status: r.status === 'ACTIVE' ? 'active' : 'inactive',
+      schoolsCount: r.schoolsCount,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async createPartner(input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const partner = await this.prisma.platformPartner.create({
+      data: {
+        name: input.name.trim(),
+        region: input.region ?? null,
+        contactEmail: input.contactEmail ?? null,
+        contactPhone: input.contactPhone ?? null,
+        createdById: actor.id,
+      },
+    });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'partner.created',
+        entityType: 'platform_partner',
+        entityId: partner.id,
+        newValues: { name: partner.name },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return partner;
+  }
+
+  async updatePartner(id: string, input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformPartner.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Partner not found');
+    const data: Record<string, unknown> = {};
+    if (input.name !== undefined) data.name = input.name.trim();
+    if (input.region !== undefined) data.region = input.region;
+    if (input.contactEmail !== undefined) data.contactEmail = input.contactEmail;
+    if (input.contactPhone !== undefined) data.contactPhone = input.contactPhone;
+    if (input.status !== undefined) data.status = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
+    if (input.schoolsCount !== undefined) data.schoolsCount = input.schoolsCount;
+    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
+    const partner = await this.prisma.platformPartner.update({ where: { id }, data });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'partner.updated',
+        entityType: 'platform_partner',
+        entityId: id,
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return partner;
+  }
+
+  async deletePartner(id: string, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformPartner.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Partner not found');
+    await this.prisma.platformPartner.delete({ where: { id } });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'partner.deleted',
+        entityType: 'platform_partner',
+        entityId: id,
+        oldValues: { name: existing.name },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return { id };
+  }
+
+  // ---- Rollouts ----
+  async listRollouts() {
+    const rows = await this.prisma.platformRollout.findMany({ orderBy: { createdAt: 'desc' }, include: { plan: { select: { id: true, name: true, code: true } } } });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      description: r.description,
+      status: r.status === 'PLANNED' ? 'planned' : r.status === 'IN_PROGRESS' ? 'in_progress' : r.status === 'COMPLETED' ? 'completed' : 'paused',
+      targetAudience: r.targetAudience,
+      region: r.region,
+      planId: r.planId,
+      planName: r.plan?.name ?? null,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async createRollout(input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const rollout = await this.prisma.platformRollout.create({
+      data: {
+        name: input.name.trim(),
+        description: input.description ?? null,
+        status: input.status ? input.status.toUpperCase().replace('-', '_') : 'PLANNED',
+        targetAudience: input.targetAudience ?? 'all',
+        region: input.region ?? null,
+        planId: input.planId ?? null,
+        startsAt: input.startsAt ?? null,
+        endsAt: input.endsAt ?? null,
+        createdById: actor.id,
+      },
+    });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'rollout.created',
+        entityType: 'platform_rollout',
+        entityId: rollout.id,
+        newValues: { name: rollout.name },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return rollout;
+  }
+
+  async updateRollout(id: string, input: any, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformRollout.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Rollout not found');
+    const data: Record<string, unknown> = {};
+    if (input.name !== undefined) data.name = input.name.trim();
+    if (input.description !== undefined) data.description = input.description;
+    if (input.status !== undefined) data.status = input.status.toUpperCase().replace('-', '_');
+    if (input.targetAudience !== undefined) data.targetAudience = input.targetAudience;
+    if (input.region !== undefined) data.region = input.region;
+    if (input.planId !== undefined) data.planId = input.planId;
+    if (input.startsAt !== undefined) data.startsAt = input.startsAt;
+    if (input.endsAt !== undefined) data.endsAt = input.endsAt;
+    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
+    const rollout = await this.prisma.platformRollout.update({ where: { id }, data });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'rollout.updated',
+        entityType: 'platform_rollout',
+        entityId: id,
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return rollout;
+  }
+
+  async deleteRollout(id: string, actor: PlatformActor) {
+    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformRollout.findUnique({ where: { id } });
+    if (!existing) throw new NotFoundException('Rollout not found');
+    await this.prisma.platformRollout.delete({ where: { id } });
+    await this.prisma.platformAuditLog.create({
+      data: {
+        actorId: actor.id,
+        action: 'rollout.deleted',
+        entityType: 'platform_rollout',
+        entityId: id,
+        oldValues: { name: existing.name },
+        ipAddress: actor.ip,
+        userAgent: actor.userAgent?.slice(0, 255),
+      },
+    });
+    return { id };
+  }
 }

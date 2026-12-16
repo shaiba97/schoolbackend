@@ -2805,6 +2805,37 @@ enum AnnouncementSeverity {
   @@map("announcement_severity")
 }
 
+enum CouponKind {
+  PERCENT
+  FIXED
+
+  @@map("coupon_kind")
+}
+
+enum CouponStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+
+  @@map("coupon_status")
+}
+
+enum PartnerStatus {
+  ACTIVE
+  INACTIVE
+
+  @@map("partner_status")
+}
+
+enum RolloutStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+
+  @@map("rollout_status")
+}
+
 model PlatformAdmin {
   id     String @id @default(uuid()) @db.Uuid
   userId String @unique @map("user_id") @db.Uuid
@@ -2823,6 +2854,9 @@ model PlatformAdmin {
   backups                  PlatformBackup[]
   auditEntries             PlatformAuditLog[]     @relation("PlatformAuditActor")
   announcements            PlatformAnnouncement[] @relation("PlatformAnnouncementAuthor")
+  coupons                  PlatformCoupon[]       @relation("PlatformCouponAuthor")
+  partners                 PlatformPartner[]      @relation("PlatformPartnerAuthor")
+  rollouts                 PlatformRollout[]      @relation("PlatformRolloutAuthor")
 
   @@index([status])
   @@map("platform_admins")
@@ -2987,6 +3021,8 @@ model PlatformPlan {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   licenses TenantLicense[]
+  coupons  PlatformCoupon[]
+  rollouts PlatformRollout[]
 
   @@index([isActive])
   @@index([tier])
@@ -3137,6 +3173,80 @@ model PlatformAnnouncement {
 
   @@index([isActive, publishedAt])
   @@map("platform_announcements")
+}
+
+model PlatformCoupon {
+  id   String @id @default(uuid()) @db.Uuid
+  code String @unique @db.VarChar(60)
+
+  kind  CouponKind   @default(PERCENT)
+  value Decimal      @db.Decimal(12, 2)
+
+  scope      String  @db.VarChar(20) // all | plan | region
+  scopeLabel String? @map("scope_label") @db.VarChar(120)
+  planId     String? @map("plan_id") @db.Uuid
+  region     String? @db.VarChar(40)
+
+  status         CouponStatus @default(ACTIVE)
+  redemptions    Int          @default(0)
+  maxRedemptions Int?         @map("max_redemptions")
+  expiresAt      DateTime?    @map("expires_at") @db.Timestamptz(6)
+
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy PlatformAdmin @relation("PlatformCouponAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  plan      PlatformPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([code])
+  @@map("platform_coupons")
+}
+
+model PlatformPartner {
+  id     String @id @default(uuid()) @db.Uuid
+  name   String @db.VarChar(160)
+  region String? @db.VarChar(40)
+
+  contactEmail String? @map("contact_email") @db.VarChar(200)
+  contactPhone String? @map("contact_phone") @db.VarChar(40)
+
+  status      PartnerStatus @default(ACTIVE)
+  schoolsCount Int          @default(0) @map("schools_count")
+
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy PlatformAdmin @relation("PlatformPartnerAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@map("platform_partners")
+}
+
+model PlatformRollout {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String @db.VarChar(160)
+  description String? @db.Text
+
+  status         RolloutStatus @default(PLANNED)
+  targetAudience String        @default("all") @map("target_audience") @db.VarChar(20) // all | region | plan
+  region         String?       @db.VarChar(40)
+  planId         String?       @map("plan_id") @db.Uuid
+
+  startsAt DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt   DateTime? @map("ends_at") @db.Timestamptz(6)
+
+  createdById String        @map("created_by_id") @db.Uuid
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy PlatformAdmin @relation("PlatformRolloutAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  plan      PlatformPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("platform_rollouts")
 }
 
 model ImpersonationSession {

@@ -23,6 +23,9 @@ import {
 } from './payment-gateway.adapter';
 import { PlatformAuditController } from './platform-audit.controller';
 import { PlatformAnnouncementsController } from './platform-announcements.controller';
+import { PlatformCouponsController } from './platform-coupons.controller';
+import { PlatformPartnersController } from './platform-partners.controller';
+import { PlatformRolloutsController } from './platform-rollouts.controller';
 
 /**
  * Control-plane module. Never registers TenantGuard — every tenant-scoped
@@ -35,6 +38,9 @@ import { PlatformAnnouncementsController } from './platform-announcements.contro
     PlatformTenantsController,
     PlatformAuditController,
     PlatformAnnouncementsController,
+    PlatformCouponsController,
+    PlatformPartnersController,
+    PlatformRolloutsController,
     PlatformFinancialsController,
     PlatformPlansController,
     PlatformPlansPublicController,
