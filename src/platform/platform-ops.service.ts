@@ -256,7 +256,19 @@ export class PlatformOpsService {
       orderBy: { createdAt: 'desc' },
       include: {
         plan: { select: { id: true, name: true, code: true } },
-        partner: { select: { id: true, name: true } },
+        partner: {
+          select: {
+            id: true,
+            name: true,
+            region: true,
+            contactEmail: true,
+            contactPhone: true,
+            payoutReference: true,
+            notes: true,
+            status: true,
+            schoolsCount: true,
+          },
+        },
       },
     });
     return rows.map((r) => ({
@@ -270,6 +282,13 @@ export class PlatformOpsService {
       planName: r.plan?.name ?? null,
       partnerId: r.partnerId,
       partnerName: r.partner?.name ?? null,
+      partnerRegion: r.partner?.region ?? null,
+      partnerContactEmail: r.partner?.contactEmail ?? null,
+      partnerContactPhone: r.partner?.contactPhone ?? null,
+      partnerPayoutReference: r.partner?.payoutReference ?? null,
+      partnerNotes: r.partner?.notes ?? null,
+      partnerStatus: r.partner?.status === 'ACTIVE' ? 'active' : r.partner ? 'inactive' : null,
+      partnerSchoolsCount: r.partner?.schoolsCount ?? 0,
       partnerCommissionPercent: r.partnerCommissionPercent
         ? Number(r.partnerCommissionPercent)
         : null,
@@ -286,6 +305,40 @@ export class PlatformOpsService {
     if (actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('This action requires super admin access');
     }
+
+    let partnerId: string | null = input.partnerId ?? null;
+    if (input.partnerName?.trim()) {
+      const partner = await this.prisma.platformPartner.create({
+        data: {
+          name: input.partnerName.trim(),
+          region: input.partnerRegion ?? null,
+          contactEmail: input.partnerContactEmail ?? null,
+          contactPhone: input.partnerContactPhone ?? null,
+          payoutReference: input.partnerPayoutReference ?? null,
+          notes: input.partnerNotes ?? null,
+          createdById: actor.id,
+        },
+      });
+      partnerId = partner.id;
+    } else if (partnerId && (
+      input.partnerRegion !== undefined ||
+      input.partnerContactEmail !== undefined ||
+      input.partnerContactPhone !== undefined ||
+      input.partnerPayoutReference !== undefined ||
+      input.partnerNotes !== undefined
+    )) {
+      await this.prisma.platformPartner.update({
+        where: { id: partnerId },
+        data: {
+          ...(input.partnerRegion !== undefined ? { region: input.partnerRegion } : {}),
+          ...(input.partnerContactEmail !== undefined ? { contactEmail: input.partnerContactEmail } : {}),
+          ...(input.partnerContactPhone !== undefined ? { contactPhone: input.partnerContactPhone } : {}),
+          ...(input.partnerPayoutReference !== undefined ? { payoutReference: input.partnerPayoutReference } : {}),
+          ...(input.partnerNotes !== undefined ? { notes: input.partnerNotes } : {}),
+        },
+      });
+    }
+
     const coupon = await this.prisma.platformCoupon.create({
       data: {
         code: input.code.trim().toUpperCase(),
@@ -294,7 +347,7 @@ export class PlatformOpsService {
         scope: input.scope,
         scopeLabel: input.scopeLabel?.trim() ?? null,
         planId: input.planId ?? null,
-        partnerId: input.partnerId ?? null,
+        partnerId,
         partnerCommissionPercent: input.partnerCommissionPercent ?? null,
         region: input.region ?? null,
         maxRedemptions: input.maxRedemptions ?? null,
@@ -321,9 +374,13 @@ export class PlatformOpsService {
     if (actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('This action requires super admin access');
     }
-    const existing = await this.prisma.platformCoupon.findUnique({ where: { id } });
+    const existing = await this.prisma.platformCoupon.findUnique({
+      where: { id },
+      include: { partner: true },
+    });
     if (!existing) throw new NotFoundException('Coupon not found');
     const data: Record<string, unknown> = {};
+    if (input.code !== undefined) data.code = input.code.trim().toUpperCase();
     if (input.scopeLabel !== undefined) data.scopeLabel = input.scopeLabel?.trim() ?? null;
     if (input.value !== undefined) data.value = input.value;
     if (input.scope !== undefined) data.scope = input.scope;
@@ -337,6 +394,52 @@ export class PlatformOpsService {
     if (input.isActive !== undefined) {
       data.status = input.isActive ? 'ACTIVE' : 'PAUSED';
     }
+
+    // Partner/person details: update the linked partner, or create one when the
+    // coupon has none yet and a name is supplied.
+    const hasPartnerDetails =
+      input.partnerName !== undefined ||
+      input.partnerRegion !== undefined ||
+      input.partnerContactEmail !== undefined ||
+      input.partnerContactPhone !== undefined ||
+      input.partnerPayoutReference !== undefined ||
+      input.partnerNotes !== undefined;
+
+    if (hasPartnerDetails) {
+      const partnerData: Record<string, unknown> = {};
+      if (input.partnerName !== undefined) partnerData.name = input.partnerName.trim();
+      if (input.partnerRegion !== undefined) partnerData.region = input.partnerRegion;
+      if (input.partnerContactEmail !== undefined)
+        partnerData.contactEmail = input.partnerContactEmail;
+      if (input.partnerContactPhone !== undefined)
+        partnerData.contactPhone = input.partnerContactPhone;
+      if (input.partnerPayoutReference !== undefined)
+        partnerData.payoutReference = input.partnerPayoutReference;
+      if (input.partnerNotes !== undefined) partnerData.notes = input.partnerNotes;
+
+      if (existing.partnerId) {
+        if (Object.keys(partnerData).length > 0) {
+          await this.prisma.platformPartner.update({
+            where: { id: existing.partnerId },
+            data: partnerData,
+          });
+        }
+      } else if (input.partnerName?.trim()) {
+        const partner = await this.prisma.platformPartner.create({
+          data: {
+            name: input.partnerName.trim(),
+            region: input.partnerRegion ?? null,
+            contactEmail: input.partnerContactEmail ?? null,
+            contactPhone: input.partnerContactPhone ?? null,
+            payoutReference: input.partnerPayoutReference ?? null,
+            notes: input.partnerNotes ?? null,
+            createdById: actor.id,
+          },
+        });
+        data.partnerId = partner.id;
+      }
+    }
+
     if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
     const coupon = await this.prisma.platformCoupon.update({ where: { id }, data });
     await this.prisma.platformAuditLog.create({
@@ -358,8 +461,41 @@ export class PlatformOpsService {
     if (actor.role !== 'SUPER_ADMIN') {
       throw new ForbiddenException('This action requires super admin access');
     }
-    const existing = await this.prisma.platformCoupon.findUnique({ where: { id } });
+    const existing = await this.prisma.platformCoupon.findUnique({
+      where: { id },
+      include: { partner: true },
+    });
     if (!existing) throw new NotFoundException('Coupon not found');
+
+    const referenced =
+      existing.redemptions > 0 || (existing.partner?.schoolsCount ?? 0) > 0;
+
+    if (referenced) {
+      await this.prisma.platformCoupon.update({
+        where: { id },
+        data: { status: 'PAUSED' },
+      });
+      if (existing.partnerId) {
+        await this.prisma.platformPartner.update({
+          where: { id: existing.partnerId },
+          data: { status: 'INACTIVE' },
+        });
+      }
+      await this.prisma.platformAuditLog.create({
+        data: {
+          actorId: actor.id,
+          action: 'coupon.archived',
+          entityType: 'platform_coupon',
+          entityId: id,
+          oldValues: { code: existing.code },
+          newValues: { status: 'PAUSED' },
+          ipAddress: actor.ip,
+          userAgent: actor.userAgent?.slice(0, 255),
+        },
+      });
+      return { id, archived: true };
+    }
+
     await this.prisma.platformCoupon.delete({ where: { id } });
     await this.prisma.platformAuditLog.create({
       data: {
@@ -372,7 +508,7 @@ export class PlatformOpsService {
         userAgent: actor.userAgent?.slice(0, 255),
       },
     });
-    return { id };
+    return { id, archived: false };
   }
 
   // ---- Partners ----
@@ -384,6 +520,8 @@ export class PlatformOpsService {
       region: r.region,
       contactEmail: r.contactEmail,
       contactPhone: r.contactPhone,
+      payoutReference: r.payoutReference,
+      notes: r.notes,
       status: r.status === 'ACTIVE' ? 'active' : 'inactive',
       schoolsCount: r.schoolsCount,
       createdAt: r.createdAt,
@@ -398,6 +536,8 @@ export class PlatformOpsService {
         region: input.region ?? null,
         contactEmail: input.contactEmail ?? null,
         contactPhone: input.contactPhone ?? null,
+        payoutReference: input.payoutReference ?? null,
+        notes: input.notes ?? null,
         createdById: actor.id,
       },
     });
@@ -424,6 +564,8 @@ export class PlatformOpsService {
     if (input.region !== undefined) data.region = input.region;
     if (input.contactEmail !== undefined) data.contactEmail = input.contactEmail;
     if (input.contactPhone !== undefined) data.contactPhone = input.contactPhone;
+    if (input.payoutReference !== undefined) data.payoutReference = input.payoutReference;
+    if (input.notes !== undefined) data.notes = input.notes;
     if (input.status !== undefined) data.status = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
     if (input.schoolsCount !== undefined) data.schoolsCount = input.schoolsCount;
     if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -32,6 +33,7 @@ export type ProvisionTenantInput = {
   planCode?: string;
   years?: number;
   studentCount?: number;
+  couponCode?: string;
 };
 
 /**
@@ -79,6 +81,41 @@ export class PlatformProvisioningService {
     if (input.planCode && !plan) {
       throw new NotFoundException('Plan not found');
     }
+
+    const couponCode = input.couponCode?.trim().toUpperCase();
+    const coupon = couponCode
+      ? await this.prisma.platformCoupon.findUnique({
+          where: { code: couponCode },
+          include: { partner: true },
+        })
+      : null;
+    if (couponCode && !coupon) {
+      throw new NotFoundException('Coupon not found');
+    }
+    if (coupon && coupon.status !== 'ACTIVE') {
+      throw new BadRequestException('Coupon is not active');
+    }
+    if (coupon?.expiresAt && coupon.expiresAt < new Date()) {
+      throw new BadRequestException('Coupon has expired');
+    }
+    if (
+      coupon?.maxRedemptions != null &&
+      coupon.redemptions >= coupon.maxRedemptions
+    ) {
+      throw new BadRequestException('Coupon redemption limit reached');
+    }
+
+    const baseYearly = plan ? Number(plan.price) : 0;
+    let discountAmount = 0;
+    if (coupon && plan) {
+      if (coupon.kind === 'PERCENT') {
+        discountAmount = (baseYearly * Number(coupon.value)) / 100;
+      } else {
+        discountAmount = Number(coupon.value);
+      }
+      if (discountAmount > baseYearly) discountAmount = baseYearly;
+    }
+    const discountedYearly = baseYearly - discountAmount;
 
     const created = await this.prisma.$transaction(async (tx) => {
       const existingUser = await tx.user.findUnique({
@@ -169,18 +206,32 @@ export class PlatformProvisioningService {
               ),
               seats: studentCount > 0 ? studentCount : null,
               // The licence carries the yearly rate so a quoted tier can bill
-              // its own price.
-              yearlyPrice: Number(plan.price),
+              // its own price. A coupon applies its fixed/percentage discount
+              // to that yearly rate.
+              yearlyPrice: discountedYearly,
             },
           })
         : null;
+
+      if (coupon) {
+        await tx.platformCoupon.update({
+          where: { id: coupon.id },
+          data: { redemptions: { increment: 1 } },
+        });
+        if (coupon.partnerId) {
+          await tx.platformPartner.update({
+            where: { id: coupon.partnerId },
+            data: { schoolsCount: { increment: 1 } },
+          });
+        }
+      }
 
       return { tenant, user, license, plan, slug };
     });
 
     // The tier price is the yearly amount; the monthly figure beside it is
     // what the school pays spread over the year.
-    const yearlyUsd = plan ? Number(plan.price) : 0;
+    const yearlyUsd = discountedYearly;
     const monthlyUsd = monthlyEquivalent(yearlyUsd);
     const termTotalUsd = termTotal(yearlyUsd, years);
 
@@ -199,6 +250,12 @@ export class PlatformProvisioningService {
           adminEmail,
           staffNumber: created.user.staffNumber,
           planCode: created.plan?.code ?? null,
+          couponCode: coupon?.code ?? null,
+          couponDiscountAmount: discountAmount,
+          partnerId: coupon?.partnerId ?? null,
+          partnerCommissionPercent: coupon?.partnerCommissionPercent
+            ? Number(coupon.partnerCommissionPercent)
+            : null,
           studentCount,
           years,
           yearlyUsd,
@@ -233,6 +290,7 @@ export class PlatformProvisioningService {
         ? {
             id: created.license.id,
             planCode: created.plan?.code ?? null,
+            couponCode: coupon?.code ?? null,
             studentCount: created.license.seats ?? 0,
             years,
             yearlyUsd,

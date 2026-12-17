@@ -3216,8 +3216,10 @@ model PlatformPartner {
   name   String @db.VarChar(160)
   region String? @db.VarChar(40)
 
-  contactEmail String? @map("contact_email") @db.VarChar(200)
-  contactPhone String? @map("contact_phone") @db.VarChar(40)
+  contactEmail    String? @map("contact_email") @db.VarChar(200)
+  contactPhone    String? @map("contact_phone") @db.VarChar(40)
+  payoutReference String? @map("payout_reference") @db.VarChar(120)
+  notes           String? @db.Text
 
   status      PartnerStatus @default(ACTIVE)
   schoolsCount Int          @default(0) @map("schools_count")
