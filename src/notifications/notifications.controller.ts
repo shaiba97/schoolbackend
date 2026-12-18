@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/notification.dto';
@@ -44,8 +44,25 @@ export class NotificationsController {
     return this.service.markAsRead(tenantId, id, userId);
   }
 
+  @Patch(':id/read')
+  markAsReadPatch(
+    @CurrentTenant('tenantId') tenantId: string,
+    @CurrentUser('userId') userId: string,
+    @Param('id') id: string,
+  ) {
+    return this.service.markAsRead(tenantId, id, userId);
+  }
+
   @Put('read-all')
   markAllRead(
+    @CurrentTenant('tenantId') tenantId: string,
+    @CurrentUser('userId') userId: string,
+  ) {
+    return this.service.markAllRead(tenantId, userId);
+  }
+
+  @Patch('read-all')
+  markAllReadPatch(
     @CurrentTenant('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
   ) {
