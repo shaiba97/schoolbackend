@@ -428,6 +428,7 @@ model Tenant {
   financialAuditLogs          FinancialAuditLog[]
   approvalThresholds          ApprovalThreshold[]
   positions                   Position[]
+  systemPricings              SystemPricing[]
   staffPositionAssignments    StaffPositionAssignment[]
   salaryDeductionRules        SalaryDeductionRule[]
   salaryDeductionApplications SalaryDeductionApplication[]
@@ -3470,4 +3471,39 @@ model OnboardingRequest {
 
   @@index([tenantId])
   @@map("onboarding_requests")
+}
+
+// ---------------------------------------------------------------------------
+// SYSTEM PRICING / MONTHLY TIERS
+// ---------------------------------------------------------------------------
+
+model SystemPricing {
+  id          String @id @default(uuid()) @db.Uuid
+
+  // Unique code per system (e.g. "admin", "academic_affairs", "library")
+  code        String @unique @db.VarChar(50)
+
+  // Bilingual names
+  nameEn      String @map("name_en") @db.VarChar(100)
+  nameAr      String @map("name_ar") @db.VarChar(100)
+
+  // Monthly price in USD (non-negative)
+  monthlyPriceUsd Decimal @map("monthly_price_usd") @db.Decimal(10, 2)
+
+  // Core/Optional flag
+  isCoreIncluded Boolean @default(false)
+
+  // Active toggle
+  isActive     Boolean @default(true)
+  tenantId String @map("tenant_id") @db.Uuid
+  @@map("system_pricing")
+
+  // Optional descriptions
+  descriptionEn String? @map("description_en") @db.VarChar(500)
+  descriptionAr String? @map("description_ar") @db.VarChar(500)
+
+  // Timestamps
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
