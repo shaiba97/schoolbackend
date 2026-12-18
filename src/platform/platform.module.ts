@@ -26,6 +26,8 @@ import { PlatformAnnouncementsController } from './platform-announcements.contro
 import { PlatformCouponsController } from './platform-coupons.controller';
 import { PlatformPartnersController } from './platform-partners.controller';
 import { PlatformRolloutsController } from './platform-rollouts.controller';
+import { PlatformSearchController } from './platform-search.controller';
+import { PlatformSearchService } from './platform-search.service';
 
 /**
  * Control-plane module. Never registers TenantGuard — every tenant-scoped
@@ -45,6 +47,7 @@ import { PlatformRolloutsController } from './platform-rollouts.controller';
     PlatformPlansController,
     PlatformPlansPublicController,
     PlatformHealthController,
+    PlatformSearchController,
   ],
   providers: [
     PlatformAuthService,
@@ -55,6 +58,7 @@ import { PlatformRolloutsController } from './platform-rollouts.controller';
     PlatformPlansService,
     PlatformExpirationService,
     PlatformHealthService,
+    PlatformSearchService,
     ManualPaymentGatewayAdapter,
     PaymentGatewayRegistry,
     PlatformAdminGuard,
