@@ -27,7 +27,7 @@ export type ProvisionTenantInput = {
   email?: string;
   phone?: string;
   adminName: string;
-  adminEmail: string;
+  adminEmail?: string;
   adminPhone?: string;
   adminPassword: string;
   planCode?: string;
@@ -62,7 +62,13 @@ export class PlatformProvisioningService {
 
     const name = input.name.trim();
     const nameAr = input.nameAr?.trim() || null;
-    const adminEmail = input.adminEmail.trim().toLowerCase();
+    // The administrator signs in with either a phone or an email address.
+    const adminEmail = input.adminEmail?.trim().toLowerCase() || null;
+    if (!adminEmail && !input.adminPhone?.trim()) {
+      throw new BadRequestException(
+        'The administrator needs at least one phone number or one email address',
+      );
+    }
     const [adminFirstName, ...adminRest] = input.adminName.trim().split(' ');
     const adminLastName = adminRest.join(' ') || undefined;
     const studentCount = input.studentCount ?? 0;
@@ -118,12 +124,14 @@ export class PlatformProvisioningService {
     const discountedYearly = baseYearly - discountAmount;
 
     const created = await this.prisma.$transaction(async (tx) => {
-      const existingUser = await tx.user.findUnique({
-        where: { email: adminEmail },
-      });
+      const existingUser = adminEmail
+        ? await tx.user.findUnique({ where: { email: adminEmail } })
+        : await tx.user.findFirst({
+            where: { phone: input.adminPhone?.trim() },
+          });
       if (existingUser) {
         throw new ConflictException(
-          'The administrator email is already in use',
+          'The administrator email or phone is already in use',
         );
       }
 

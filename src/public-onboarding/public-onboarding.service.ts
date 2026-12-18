@@ -34,7 +34,8 @@ export type OnboardingResult = {
   ok: true;
   tenantId: string;
   tenantSlug: string;
-  adminEmail: string;
+  adminEmail: string | null;
+  adminPhone: string | null;
 };
 
 export type OnboardRequestContext = {
@@ -288,7 +289,7 @@ export class PublicOnboardingService {
 
     const user = await tx.user.create({
       data: {
-        email: payload.adminEmail,
+        email: payload.adminEmail || null,
         firstName: prepared.firstName,
         lastName: prepared.lastName,
         phone: payload.adminPhone || null,
@@ -408,7 +409,8 @@ export class PublicOnboardingService {
       ok: true,
       tenantId: tenant.id,
       tenantSlug: tenant.slug,
-      adminEmail: payload.adminEmail,
+      adminEmail: payload.adminEmail || null,
+      adminPhone: payload.adminPhone || null,
     };
 
     await tx.onboardingRequest.update({

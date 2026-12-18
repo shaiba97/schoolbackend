@@ -60,9 +60,13 @@ export class ProvisionTenantDto {
   @MinLength(3)
   adminName!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description:
+      'Administrator email. Optional when adminPhone is provided; the account signs in with either.',
+  })
+  @IsOptional()
   @IsEmail()
-  adminEmail!: string;
+  adminEmail?: string;
 
   @ApiPropertyOptional({ description: 'Administrator phone number' })
   @IsOptional()

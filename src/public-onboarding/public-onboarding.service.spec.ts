@@ -142,6 +142,7 @@ describe('PublicOnboardingService.onboard', () => {
       tenantId: TENANT_ID,
       tenantSlug: 'al-noor-academy',
       adminEmail: 'admin@alnoor.edu',
+      adminPhone: null,
     });
 
     const tenantData = tx.tenant.create.mock.calls[0][0].data;
@@ -152,6 +153,39 @@ describe('PublicOnboardingService.onboard', () => {
       countryCode: 'SA',
       currencyCode: 'SAR',
       timezone: 'Asia/Riyadh',
+    });
+  });
+
+  it('accepts an administrator with only a phone number', async () => {
+    const { service, tx } = build();
+    const result = await service.onboard(
+      { ...validInput, adminEmail: undefined, adminPhone: '+966500000009' },
+      context,
+    );
+
+    expect(result.adminEmail).toBeNull();
+    expect(result.adminPhone).toBe('+966500000009');
+    expect(tx.user.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        email: null,
+        phone: '+966500000009',
+      }),
+    });
+  });
+
+  it('rejects an administrator with no contact channel', async () => {
+    const { service } = build();
+
+    await expect(
+      service.onboard(
+        { ...validInput, adminEmail: undefined, adminPhone: undefined },
+        context,
+      ),
+    ).rejects.toMatchObject({
+      response: {
+        message: 'Please check the highlighted fields',
+        fieldErrors: { adminEmail: expect.any(String) },
+      },
     });
   });
 

@@ -36,7 +36,7 @@ export type OnboardingPayload = {
   trackStartGrade?: number;
   tracks?: OnboardingTrackInput[];
   adminName: string;
-  adminEmail: string;
+  adminEmail?: string;
   adminPhone?: string;
   adminPassword: string;
   confirmPassword: string;
@@ -129,7 +129,7 @@ export function normalizeOnboardingPayload(
         : Number(input.trackStartGrade),
     tracks,
     adminName: asText(input.adminName),
-    adminEmail: asText(input.adminEmail).toLowerCase(),
+    adminEmail: asText(input.adminEmail).toLowerCase() || undefined,
     adminPhone: asText(input.adminPhone),
     adminPassword: typeof input.adminPassword === 'string' ? input.adminPassword : '',
     confirmPassword:
@@ -267,9 +267,15 @@ export function validateOnboardingPayload(
   if (!input.adminName || input.adminName.trim().length < 2) {
     errors.adminName = 'Administrator name is required';
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.adminEmail ?? '')) {
+  if (input.adminEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.adminEmail)) {
     errors.adminEmail = 'Enter a valid email address';
   }
-
+  if (input.adminPhone && !/^\+?[0-9][0-9\s-]{5,29}$/.test(input.adminPhone)) {
+    errors.adminPhone = 'Admin phone must be digits, optionally starting with +';
+  }
+  // The administrator needs one contact channel: a phone or an email.
+  if (!input.adminEmail && !input.adminPhone) {
+    errors.adminEmail = 'Administrator needs a phone number or an email address';
+  }
   return errors;
 }

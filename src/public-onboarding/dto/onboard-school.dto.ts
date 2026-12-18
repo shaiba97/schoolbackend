@@ -215,11 +215,15 @@ export class OnboardSchoolDto {
   @Length(2, 150)
   adminName!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional({
+    description:
+      'Administrator email. Optional when adminPhone is provided; the account signs in with either.',
+  })
+  @IsOptional()
   @IsEmail()
   @Transform(trimLower)
   @MaxLength(320)
-  adminEmail!: string;
+  adminEmail?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
