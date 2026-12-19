@@ -39,6 +39,11 @@ export class PlatformFinancialsController {
     return this.platformFinancialsService.subscriptions();
   }
 
+  @Get('subscriptions/:tenantId')
+  subscriptionDetail(@Param('tenantId') tenantId: string) {
+    return this.platformFinancialsService.subscriptionDetail(tenantId);
+  }
+
   @Get('currencies')
   currencies() {
     return this.platformFinancialsService.currencies();

@@ -5,15 +5,10 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { marketByIso, marketsOfCurrency } from './platform-markets';
-import {
-  monthlyEquivalent,
-  termTotal,
-  termYears,
-} from './platform-pricing';
+import { monthlyEquivalent, termTotal, termYears } from './platform-pricing';
 import type { PlatformActor } from './platform-tenants.service';
 
 export type { PlatformActor } from './platform-tenants.service';
-
 export type RecordPaymentInput = {
   tenantId: string;
   licenseId?: string;
@@ -135,7 +130,8 @@ export class PlatformFinancialsService {
         // A cost counts against a market only when it was paid in that
         // market's currency; otherwise the row would add dollars to dinars.
         if (
-          this.currencyOfCountry(expense.countryCode, rates) !== expense.currency
+          this.currencyOfCountry(expense.countryCode, rates) !==
+          expense.currency
         ) {
           continue;
         }
@@ -219,7 +215,13 @@ export class PlatformFinancialsService {
               seats: true,
               yearlyPrice: true,
               plan: {
-                select: { code: true, name: true, price: true, currency: true, durationDays: true },
+                select: {
+                  code: true,
+                  name: true,
+                  price: true,
+                  currency: true,
+                  durationDays: true,
+                },
               },
               payments: {
                 select: {
@@ -482,6 +484,301 @@ export class PlatformFinancialsService {
     }));
   }
 
+  async subscriptionDetail(tenantId: string) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        licenses: {
+          where: { status: 'ACTIVE' },
+          orderBy: { startedAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            startedAt: true,
+            expiresAt: true,
+            seats: true,
+            yearlyPrice: true,
+            plan: {
+              select: {
+                id: true,
+                code: true,
+                name: true,
+                price: true,
+                currency: true,
+                durationDays: true,
+              },
+            },
+          },
+        },
+        modules: { orderBy: { module: 'asc' } },
+        _count: {
+          select: { memberships: true, students: true, teachers: true },
+        },
+      },
+    });
+
+    if (!tenant) throw new NotFoundException('School not found');
+
+    const currency = tenant.currencyCode || 'USD';
+
+    const [rates, payments, invoices] = await Promise.all([
+      this.rates(),
+      this.prisma.platformPayment.findMany({
+        where: { tenantId },
+        orderBy: { paidAt: 'desc' },
+      }),
+      this.prisma.platformInvoice.findMany({
+        where: { tenantId, kind: 'LICENSE' },
+        orderBy: { issuedAt: 'desc' },
+        take: 1,
+      }),
+    ]);
+
+    const rateOf = (currency: string) =>
+      rates.find((rate) => rate.code === currency)?.rateToUsd ?? null;
+    const rateResolved = rateOf(currency);
+
+    const license = tenant.licenses[0] ?? null;
+    const plan = license?.plan ?? null;
+    const studentCount = license?.seats ?? 0;
+    const yearlyPrice =
+      license?.yearlyPrice !== null && license?.yearlyPrice !== undefined
+        ? Number(license.yearlyPrice)
+        : plan
+          ? Number(plan.price)
+          : 0;
+    const years = termYears(
+      license?.startedAt,
+      license?.expiresAt,
+      plan?.durationDays ?? 365,
+    );
+    const termUsd = termTotal(yearlyPrice, years ?? 0);
+    const currencyConfigured = rateResolved !== null;
+    const localPrice =
+      rateResolved === null
+        ? null
+        : round2(monthlyEquivalent(yearlyPrice) * rateResolved);
+    const localTermTotal =
+      rateResolved === null ? null : round2(termUsd * rateResolved);
+
+    const paidAmount = payments.reduce(
+      (sum, payment) => sum + Number(payment.amount),
+      0,
+    );
+    const latestPayment = [...payments].sort(
+      (a, b) => b.paidAt.getTime() - a.paidAt.getTime(),
+    )[0];
+
+    const status = !currencyConfigured
+      ? 'UNPRICED'
+      : paidAmount <= 0
+        ? 'OVERDUE'
+        : paidAmount + 1e-9 >= (localTermTotal ?? 0)
+          ? 'PAID'
+          : 'PARTIAL';
+
+    const coupon = license
+      ? ((await this.couponFromTenant(tenant.id)).coupon ?? null)
+      : null;
+
+    return {
+      tenantId: tenant.id,
+      name: tenant.name,
+      slug: tenant.slug,
+      countryCode: tenant.countryCode,
+      logoUrl: tenant.logoUrl,
+      tenantStatus: tenant.status,
+      email: tenant.email,
+      phone: tenant.phone,
+      timezone: tenant.timezone,
+      weekendDays: tenant.weekendDays,
+      websiteUrl: tenant.websiteUrl,
+      modules: tenant.modules.map((module) => ({
+        id: module.id,
+        module: module.module,
+        enabled: module.enabled,
+      })),
+      counts: {
+        users: tenant._count.memberships,
+        students: tenant._count.students,
+        teachers: tenant._count.teachers,
+      },
+      tier: plan?.code ?? null,
+      tierName: plan?.name ?? null,
+      licenseId: license?.id ?? null,
+      studentCount,
+      yearlyPrice,
+      monthlyPrice: monthlyEquivalent(yearlyPrice),
+      termYears: years,
+      termTotal: termUsd,
+      startedAt: license?.startedAt ?? null,
+      expiresAt: license?.expiresAt ?? null,
+      currency,
+      currencyConfigured,
+      localPrice,
+      localTermTotal,
+      priceUsd: round2(monthlyEquivalent(yearlyPrice)),
+      rateToUsd: rateResolved,
+      paidAmount: round2(paidAmount),
+      outstanding:
+        localTermTotal === null
+          ? null
+          : round2(Math.max(0, localTermTotal - paidAmount)),
+      status,
+      paymentType: latestPayment?.type ?? null,
+      payments: payments.map((payment) => ({
+        id: payment.id,
+        tenantId: payment.tenantId,
+        licenseId: payment.licenseId,
+        amount: Number(payment.amount),
+        currency: payment.currency,
+        method: payment.method,
+        type: payment.type,
+        paidAt: payment.paidAt,
+        reference: payment.reference,
+        notes: payment.notes,
+      })),
+      coupon,
+      latestReceipt: invoices[0]
+        ? {
+            id: invoices[0].id,
+            number: invoices[0].number,
+            amount: Number(invoices[0].amount),
+            currency: invoices[0].currency,
+            status: invoices[0].status,
+            issuedAt: invoices[0].issuedAt,
+            paidAt: invoices[0].paidAt,
+          }
+        : null,
+    };
+  }
+
+  private async couponFromTenant(tenantId: string) {
+    // The coupon a school used is recorded in the provisioning audit entry
+    // (couponCode in newValues). We read it so the detail page can show the
+    // coupon and partner that belong to this subscription.
+    const provisioningEntry = await this.prisma.platformAuditLog.findFirst({
+      where: {
+        tenantId,
+        action: 'tenant.provisioned',
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const raw = provisioningEntry?.newValues;
+    const couponCode =
+      raw && typeof raw === 'object'
+        ? ((raw as Record<string, unknown>).couponCode ??
+          (raw as Record<string, unknown>).coupon_code ??
+          null)
+        : null;
+    if (!couponCode || typeof couponCode !== 'string') {
+      return { coupon: null };
+    }
+
+    const coupon = await this.prisma.platformCoupon.findUnique({
+      where: { code: couponCode },
+      include: {
+        plan: { select: { id: true, name: true, code: true } },
+        partner: {
+          select: {
+            id: true,
+            name: true,
+            region: true,
+            contactEmail: true,
+            contactPhone: true,
+            payoutReference: true,
+            notes: true,
+            status: true,
+            schoolsCount: true,
+          },
+        },
+      },
+    });
+    if (!coupon || coupon.status !== 'ACTIVE') {
+      return { coupon: null };
+    }
+
+    return { coupon: this.mapCoupon(coupon) };
+  }
+
+  private mapCoupon(coupon: {
+    id: string;
+    code: string;
+    kind: string;
+    value: { toString: () => string; toNumber: () => number };
+    scope: string;
+    scopeLabel: string | null;
+    planId: string | null;
+    partnerId: string | null;
+    partnerCommissionPercent: {
+      toString: () => string;
+      toNumber: () => number;
+    } | null;
+    region: string | null;
+    status: string;
+    redemptions: number;
+    maxRedemptions: number | null;
+    expiresAt: Date | null;
+    createdAt: Date;
+    plan: { id: string; name: string; code: string } | null;
+    partner: {
+      id: string;
+      name: string;
+      region: string | null;
+      contactEmail: string | null;
+      contactPhone: string | null;
+      payoutReference: string | null;
+      notes: string | null;
+      status: string;
+      schoolsCount: number;
+    } | null;
+  }) {
+    return {
+      id: coupon.id,
+      code: coupon.code,
+      kind: coupon.kind === 'PERCENT' ? 'percent' : 'fixed',
+      value: Number(coupon.value),
+      scope: coupon.scope as 'all' | 'plan' | 'region',
+      scopeLabel: coupon.scopeLabel,
+      planId: coupon.planId,
+      planName: coupon.plan?.name ?? null,
+      partnerId: coupon.partnerId,
+      partnerName: coupon.partner?.name ?? null,
+      partnerRegion: coupon.partner?.region ?? null,
+      partnerContactEmail: coupon.partner?.contactEmail ?? null,
+      partnerContactPhone: coupon.partner?.contactPhone ?? null,
+      partnerPayoutReference: coupon.partner?.payoutReference ?? null,
+      partnerNotes: coupon.partner?.notes ?? null,
+      partnerStatus:
+        coupon.partner?.status === 'ACTIVE'
+          ? 'active'
+          : coupon.partner
+            ? 'inactive'
+            : null,
+      partnerSchoolsCount: coupon.partner?.schoolsCount ?? 0,
+      partnerCommissionPercent: coupon.partnerCommissionPercent
+        ? Number(coupon.partnerCommissionPercent)
+        : null,
+      region: coupon.region,
+      status:
+        coupon.status === 'ACTIVE'
+          ? 'active'
+          : coupon.status === 'PAUSED'
+            ? 'paused'
+            : 'expired',
+      redemptions: coupon.redemptions,
+      maxRedemptions: coupon.maxRedemptions,
+      expiresAt: coupon.expiresAt ? coupon.expiresAt.toISOString() : null,
+      createdAt: coupon.createdAt.toISOString(),
+    };
+  }
+
+  // couponForLicense removed: the coupon is read from the provisioning audit
+  // entry instead of a couponId on the license, because the schema does not yet
+  // carry couponId on tenantLicense (a schema change is pending).
+
   async recordPayment(input: RecordPaymentInput, actor: PlatformActor) {
     if (!Number.isFinite(input.amount) || input.amount <= 0) {
       throw new BadRequestException('The amount must be greater than zero');
@@ -580,7 +877,9 @@ export class PlatformFinancialsService {
             startedAt: true,
             expiresAt: true,
             yearlyPrice: true,
-            plan: { select: { price: true, durationDays: true, currency: true } },
+            plan: {
+              select: { price: true, durationDays: true, currency: true },
+            },
           },
         },
       },
@@ -599,11 +898,7 @@ export class PlatformFinancialsService {
       license?.plan.durationDays ?? 365,
     );
     const amount = input.amount ?? termTotal(yearlyPrice, years ?? 0);
-    const currency = (
-      input.currency ??
-      license?.plan.currency ??
-      'USD'
-    )
+    const currency = (input.currency ?? license?.plan.currency ?? 'USD')
       .trim()
       .toUpperCase();
 

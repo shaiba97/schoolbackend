@@ -250,6 +250,33 @@ async function main() {
       `type=${row?.paymentType}`,
     );
 
+    // 5. The per-subscription detail endpoint returns the tenancy details,
+    // the payment history, the coupon (if one was used), and the latest
+    // receipt.
+    const detail = await request(server)
+      .get(`/api/platform/financials/subscriptions/${target.tenantId}`)
+      .set('Authorization', auth);
+    check(
+      'subscription detail returns 200 for an existing tenant',
+      detail.status === 200,
+      `status=${detail.status}`,
+    );
+    check(
+      'subscription detail carries the school tenancy fields',
+      Boolean(detail.body?.timezone) && Array.isArray(detail.body?.weekendDays),
+      JSON.stringify(detail.body),
+    );
+    check(
+      'subscription detail carries the payment history',
+      Array.isArray(detail.body?.payments) && detail.body.payments.length >= 1,
+      `payments=${detail.body?.payments?.length}`,
+    );
+    check(
+      'subscription detail carries the latest receipt',
+      Boolean(detail.body?.latestReceipt?.number),
+      `receipt=${detail.body?.latestReceipt?.number}`,
+    );
+
     const receipt = await request(server)
       .post('/api/platform/financials/receipts')
       .set('Authorization', auth)

@@ -38,7 +38,11 @@ export type PublicPricingTier = {
   currency: string;
   billingModel: string;
   isQuoteBased: boolean;
-  checklist: Array<{ kind: 'module' | 'feature'; label: string; unlocked: boolean }>;
+  checklist: Array<{
+    kind: 'module' | 'feature';
+    label: string;
+    unlocked: boolean;
+  }>;
 };
 
 export type TierInput = {
@@ -174,32 +178,45 @@ export class PlatformPlansService {
       action: 'platform.tier.created',
       entityType: 'platform_plan',
       entityId: plan.id,
-      newValues: { code: plan.code, name: plan.name, price: Number(plan.price) },
+      newValues: {
+        code: plan.code,
+        name: plan.name,
+        price: Number(plan.price),
+      },
     });
 
     return this.toTier(plan);
   }
 
   async updateTier(id: string, input: TierUpdate, actor: PlatformActor) {
-    const existing = await this.prisma.platformPlan.findUnique({ where: { id } });
+    const existing = await this.prisma.platformPlan.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Tier not found');
 
-    if (input.price !== undefined && (!Number.isFinite(input.price) || input.price < 0)) {
+    if (
+      input.price !== undefined &&
+      (!Number.isFinite(input.price) || input.price < 0)
+    ) {
       throw new BadRequestException('The price cannot be negative');
     }
     if (
       input.durationDays !== undefined &&
       (!Number.isInteger(input.durationDays) || input.durationDays <= 0)
     ) {
-      throw new BadRequestException('The term must be a positive number of days');
+      throw new BadRequestException(
+        'The term must be a positive number of days',
+      );
     }
 
     const data: Record<string, unknown> = {};
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.target !== undefined) data.target = input.target?.trim() || null;
     if (input.price !== undefined) data.price = input.price;
-    if (input.currency !== undefined) data.currency = input.currency.trim().toUpperCase();
-    if (input.durationDays !== undefined) data.durationDays = input.durationDays;
+    if (input.currency !== undefined)
+      data.currency = input.currency.trim().toUpperCase();
+    if (input.durationDays !== undefined)
+      data.durationDays = input.durationDays;
     if (input.includedModules !== undefined) {
       data.includedModules = input.includedModules as never;
     }
@@ -320,7 +337,8 @@ export class PlatformPlansService {
         ? Math.floor((expiresAt.getTime() - now) / (24 * 60 * 60 * 1000))
         : null;
 
-      let status: 'ACTIVE' | 'EXPIRING_SOON' | 'EXPIRED' | 'SUSPENDED' | 'NO_LICENSE';
+      let status:
+        'ACTIVE' | 'EXPIRING_SOON' | 'EXPIRED' | 'SUSPENDED' | 'NO_LICENSE';
       if (!license) {
         status = 'NO_LICENSE';
       } else if (license.status === 'SUSPENDED') {
@@ -398,12 +416,14 @@ export class PlatformPlansService {
   ) {
     const tenant = await this.tenantWithLicenses(tenantId, input.licenseId);
     const license = tenant.licenses[0];
-    if (!license) throw new NotFoundException('This school has no licence to renew');
+    if (!license)
+      throw new NotFoundException('This school has no licence to renew');
 
     const years = this.assertTerm(input.years);
     const termDays = license.plan.durationDays || 365;
     const expiresAt =
-      input.expiresAt ?? new Date(Date.now() + termDays * years * 24 * 60 * 60 * 1000);
+      input.expiresAt ??
+      new Date(Date.now() + termDays * years * 24 * 60 * 60 * 1000);
 
     // The yearly rate the renewed term bills: a new quote, or the rate the
     // licence already carried.
@@ -468,9 +488,7 @@ export class PlatformPlansService {
   private assertTerm(years: number | undefined): number {
     const value = years ?? MINIMUM_TERM_YEARS;
     if (!Number.isInteger(value) || value < MINIMUM_TERM_YEARS) {
-      throw new BadRequestException(
-        'The minimum subscription is one year.',
-      );
+      throw new BadRequestException('The minimum subscription is one year.');
     }
     if (value > MAXIMUM_TERM_YEARS) {
       throw new BadRequestException(
@@ -483,7 +501,8 @@ export class PlatformPlansService {
   async terminate(tenantId: string, actor: PlatformActor) {
     const tenant = await this.tenantWithLicenses(tenantId);
     const license = tenant.licenses[0];
-    if (!license) throw new NotFoundException('This school has no licence to end');
+    if (!license)
+      throw new NotFoundException('This school has no licence to end');
 
     const now = new Date();
 
@@ -514,7 +533,11 @@ export class PlatformPlansService {
       newValues: { status: 'SUSPENDED', reason: 'MANUAL_TERMINATION' },
     });
 
-    return { licenseId: license.id, tenantId: tenant.id, status: 'SUSPENDED' as const };
+    return {
+      licenseId: license.id,
+      tenantId: tenant.id,
+      status: 'SUSPENDED' as const,
+    };
   }
 
   async upgrade(
@@ -546,7 +569,8 @@ export class PlatformPlansService {
           expiresAt:
             input.expiresAt ??
             new Date(
-              Date.now() + (plan.durationDays || 365) * years * 24 * 60 * 60 * 1000,
+              Date.now() +
+                (plan.durationDays || 365) * years * 24 * 60 * 60 * 1000,
             ),
           yearlyPrice: input.yearlyPrice ?? Number(plan.price),
         },
@@ -568,7 +592,9 @@ export class PlatformPlansService {
         tier: plan.code,
         years,
         yearlyPrice: input.yearlyPrice ?? Number(plan.price),
-        monthlyPrice: monthlyEquivalent(input.yearlyPrice ?? Number(plan.price)),
+        monthlyPrice: monthlyEquivalent(
+          input.yearlyPrice ?? Number(plan.price),
+        ),
         termTotal: termTotal(input.yearlyPrice ?? Number(plan.price), years),
         expiresAt: created.expiresAt,
       };
@@ -593,9 +619,9 @@ export class PlatformPlansService {
         ? Number(license.yearlyPrice ?? 0)
         : Number(plan.price) > 0
           ? Number(plan.price)
-          : (license.yearlyPrice !== null && license.yearlyPrice !== undefined
+          : license.yearlyPrice !== null && license.yearlyPrice !== undefined
             ? Number(license.yearlyPrice)
-            : 0));
+            : 0);
     if (!Number.isFinite(yearlyPrice) || yearlyPrice <= 0) {
       throw new BadRequestException(
         'A quoted tier needs an agreed yearly price - enter it in the price field.',
@@ -735,7 +761,9 @@ export class PlatformPlansService {
       throw new BadRequestException('The price cannot be negative');
     }
     if (!Number.isInteger(input.durationDays) || input.durationDays <= 0) {
-      throw new BadRequestException('The term must be a positive number of days');
+      throw new BadRequestException(
+        'The term must be a positive number of days',
+      );
     }
     // A tier is a year that ends. A plan that never ends is a plan the
     // platform cannot charge for again.
@@ -776,7 +804,10 @@ export class PlatformPlansService {
       durationDays: plan.durationDays,
       sortOrder: plan.sortOrder,
       includedModules: plan.includedModules,
-      features: (plan.features ?? {}) as Record<string, boolean | number | string>,
+      features: (plan.features ?? {}) as Record<
+        string,
+        boolean | number | string
+      >,
       isActive: plan.isActive,
     };
   }
@@ -800,22 +831,39 @@ export class PlatformPlansService {
     const planIds = [
       ...new Set(
         pending
-          .map((row) => (row.newValues as Record<string, unknown>)?.requestedPlanId)
+          .map(
+            (row) =>
+              (row.newValues as Record<string, unknown>)?.requestedPlanId,
+          )
           .filter(Boolean),
       ),
     ] as string[];
 
-    const [tenants, plans] = await Promise.all([
+    const [tenants, plans, licenses] = await Promise.all([
       tenantIds.length
         ? this.prisma.tenant.findMany({
             where: { id: { in: tenantIds } },
-            select: { id: true, name: true, slug: true },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              countryCode: true,
+              currencyCode: true,
+              timezone: true,
+            },
           })
         : Promise.resolve([]),
       planIds.length
         ? this.prisma.platformPlan.findMany({
             where: { id: { in: planIds } },
-            select: { id: true, code: true, name: true },
+            select: { id: true, code: true, name: true, price: true },
+          })
+        : Promise.resolve([]),
+      tenantIds.length
+        ? this.prisma.tenantLicense.findMany({
+            where: { tenantId: { in: tenantIds }, status: 'ACTIVE' },
+            orderBy: { startedAt: 'desc' },
+            include: { plan: true, payments: { orderBy: { paidAt: 'desc' } } },
           })
         : Promise.resolve([]),
     ]);
@@ -825,30 +873,143 @@ export class PlatformPlansService {
     const planMap = new Map<string, (typeof plans)[number]>(
       plans.map((p) => [p.id, p] as [string, (typeof plans)[number]]),
     );
+    const licenseByTenant = new Map<string, (typeof licenses)[number]>();
+    for (const license of licenses) {
+      if (!licenseByTenant.has(license.tenantId)) {
+        licenseByTenant.set(license.tenantId, license);
+      }
+    }
 
-    return pending.map((row) => {
+    // Base items without coupon (coupon requires a per-tenant audit lookup).
+    const base = pending.map((row) => {
       const values = (row.newValues ?? {}) as Record<string, unknown>;
       const tenant = row.tenantId ? tenantMap.get(row.tenantId) : null;
-      const plan = values.requestedPlanId
+      const requestedPlan = values.requestedPlanId
         ? planMap.get(String(values.requestedPlanId))
         : null;
+      const license = row.tenantId
+        ? (licenseByTenant.get(row.tenantId) ?? null)
+        : null;
+      const currentPlan = license?.plan ?? null;
+
+      const requestedYearlyPrice =
+        typeof values.requestedYearlyPrice === 'number'
+          ? values.requestedYearlyPrice
+          : null;
+      const discountAmount =
+        currentPlan && requestedYearlyPrice != null
+          ? Number(currentPlan.price) - requestedYearlyPrice > 0
+            ? Number(currentPlan.price) - requestedYearlyPrice
+            : null
+          : null;
+      const discountPercent =
+        discountAmount != null &&
+        currentPlan != null &&
+        Number(currentPlan.price) > 0
+          ? Math.round((discountAmount / Number(currentPlan.price)) * 100)
+          : null;
+
       return {
+        row,
+        tenant,
+        license,
+        requestedPlan,
+        currentPlan,
+        requestedYearlyPrice,
+        discountAmount,
+        discountPercent,
+        values,
+      };
+    });
+
+    // Resolve each tenant's coupon from its provisioning audit entry in parallel.
+    const couponRows = await Promise.all(
+      base.map(async ({ row, tenant }) => {
+        if (!tenant || !row.tenantId) return { rowId: row.id, coupon: null };
+        const provisioningEntry = await this.prisma.platformAuditLog.findFirst({
+          where: { tenantId: row.tenantId, action: 'tenant.provisioned' },
+          orderBy: { createdAt: 'desc' },
+        });
+        const raw = provisioningEntry?.newValues;
+        const couponCode =
+          raw && typeof raw === 'object'
+            ? ((raw as Record<string, unknown>).couponCode ??
+              (raw as Record<string, unknown>).coupon_code ??
+              null)
+            : null;
+        if (!couponCode || typeof couponCode !== 'string') {
+          return { rowId: row.id, coupon: null };
+        }
+        const c = await this.prisma.platformCoupon.findUnique({
+          where: { code: couponCode },
+          include: {
+            partner: { select: { name: true } },
+          },
+        });
+        if (!c || c.status !== 'ACTIVE') return { rowId: row.id, coupon: null };
+        return {
+          rowId: row.id,
+          coupon: {
+            id: c.id,
+            code: c.code,
+            kind: c.kind === 'PERCENT' ? 'percent' : 'fixed',
+            value: Number(c.value),
+            partnerName: c.partner?.name ?? null,
+            partnerCommissionPercent: c.partnerCommissionPercent
+              ? Number(c.partnerCommissionPercent)
+              : null,
+          },
+        };
+      }),
+    );
+    const couponByRow = new Map<string, (typeof couponRows)[number]['coupon']>(
+      couponRows.map((r) => [r.rowId, r.coupon]),
+    );
+
+    return base.map(
+      ({
+        row,
+        tenant,
+        license,
+        requestedPlan,
+        currentPlan,
+        requestedYearlyPrice,
+        discountAmount,
+        discountPercent,
+        values,
+      }) => ({
         id: row.id,
-        tenantId: row.tenantId,
+        tenantId: row.tenantId ?? null,
         tenantName: tenant?.name ?? null,
         tenantSlug: tenant?.slug ?? null,
+        tenantCountryCode: tenant?.countryCode ?? null,
+        tenantCurrency: tenant?.currencyCode ?? null,
+        tenantTimezone: tenant?.timezone ?? null,
+        currentPlanCode: currentPlan?.code ?? null,
+        currentPlanName: currentPlan?.name ?? null,
+        currentYearlyPrice: currentPlan ? Number(currentPlan.price) : null,
+        currentTermTotal: null,
+        currentStatus: license?.status ?? null,
+        paidAmount:
+          license && license.payments
+            ? license.payments.reduce((sum, p) => sum + Number(p.amount), 0)
+            : null,
+        coupon: couponByRow.get(row.id) ?? null,
         requestedPlanId: values.requestedPlanId ?? null,
-        requestedPlanCode: values.requestedPlan ?? plan?.code ?? null,
-        requestedPlanName: plan?.name ?? null,
+        requestedPlanCode: values.requestedPlan ?? requestedPlan?.code ?? null,
+        requestedPlanName: requestedPlan?.name ?? null,
         requestedYears: values.requestedYears ?? null,
-        requestedYearlyPrice: values.requestedYearlyPrice ?? null,
+        requestedYearlyPrice,
         requestedMonthlyPrice: values.requestedMonthlyPrice ?? null,
         requestedTermTotal: values.requestedTermTotal ?? null,
+        discountAmount,
+        discountPercent,
         note: values.note ?? null,
         requestedBy: values.requestedBy ?? null,
         requestedAt: row.createdAt,
-      };
-    });
+        status: 'pending',
+      }),
+    );
   }
 
   async approveUpgradeRequest(requestId: string, actor: PlatformActor) {
@@ -870,7 +1031,9 @@ export class PlatformPlansService {
       ? String(values.requestedPlanId)
       : null;
     if (!tenantId || !planId) {
-      throw new BadRequestException('The request is missing tenant or plan data');
+      throw new BadRequestException(
+        'The request is missing tenant or plan data',
+      );
     }
     const years =
       typeof values.requestedYears === 'number' ? values.requestedYears : 1;

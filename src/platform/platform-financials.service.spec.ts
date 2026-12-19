@@ -77,6 +77,10 @@ function build(overrides: Record<string, unknown> = {}) {
       create: jest
         .fn()
         .mockResolvedValue({ id: 'invoice-1', number: 'PLT-2026-0001' }),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    platformCoupon: {
+      findUnique: jest.fn().mockResolvedValue(null),
     },
     tenant: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -87,6 +91,7 @@ function build(overrides: Record<string, unknown> = {}) {
     },
     platformAuditLog: {
       create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+      findFirst: jest.fn().mockResolvedValue(null),
     },
     ...overrides,
   } as unknown as PrismaService;
@@ -568,6 +573,208 @@ describe('PlatformFinancialsService.logExpense', () => {
       expect.objectContaining({
         data: expect.objectContaining({ action: 'platform.expense.logged' }),
       }),
+    );
+  });
+});
+
+describe('PlatformFinancialsService.subscriptionDetail', () => {
+  const plan = {
+    id: 'plan-advanced',
+    code: 'ADVANCED',
+    name: 'Advanced Plan',
+    price: 3500,
+    currency: 'USD',
+    durationDays: 365,
+  };
+
+  const coupon = {
+    id: 'coupon-launch',
+    code: 'LAUNCH20',
+    kind: 'PERCENT',
+    value: 20,
+    scope: 'all',
+    scopeLabel: null,
+    planId: null,
+    partnerId: 'partner-1',
+    partnerCommissionPercent: 10,
+    region: null,
+    status: 'ACTIVE',
+    redemptions: 1,
+    maxRedemptions: null,
+    expiresAt: null,
+    createdAt: new Date('2026-01-01'),
+    partner: {
+      id: 'partner-1',
+      name: 'Madar Academy Partners',
+      region: null,
+      contactEmail: 'partners@madar.example',
+      contactPhone: null,
+      payoutReference: 'MADAR-2026',
+      notes: 'Referral partner for Riyadh',
+      status: 'ACTIVE',
+      schoolsCount: 1,
+    },
+  };
+
+  it('returns the school tenancy details, payments, coupon, and latest receipt', async () => {
+    const { service, prisma } = build();
+    (prisma.tenant.findUnique as jest.Mock).mockResolvedValue({
+      id: 'tenant-1',
+      name: 'Riyadh International School',
+      slug: 'riyadh-international',
+      countryCode: 'SA',
+      currencyCode: 'SAR',
+      status: 'ACTIVE',
+      logoUrl: null,
+      email: 'admin@riyadh.example',
+      phone: null,
+      timezone: 'Asia/Riyadh',
+      weekendDays: ['Friday', 'Saturday'],
+      websiteUrl: 'https://riyadh.example',
+      modules: [
+        { id: 'm1', module: 'ADMIN', enabled: true },
+        { id: 'm2', module: 'ACADEMIC', enabled: true },
+      ],
+      _count: { memberships: 3, students: 420, teachers: 28 },
+      licenses: [
+        {
+          id: 'lic-1',
+          status: 'ACTIVE',
+          startedAt: new Date('2026-01-01'),
+          expiresAt: new Date('2026-12-31'),
+          seats: 420,
+          yearlyPrice: 3500,
+          plan,
+        },
+      ],
+    });
+    (prisma.platformCurrency.findMany as jest.Mock).mockResolvedValue(RATES);
+    (prisma.platformPayment.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'p-1',
+        tenantId: 'tenant-1',
+        licenseId: 'lic-1',
+        amount: 13125,
+        currency: 'SAR',
+        method: 'BANK_TRANSFER',
+        type: 'MANUAL_TRANSFER',
+        paidAt: new Date('2026-01-02'),
+        reference: 'TRF-9912',
+        notes: null,
+      },
+    ]);
+    (prisma.platformInvoice.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'inv-1',
+        number: 'PLT-2026-0001',
+        kind: 'LICENSE',
+        status: 'PAID',
+        amount: 13125,
+        currency: 'SAR',
+        issuedAt: new Date('2026-01-03'),
+        paidAt: new Date('2026-01-03'),
+      },
+    ]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue({
+      id: 'audit-1',
+      tenantId: 'tenant-1',
+      action: 'tenant.provisioned',
+      newValues: { couponCode: 'LAUNCH20' },
+      createdAt: new Date('2026-01-01'),
+    });
+    (prisma.platformCoupon.findUnique as jest.Mock).mockResolvedValue(coupon);
+
+    const detail = await service.subscriptionDetail('tenant-1');
+
+    expect(detail.tenantId).toBe('tenant-1');
+    expect(detail.name).toBe('Riyadh International School');
+    expect(detail.countryCode).toBe('SA');
+    expect(detail.currency).toBe('SAR');
+    expect(detail.timezone).toBe('Asia/Riyadh');
+    expect(detail.weekendDays).toEqual(['Friday', 'Saturday']);
+    expect(detail.websiteUrl).toBe('https://riyadh.example');
+    expect(detail.modules).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ module: 'ADMIN', enabled: true }),
+        expect.objectContaining({ module: 'ACADEMIC', enabled: true }),
+      ]),
+    );
+    expect(detail.counts).toEqual({ users: 3, students: 420, teachers: 28 });
+    expect(detail.tier).toBe('ADVANCED');
+    expect(detail.tierName).toBe('Advanced Plan');
+    expect(detail.licenseId).toBe('lic-1');
+    expect(detail.payments).toHaveLength(1);
+    expect(detail.payments[0].reference).toBe('TRF-9912');
+    expect(detail.coupon).toMatchObject({
+      id: 'coupon-launch',
+      code: 'LAUNCH20',
+      kind: 'percent',
+      value: 20,
+      partnerName: 'Madar Academy Partners',
+      partnerPayoutReference: 'MADAR-2026',
+      partnerCommissionPercent: 10,
+    });
+    expect(detail.latestReceipt).toMatchObject({
+      number: 'PLT-2026-0001',
+      amount: 13125,
+      currency: 'SAR',
+      status: 'PAID',
+    });
+  });
+
+  it('returns no coupon when the provisioning audit has no coupon code', async () => {
+    const { service, prisma } = build();
+    (prisma.tenant.findUnique as jest.Mock).mockResolvedValue({
+      id: 'tenant-2',
+      name: 'Plain School',
+      slug: 'plain',
+      countryCode: 'SA',
+      currencyCode: 'SAR',
+      status: 'ACTIVE',
+      logoUrl: null,
+      email: null,
+      phone: null,
+      timezone: 'Asia/Riyadh',
+      weekendDays: ['Friday', 'Saturday'],
+      websiteUrl: null,
+      modules: [],
+      _count: { memberships: 1, students: 0, teachers: 0 },
+      licenses: [
+        {
+          id: 'lic-2',
+          status: 'ACTIVE',
+          startedAt: new Date('2026-01-01'),
+          expiresAt: new Date('2026-12-31'),
+          seats: 0,
+          yearlyPrice: 3500,
+          plan,
+        },
+      ],
+    });
+    (prisma.platformCurrency.findMany as jest.Mock).mockResolvedValue(RATES);
+    (prisma.platformPayment.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformInvoice.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue({
+      id: 'audit-2',
+      tenantId: 'tenant-2',
+      action: 'tenant.provisioned',
+      newValues: { couponCode: null },
+      createdAt: new Date('2026-01-01'),
+    });
+
+    const detail = await service.subscriptionDetail('tenant-2');
+
+    expect(detail.coupon).toBeNull();
+    expect(detail.latestReceipt).toBeNull();
+    expect(detail.payments).toHaveLength(0);
+  });
+
+  it('returns NotFoundException when the school does not exist', async () => {
+    const { service, prisma } = build();
+    (prisma.tenant.findUnique as jest.Mock).mockResolvedValue(null);
+
+    await expect(service.subscriptionDetail('missing')).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 });

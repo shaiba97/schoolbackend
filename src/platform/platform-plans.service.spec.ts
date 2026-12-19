@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 
 import { PlatformPlansService, type PlanActor } from './platform-plans.service';
@@ -43,6 +47,12 @@ function build(overrides: Record<string, unknown> = {}) {
     },
     platformAuditLog: {
       create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
+    platformCoupon: {
+      findUnique: jest.fn().mockResolvedValue(null),
     },
     ...overrides,
   } as unknown as PrismaService;
@@ -74,7 +84,11 @@ describe('PlatformPlansService.listTiers', () => {
 
     const tiers = await service.listTiers();
 
-    expect(tiers[0]).toMatchObject({ code: 'PRIMARY', price: 800, durationDays: 365 });
+    expect(tiers[0]).toMatchObject({
+      code: 'PRIMARY',
+      price: 800,
+      durationDays: 365,
+    });
     expect(tiers[0].includedModules).toEqual(['ADMIN', 'ACADEMIC']);
   });
 });
@@ -118,7 +132,9 @@ describe('PlatformPlansService.createTier', () => {
 
   it('refuses a code that is already taken', async () => {
     const { service, prisma } = build();
-    (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue({ id: PLAN_ID });
+    (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue({
+      id: PLAN_ID,
+    });
 
     await expect(
       service.createTier(
@@ -184,11 +200,18 @@ describe('PlatformPlansService.createTier', () => {
 describe('PlatformPlansService.updateTier', () => {
   it('changes the price, limits, and portals of a tier', async () => {
     const { service, prisma } = build();
-    (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue({ id: PLAN_ID, price: 800 });
+    (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue({
+      id: PLAN_ID,
+      price: 800,
+    });
 
     await service.updateTier(
       PLAN_ID,
-      { price: 950, durationDays: 730, includedModules: ['ADMIN', 'FINANCIAL'] },
+      {
+        price: 950,
+        durationDays: 730,
+        includedModules: ['ADMIN', 'FINANCIAL'],
+      },
       actor,
     );
 
@@ -213,9 +236,9 @@ describe('PlatformPlansService.updateTier', () => {
     const { service, prisma } = build();
     (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue(null);
 
-    await expect(service.updateTier(PLAN_ID, { price: 10 }, actor)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.updateTier(PLAN_ID, { price: 10 }, actor),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 
@@ -234,7 +257,11 @@ describe('PlatformPlansService.deleteTier', () => {
 
     const result = await service.deleteTier(PLAN_ID, actor);
 
-    expect(result).toMatchObject({ id: PLAN_ID, code: 'TIER-X', deleted: true });
+    expect(result).toMatchObject({
+      id: PLAN_ID,
+      code: 'TIER-X',
+      deleted: true,
+    });
     expect(prisma.platformPlan.delete).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: PLAN_ID } }),
     );
@@ -292,7 +319,13 @@ describe('PlatformPlansService.subscriptions', () => {
             startedAt: new Date('2026-01-01'),
             expiresAt: inTenDays,
             terminatedAt: null,
-            plan: { id: PLAN_ID, code: 'PRIMARY', name: 'Primary Plan', price: 800, currency: 'USD' },
+            plan: {
+              id: PLAN_ID,
+              code: 'PRIMARY',
+              name: 'Primary Plan',
+              price: 800,
+              currency: 'USD',
+            },
           },
         ],
       },
@@ -330,7 +363,13 @@ describe('PlatformPlansService.subscriptions', () => {
             startedAt: new Date('2026-01-01'),
             expiresAt: new Date('2026-03-31'),
             terminatedAt: new Date('2026-04-01'),
-            plan: { id: PLAN_ID, code: 'PRIMARY', name: 'Primary Plan', price: 800, currency: 'USD' },
+            plan: {
+              id: PLAN_ID,
+              code: 'PRIMARY',
+              name: 'Primary Plan',
+              price: 800,
+              currency: 'USD',
+            },
           },
         ],
       },
@@ -343,7 +382,8 @@ describe('PlatformPlansService.subscriptions', () => {
     expect(rows[0].lockReason).toBe('LICENSE_EXPIRED');
   });
 
-  it('reports the licensed students and the monthly amount', async () => {    const { service, prisma } = build();
+  it('reports the licensed students and the monthly amount', async () => {
+    const { service, prisma } = build();
     (prisma.tenant.findMany as jest.Mock).mockResolvedValue([
       {
         id: TENANT_ID,
@@ -489,7 +529,11 @@ describe('PlatformPlansService.renew', () => {
     expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: TENANT_ID },
-        data: expect.objectContaining({ status: 'ACTIVE', lockedAt: null, lockReason: null }),
+        data: expect.objectContaining({
+          status: 'ACTIVE',
+          lockedAt: null,
+          lockReason: null,
+        }),
       }),
     );
     expect(result.status).toBe('ACTIVE');
@@ -520,7 +564,9 @@ describe('PlatformPlansService.renew', () => {
 
     const call = (prisma.tenantLicense.update as jest.Mock).mock.calls[0][0];
     const expiresAt = call.data.expiresAt as Date;
-    const days = Math.round((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    const days = Math.round(
+      (expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+    );
     expect(days).toBeGreaterThanOrEqual(89);
     expect(days).toBeLessThanOrEqual(90);
   });
@@ -550,7 +596,9 @@ describe('PlatformPlansService.renew', () => {
 
     const call = (prisma.tenantLicense.update as jest.Mock).mock.calls[0][0];
     const expiresAt = call.data.expiresAt as Date;
-    const days = Math.round((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    const days = Math.round(
+      (expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+    );
     expect(days).toBeGreaterThanOrEqual(1094);
     expect(days).toBeLessThanOrEqual(1096);
     // 800 a year for three years is 2,400 due, at 66.67 a month.
@@ -705,7 +753,9 @@ describe('PlatformPlansService.terminate', () => {
     );
     expect(prisma.platformAuditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ action: 'platform.subscription.terminated' }),
+        data: expect.objectContaining({
+          action: 'platform.subscription.terminated',
+        }),
       }),
     );
   });
@@ -748,12 +798,16 @@ describe('PlatformPlansService.upgrade', () => {
     );
     expect(prisma.tenantModule.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { tenantId_module: { tenantId: TENANT_ID, module: 'FINANCIAL' } },
+        where: {
+          tenantId_module: { tenantId: TENANT_ID, module: 'FINANCIAL' },
+        },
       }),
     );
     expect(prisma.platformAuditLog.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ action: 'platform.subscription.upgraded' }),
+        data: expect.objectContaining({
+          action: 'platform.subscription.upgraded',
+        }),
       }),
     );
   });
@@ -762,9 +816,9 @@ describe('PlatformPlansService.upgrade', () => {
     const { service, prisma } = build();
     (prisma.platformPlan.findUnique as jest.Mock).mockResolvedValue(null);
 
-    await expect(service.upgrade(TENANT_ID, { planId: PLAN_ID }, actor)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.upgrade(TENANT_ID, { planId: PLAN_ID }, actor),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('prices an upgrade to a list-priced tier at the tier list price', async () => {
@@ -1028,7 +1082,9 @@ describe('PlatformPlansService.upgrade', () => {
 
     const call = (prisma.tenantLicense.update as jest.Mock).mock.calls[0][0];
     const expiresAt = call.data.expiresAt as Date;
-    const days = Math.round((expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000));
+    const days = Math.round(
+      (expiresAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+    );
     expect(days).toBeGreaterThanOrEqual(364);
     expect(days).toBeLessThanOrEqual(365);
   });
@@ -1116,18 +1172,29 @@ describe('PlatformPlansService.publicPricingTiers', () => {
     expect(tiers[0].isQuoteBased).toBe(false);
 
     const modules = tiers[0].checklist.filter((item) => item.kind === 'module');
-    const unlocked = modules.filter((item) => item.unlocked).map((item) => item.label);
-    const locked = modules.filter((item) => !item.unlocked).map((item) => item.label);
-    expect(unlocked).toEqual(['Central Admin Portal', 'Academic & Examination Center']);
+    const unlocked = modules
+      .filter((item) => item.unlocked)
+      .map((item) => item.label);
+    const locked = modules
+      .filter((item) => !item.unlocked)
+      .map((item) => item.label);
+    expect(unlocked).toEqual([
+      'Central Admin Portal',
+      'Academic & Examination Center',
+    ]);
     expect(locked).toContain('Financial & Student Payments');
-    expect(modules.map((item) => item.label)).toContain('Transport & Fleet Management');
+    expect(modules.map((item) => item.label)).toContain(
+      'Transport & Fleet Management',
+    );
 
     const reportCards = tiers[0].checklist.find(
       (item) => item.label === 'Basic report cards',
     );
     expect(reportCards).toMatchObject({ kind: 'feature', unlocked: true });
     expect(
-      tiers[0].checklist.some((item) => item.kind === 'feature' && !item.unlocked),
+      tiers[0].checklist.some(
+        (item) => item.kind === 'feature' && !item.unlocked,
+      ),
     ).toBe(false);
   });
 
@@ -1153,5 +1220,242 @@ describe('PlatformPlansService.publicPricingTiers', () => {
       (item) => item.label === 'Dedicated SLA',
     );
     expect(dedicatedSla).toMatchObject({ kind: 'feature', unlocked: true });
+  });
+});
+
+describe('PlatformPlansService.listUpgradeRequests', () => {
+  const TENANT_ID = '11111111-1111-4111-8111-111111111111';
+  const PLAN_ID = '22222222-2222-4222-8222-222222222222';
+  const REQUEST_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  it('returns pending requests enriched with the school, current plan, and coupon', async () => {
+    const { service, prisma } = build();
+    (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: REQUEST_ID,
+        tenantId: TENANT_ID,
+        action: 'tenant.tier_change_requested',
+        createdAt: new Date('2026-05-01'),
+        newValues: {
+          requestedPlanId: PLAN_ID,
+          requestedPlan: 'ADVANCED',
+          requestedYears: 1,
+          requestedYearlyPrice: 3500,
+          requestedMonthlyPrice: 291.67,
+          requestedTermTotal: 3500,
+          note: 'Wants more portals',
+          requestedBy: 'admin@school.example',
+        },
+      },
+    ]);
+    (prisma.tenant.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: TENANT_ID,
+        name: 'Riyadh International School',
+        slug: 'riyadh-international',
+        countryCode: 'SA',
+        currencyCode: 'SAR',
+        timezone: 'Asia/Riyadh',
+      },
+    ]);
+    (prisma.platformPlan.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: PLAN_ID,
+        code: 'ADVANCED',
+        name: 'Advanced Plan',
+        price: 3500,
+      },
+    ]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue(null);
+
+    const requests = await service.listUpgradeRequests();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      id: REQUEST_ID,
+      tenantId: TENANT_ID,
+      tenantName: 'Riyadh International School',
+      tenantSlug: 'riyadh-international',
+      tenantCountryCode: 'SA',
+      tenantCurrency: 'SAR',
+      tenantTimezone: 'Asia/Riyadh',
+      currentPlanCode: null,
+      currentPlanName: null,
+      currentYearlyPrice: null,
+      currentStatus: null,
+      paidAmount: null,
+      coupon: null,
+      requestedPlanCode: 'ADVANCED',
+      requestedPlanName: 'Advanced Plan',
+      requestedYears: 1,
+      requestedYearlyPrice: 3500,
+      requestedMonthlyPrice: 291.67,
+      requestedTermTotal: 3500,
+      discountAmount: null,
+      discountPercent: null,
+      note: 'Wants more portals',
+      requestedBy: 'admin@school.example',
+      requestedAt: new Date('2026-05-01'),
+      status: 'pending',
+    });
+  });
+
+  it('attaches the current plan and computes the discount when the school has a cheaper current tier', async () => {
+    const { service, prisma } = build();
+    (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: REQUEST_ID,
+        tenantId: TENANT_ID,
+        action: 'tenant.tier_change_requested',
+        createdAt: new Date('2026-05-01'),
+        newValues: {
+          requestedPlanId: PLAN_ID,
+          requestedPlan: 'ADVANCED',
+          requestedYears: 1,
+          requestedYearlyPrice: 2800,
+          requestedMonthlyPrice: 233.33,
+          requestedTermTotal: 2800,
+          requestedBy: 'admin@school.example',
+        },
+      },
+    ]);
+    (prisma.tenant.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: TENANT_ID,
+        name: 'Riyadh International School',
+        slug: 'riyadh-international',
+        countryCode: 'SA',
+        currencyCode: 'SAR',
+        timezone: 'Asia/Riyadh',
+      },
+    ]);
+    (prisma.platformPlan.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: PLAN_ID,
+        code: 'ADVANCED',
+        name: 'Advanced Plan',
+        price: 3500,
+      },
+    ]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'lic-1',
+        tenantId: TENANT_ID,
+        status: 'ACTIVE',
+        plan: {
+          id: 'plan-basic',
+          code: 'BASIC',
+          name: 'Basic Plan',
+          price: 2000,
+        },
+        payments: [],
+      },
+    ]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue(null);
+
+    const requests = await service.listUpgradeRequests();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].currentPlanCode).toBe('BASIC');
+    expect(requests[0].currentPlanName).toBe('Basic Plan');
+    expect(requests[0].currentYearlyPrice).toBe(2000);
+    expect(requests[0].currentStatus).toBe('ACTIVE');
+    expect(requests[0].paidAmount).toBe(0);
+    // No discount: the requested price (2,800) is higher than the current (2,000).
+    expect(requests[0].discountAmount).toBeNull();
+    expect(requests[0].discountPercent).toBeNull();
+  });
+
+  it('attaches the coupon from the provisioning audit entry when present', async () => {
+    const { service, prisma } = build();
+    (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: REQUEST_ID,
+        tenantId: TENANT_ID,
+        action: 'tenant.tier_change_requested',
+        createdAt: new Date('2026-05-01'),
+        newValues: {
+          requestedPlanId: PLAN_ID,
+          requestedPlan: 'ADVANCED',
+          requestedYears: 1,
+          requestedYearlyPrice: 3500,
+          requestedMonthlyPrice: 291.67,
+          requestedTermTotal: 3500,
+          requestedBy: 'admin@school.example',
+        },
+      },
+    ]);
+    (prisma.tenant.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: TENANT_ID,
+        name: 'Riyadh International School',
+        slug: 'riyadh-international',
+        countryCode: 'SA',
+        currencyCode: 'SAR',
+        timezone: 'Asia/Riyadh',
+      },
+    ]);
+    (prisma.platformPlan.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: PLAN_ID,
+        code: 'ADVANCED',
+        name: 'Advanced Plan',
+        price: 3500,
+      },
+    ]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue({
+      id: 'audit-provision',
+      tenantId: TENANT_ID,
+      action: 'tenant.provisioned',
+      newValues: { couponCode: 'LAUNCH20' },
+      createdAt: new Date('2026-01-01'),
+    });
+    (prisma.platformCoupon.findUnique as jest.Mock).mockResolvedValue({
+      id: 'coupon-launch',
+      code: 'LAUNCH20',
+      kind: 'PERCENT',
+      value: 20,
+      status: 'ACTIVE',
+      partnerCommissionPercent: 10,
+      partner: { name: 'Madar Academy Partners' },
+    });
+
+    const requests = await service.listUpgradeRequests();
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0].coupon).toMatchObject({
+      id: 'coupon-launch',
+      code: 'LAUNCH20',
+      kind: 'percent',
+      value: 20,
+      partnerName: 'Madar Academy Partners',
+      partnerCommissionPercent: 10,
+    });
+  });
+
+  it('drops requests that have already been approved', async () => {
+    const { service, prisma } = build();
+    (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: REQUEST_ID,
+        tenantId: TENANT_ID,
+        action: 'tenant.tier_change_requested',
+        createdAt: new Date('2026-05-01'),
+        newValues: {
+          approvedAt: new Date('2026-05-02'),
+          requestedPlanId: PLAN_ID,
+          requestedPlan: 'ADVANCED',
+        },
+      },
+    ]);
+    (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformPlan.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([]);
+
+    const requests = await service.listUpgradeRequests();
+
+    expect(requests).toHaveLength(0);
   });
 });
