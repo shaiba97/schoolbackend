@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { PaginationQueryDto } from '../../common/pagination/pagination.dto';
 import { EDUCATION_LEVEL_VALUES, STUDENT_STATUS_VALUES } from './student.dto';
@@ -35,4 +35,10 @@ export class StudentQueryDto extends PaginationQueryDto {
   @Type(() => Number)
   @IsInt()
   grade?: number;
+
+  @ApiPropertyOptional({ description: 'Enrollment type: true = Transfer, false = Regular' })
+  @IsOptional()
+  @Transform(({ value }) => (value === true || value === 'true' ? true : value === false || value === 'false' ? false : value))
+  @IsBoolean()
+  isTransferred?: boolean;
 }

@@ -391,6 +391,7 @@ export class StudentsService {
     ...(query.status ? { status: query.status } : {}),
     ...(query.educationLevel ? { educationLevel: query.educationLevel } : {}),
     ...(query.grade !== undefined ? { grade: query.grade } : {}),
+    ...(query.isTransferred !== undefined ? { isTransferred: query.isTransferred } : {}),
       ...(query.academicYearId || query.classId
         ? {
             enrollments: {
@@ -426,10 +427,23 @@ export class StudentsService {
             gender: true,
             educationLevel: true,
             grade: true,
+            isTransferred: true,
+            formerSchoolName: true,
+            photoUrl: true,
+            admissionDate: true,
             status: true,
             createdAt: true,
             updatedAt: true,
             user: { select: safeUserSelect },
+            guardians: {
+              orderBy: { isPrimary: 'desc' },
+              take: 1,
+              select: {
+                relationship: true,
+                isPrimary: true,
+                guardian: { select: { firstName: true, lastName: true, phone: true } },
+              },
+            },
             enrollments: {
               orderBy: { enrolledOn: 'desc' },
               take: 1,
