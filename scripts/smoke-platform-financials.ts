@@ -22,9 +22,14 @@ import { PlatformAdminGuard } from '../src/platform/platform-admin.guard';
 import { PlatformRoleGuard } from '../src/platform/platform-role.guard';
 import { PlatformFinancialsController } from '../src/platform/platform-financials.controller';
 import { PlatformTenantsController } from '../src/platform/platform-tenants.controller';
+import { PlatformCouponsController } from '../src/platform/platform-coupons.controller';
+import { PlatformPlansController } from '../src/platform/platform-plans.controller';
 import { PlatformAuthService } from '../src/platform/platform-auth.service';
 import { PlatformFinancialsService } from '../src/platform/platform-financials.service';
 import { PlatformTenantsService } from '../src/platform/platform-tenants.service';
+import { PlatformOpsService } from '../src/platform/platform-ops.service';
+import { PlatformPlansService } from '../src/platform/platform-plans.service';
+import { PlatformExpirationService } from '../src/platform/platform-expiration.service';
 import { PlatformProvisioningService } from '../src/platform/platform-provisioning.service';
 import {
   ManualPaymentGatewayAdapter,
@@ -58,11 +63,16 @@ async function main() {
       PlatformAuthController,
       PlatformFinancialsController,
       PlatformTenantsController,
+      PlatformCouponsController,
+      PlatformPlansController,
     ],
     providers: [
       PlatformAuthService,
       PlatformFinancialsService,
       PlatformTenantsService,
+      PlatformOpsService,
+      PlatformPlansService,
+      PlatformExpirationService,
       PlatformProvisioningService,
       ManualPaymentGatewayAdapter,
       PaymentGatewayRegistry,
@@ -115,13 +125,9 @@ async function main() {
       typeof overview.body?.totals?.netProfit === 'number',
     JSON.stringify(overview.body?.totals),
   );
-  check(
-    'overview breaks the platform down per country',
-    Array.isArray(overview.body?.countries) &&
-      overview.body.countries.length >= 8,
-    `countries=${overview.body?.countries?.length}`,
-  );
-
+  // The country breakdown only sums payments in their own country's currency,
+  // so it is checked after the smoke school is paid, below.
+  // so a check on it needs money in a local currency first.
   const currencies = await request(server)
     .get('/api/platform/financials/currencies')
     .set('Authorization', auth);
@@ -133,12 +139,55 @@ async function main() {
     `status=${currencies.status}`,
   );
 
+  // 1c. Live rates: Binance P2P is queried for every auto-sync currency and
+  // the moved rates are stored; a currency with no quote keeps its rate.
+  const synced = await request(server)
+    .post('/api/platform/financials/currencies/sync')
+    .set('Authorization', auth);
+  check(
+    'live rates sync from Binance P2P',
+    synced.status === 201 &&
+      Array.isArray(synced.body?.updated) &&
+      Array.isArray(synced.body?.skipped),
+    `status=${synced.status} body=${JSON.stringify(synced.body)}`,
+  );
+
   // 2. A priced school is provisioned first: the seeded schools all hold the
   // free LEGACY plan, so a subscription with a real local price only exists
   // once one is created here.
   const stamp = Date.now().toString().slice(-6);
   const slug = `fin-smoke-${stamp}`;
   const adminEmail = `fin-${stamp}@smoke.school`;
+
+  // 1b. A partner coupon for the school to use: it expires six months out on
+  // its own, so the form no longer sends an expiry date.
+  const couponCode = `SMK${stamp}`;
+  const couponCreated = await request(server)
+    .post('/api/platform/coupons')
+    .set('Authorization', auth)
+    .send({
+      code: couponCode,
+      kind: 'PERCENT',
+      value: 10,
+      scope: 'all',
+      partnerName: `Smoke Partner ${stamp}`,
+      partnerRegion: 'SD',
+      partnerContactPhone: '+249900000000',
+      partnerCommissionPercent: 10,
+      partnerPayoutReference: 'SMK-PAY',
+    });
+  const expiry = couponCreated.body?.expiresAt
+    ? new Date(couponCreated.body.expiresAt as string).getTime()
+    : 0;
+  check(
+    'a partner coupon defaults to a six-month expiry',
+    couponCreated.status === 201 &&
+      Math.abs(expiry - (Date.now() + 183 * 24 * 60 * 60 * 1000)) <
+        10 * 24 * 60 * 60 * 1000,
+    `status=${couponCreated.status} expiresAt=${couponCreated.body?.expiresAt}`,
+  );
+  const couponId = couponCreated.body?.id as string | undefined;
+  const partnerId = couponCreated.body?.partnerId as string | undefined;
   const provisioned = await request(server)
     .post('/api/platform/tenants')
     .set('Authorization', auth)
@@ -150,6 +199,7 @@ async function main() {
       adminPassword: 'Smoke@12345',
       planCode: 'PRIMARY',
       studentCount: 100,
+      couponCode,
     });
   check(
     'a priced school can be provisioned for the payment check',
@@ -176,6 +226,52 @@ async function main() {
       target.currency === 'SDG',
     `localPrice=${target?.localPrice} currency=${target?.currency}`,
   );
+
+  // 2b. The upgrade-request queue: a school asks for a higher tier, and the
+  // console lists it enriched with the school, current plan, coupon, and the
+  // discount against the requested price.
+  if (targetId) {
+    const advanced = await prisma.platformPlan.findUnique({
+      where: { code: 'ADVANCED' },
+    });
+    if (advanced) {
+      const requestedPrice = Math.round((Number(advanced.price) * 90) / 100);
+      const requestRow = await prisma.platformAuditLog.create({
+        data: {
+          actorId: null,
+          action: 'tenant.tier_change_requested',
+          entityType: 'tenant',
+          entityId: targetId,
+          tenantId: targetId,
+          newValues: {
+            requestedPlanId: advanced.id,
+            requestedPlan: advanced.code,
+            requestedYears: 1,
+            requestedYearlyPrice: requestedPrice,
+            note: 'Smoke upgrade request',
+          },
+        },
+      });
+      const upgradeList = await request(server)
+        .get('/api/platform/plans/upgrade-requests')
+        .set('Authorization', auth);
+      const queued = (upgradeList.body ?? []).find(
+        (row: { id: string }) => row.id === requestRow.id,
+      );
+      check(
+        'the upgrade-request queue lists the school with plan, coupon, and discount',
+        upgradeList.status === 200 &&
+          Boolean(queued) &&
+          queued.tenantName === `Financial Smoke School ${stamp}` &&
+          queued.currentPlanCode === 'PRIMARY' &&
+          queued.requestedPlanCode === 'ADVANCED' &&
+          queued.coupon?.code === couponCode &&
+          queued.discountAmount === Number(advanced.price) - requestedPrice &&
+          queued.discountPercent === 10,
+        `status=${upgradeList.status} queued=${JSON.stringify(queued)}`,
+      );
+    }
+  }
 
   // 3. A rate change moves every converted figure.
   if (target) {
@@ -250,12 +346,39 @@ async function main() {
       `type=${row?.paymentType}`,
     );
 
-    // 5. The per-subscription detail endpoint returns the tenancy details,
-    // the payment history, the coupon (if one was used), and the latest
-    // receipt.
+    // 5. A receipt for the payment. The detail endpoint shows the latest
+    // receipt, so the receipt is issued before that read.
+    const receipt = await request(server)
+      .post('/api/platform/financials/receipts')
+      .set('Authorization', auth)
+      .send({
+        tenantId: target.tenantId,
+        licenseId: target.licenseId,
+        // Omitted amount: the server prices the receipt as the term total.
+        currency: target.currency,
+      });
+    check(
+      'a receipt can be issued for the payment',
+      receipt.status === 201 && Boolean(receipt.body?.number),
+      `status=${receipt.status} body=${JSON.stringify(receipt.body)}`,
+    );
+
     const detail = await request(server)
       .get(`/api/platform/financials/subscriptions/${target.tenantId}`)
       .set('Authorization', auth);
+    const invoiceKind = await prisma.platformInvoice.findUnique({
+      where: { id: receipt.body.id },
+      select: { kind: true, licenseId: true, tenantId: true },
+    });
+    check(
+      'the receipt is a LICENSE invoice for this school',
+      receipt.status === 201 &&
+        invoiceKind !== null &&
+        invoiceKind.kind === 'LICENSE' &&
+        invoiceKind.licenseId === target.licenseId &&
+        invoiceKind.tenantId === target.tenantId,
+      JSON.stringify(invoiceKind),
+    );
     check(
       'subscription detail returns 200 for an existing tenant',
       detail.status === 200,
@@ -275,21 +398,6 @@ async function main() {
       'subscription detail carries the latest receipt',
       Boolean(detail.body?.latestReceipt?.number),
       `receipt=${detail.body?.latestReceipt?.number}`,
-    );
-
-    const receipt = await request(server)
-      .post('/api/platform/financials/receipts')
-      .set('Authorization', auth)
-      .send({
-        tenantId: target.tenantId,
-        licenseId: target.licenseId,
-        // Omitted amount: the server prices the receipt as the term total.
-        currency: target.currency,
-      });
-    check(
-      'a receipt can be issued for the payment',
-      receipt.status === 201 && Boolean(receipt.body?.number),
-      `status=${receipt.status} body=${JSON.stringify(receipt.body)}`,
     );
 
     const expense = await request(server)
@@ -321,10 +429,81 @@ async function main() {
       overviewAfter.body?.totals?.revenue > 0,
       `revenue=${overviewAfter.body?.totals?.revenue}`,
     );
+    const sudanRow = (overviewAfter.body?.countries ?? []).find(
+      (country: { countryCode: string }) => country.countryCode === 'SD',
+    );
+    check(
+      'overview breaks the platform down per country',
+      Boolean(sudanRow) &&
+        typeof sudanRow.localIncome === 'number' &&
+        typeof sudanRow.netProfitUsd === 'number' &&
+        (sudanRow.localIncome ?? 0) > 0,
+      `SD=${JSON.stringify(sudanRow)} all=${JSON.stringify(overviewAfter.body?.countries)}`,
+    );
+
+    // 6. The partner's commission is owed on the referred school. Recording a
+    // payout books the matching expense and reduces what is still owing.
+    const payoutList = await request(server)
+      .get('/api/platform/financials/partners/payouts')
+      .set('Authorization', auth);
+    const partnerRow = (payoutList.body ?? []).find(
+      (row: { partnerId: string }) => row.partnerId === partnerId,
+    );
+    check(
+      'the partner payout view lists the referred school and the commission owed',
+      payoutList.status === 200 &&
+        Boolean(partnerRow) &&
+        partnerRow.schoolsCount === 1 &&
+        partnerRow.owedUsd > 0 &&
+        partnerRow.owingUsd === partnerRow.owedUsd,
+      `status=${payoutList.status} partner=${JSON.stringify(partnerRow)}`,
+    );
+
+    const payout = await request(server)
+      .post(`/api/platform/financials/partners/${partnerId}/payouts`)
+      .set('Authorization', auth)
+      .send({ amount: partnerRow?.owingUsd ?? 0, reference: 'SMK-PAYOUT' });
+    check(
+      'a partner payout is recorded with its expense',
+      payout.status === 201 &&
+        Boolean(payout.body?.id) &&
+        Boolean(payout.body?.expenseId),
+      `status=${payout.status} body=${JSON.stringify(payout.body)}`,
+    );
+
+    const payoutListAfter = await request(server)
+      .get('/api/platform/financials/partners/payouts')
+      .set('Authorization', auth);
+    const partnerAfter = (payoutListAfter.body ?? []).find(
+      (row: { partnerId: string }) => row.partnerId === partnerId,
+    );
+    check(
+      'the payout reduces what is still owing to the partner',
+      Boolean(partnerAfter) &&
+        partnerAfter.owingUsd === 0 &&
+        partnerAfter.paidUsd > 0,
+      JSON.stringify(partnerAfter),
+    );
 
     // Clean up everything the smoke test created.
+    if (payout.body?.id) {
+      await prisma.platformPartnerPayout.deleteMany({
+        where: { partnerId },
+      });
+    }
+    if (payout.body?.expenseId) {
+      await prisma.platformExpense.deleteMany({
+        where: { id: payout.body.expenseId },
+      });
+    }
     if (expense.body?.id) {
       await prisma.platformExpense.delete({ where: { id: expense.body.id } });
+    }
+    if (couponId) {
+      await prisma.platformCoupon.deleteMany({ where: { id: couponId } });
+    }
+    if (partnerId) {
+      await prisma.platformPartner.deleteMany({ where: { id: partnerId } });
     }
     if (receipt.body?.id) {
       await prisma.platformInvoice.delete({ where: { id: receipt.body.id } });

@@ -20,7 +20,11 @@ import {
   IssueReceiptDto,
   RecordPaymentDto,
 } from './dto/platform-payments.dto';
-import { LogExpenseDto, UpdateCurrencyDto } from './dto/financials.dto';
+import {
+  LogExpenseDto,
+  RecordPartnerPayoutDto,
+  UpdateCurrencyDto,
+} from './dto/financials.dto';
 
 @ApiTags('Platform Financials')
 @ApiBearerAuth()
@@ -49,6 +53,15 @@ export class PlatformFinancialsController {
     return this.platformFinancialsService.currencies();
   }
 
+  @Post('currencies/sync')
+  @UseGuards(PlatformRoleGuard)
+  @PlatformRoles('SUPER_ADMIN')
+  syncCurrencies(@Req() request: Request) {
+    return this.platformFinancialsService.syncCurrencies(
+      platformActor(request),
+    );
+  }
+
   @Patch('currencies/:code')
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN')
@@ -59,6 +72,26 @@ export class PlatformFinancialsController {
   ) {
     return this.platformFinancialsService.updateCurrency(
       code,
+      dto,
+      platformActor(request),
+    );
+  }
+
+  @Get('partners/payouts')
+  partnerPayouts() {
+    return this.platformFinancialsService.partnerPayouts();
+  }
+
+  @Post('partners/:partnerId/payouts')
+  @UseGuards(PlatformRoleGuard)
+  @PlatformRoles('SUPER_ADMIN')
+  recordPartnerPayout(
+    @Param('partnerId') partnerId: string,
+    @Body() dto: RecordPartnerPayoutDto,
+    @Req() request: Request,
+  ) {
+    return this.platformFinancialsService.recordPartnerPayout(
+      partnerId,
       dto,
       platformActor(request),
     );

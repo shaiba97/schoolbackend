@@ -21,6 +21,14 @@ export type RecordPaymentInput = {
   notes?: string;
 };
 
+export type RecordPartnerPayoutInput = {
+  amount: number;
+  currency?: string;
+  paidAt?: Date;
+  reference?: string;
+  notes?: string;
+};
+
 export type LogExpenseInput = {
   title: string;
   category: 'INFRASTRUCTURE' | 'MARKETING' | 'LEGAL' | 'SUPPORT' | 'OTHER';
@@ -41,6 +49,11 @@ type RateRow = {
 };
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+
+// Partner coupons live for one term: six months after they are issued they
+// stop accepting new schools unless an operator extends them by hand.
+const COUPON_LIFETIME_MONTHS = 6;
 
 /**
  * Platform money: cash received, running costs, and the currency table they
@@ -386,6 +399,294 @@ export class PlatformFinancialsService {
     };
   }
 
+  /**
+   * Pulls live rates from Binance P2P for every currency marked autoSync.
+   *
+   * Binance P2P quotes USDT in fiat, and USDT is pegged to the dollar, so the
+   * median advert price is the number of fiat units per 1 USD - the same shape
+   * the rate table stores. A currency with no live market keeps its last rate
+   * and is reported as skipped rather than guessed.
+   */
+  async syncCurrencies(actor: PlatformActor) {
+    // USD is the base of every rate, so it is never synced: the table stores
+    // units per 1 USD, and that is 1 for the dollar by definition.
+    const rows = await this.prisma.platformCurrency.findMany({
+      where: { autoSync: true, code: { not: 'USD' } },
+      orderBy: { code: 'asc' },
+    });
+
+    const updated: Array<{
+      code: string;
+      rateToUsd: number;
+      previousRateToUsd: number;
+    }> = [];
+    const skipped: string[] = [];
+
+    // Five at a time: enough to finish a full table quickly without tripping
+    // the public endpoint's rate limit.
+    for (let start = 0; start < rows.length; start += 5) {
+      const batch = rows.slice(start, start + 5);
+      const results = await Promise.all(
+        batch.map(async (row) => ({
+          row,
+          rate: await this.binanceP2pRate(row.code),
+        })),
+      );
+      for (const { row, rate } of results) {
+        if (rate === null || rate <= 0) {
+          skipped.push(row.code);
+          continue;
+        }
+        const previousRateToUsd = Number(row.rateToUsd);
+        if (Math.abs(previousRateToUsd - rate) < 1e-9) {
+          skipped.push(row.code);
+          continue;
+        }
+        await this.prisma.platformCurrency.update({
+          where: { code: row.code },
+          data: { rateToUsd: rate, lastSyncedAt: new Date() },
+        });
+        updated.push({ code: row.code, rateToUsd: rate, previousRateToUsd });
+      }
+    }
+
+    await this.audit(actor, {
+      action: 'platform.currency.synced',
+      entityType: 'platform_currency',
+      newValues: {
+        updated,
+        skipped,
+        fetchedAt: new Date().toISOString(),
+      },
+    });
+
+    return { updated, skipped, fetchedAt: new Date() };
+  }
+
+  /** One live USDT/fiat price from Binance P2P, or null when none is found. */
+  private async binanceP2pRate(code: string): Promise<number | null> {
+    const url = 'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          fiat: code,
+          asset: 'USDT',
+          tradeType: 'BUY',
+          page: 1,
+          rows: 20,
+          payTypes: [],
+          publisherType: null,
+          countries: [],
+        }),
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      const payload = (await response.json()) as {
+        data?: Array<{ adv?: { price?: string | number } }>;
+      };
+      const prices = (payload.data ?? [])
+        .map((row) => Number(row.adv?.price))
+        .filter((price) => Number.isFinite(price) && price > 0)
+        .sort((a, b) => a - b);
+      if (prices.length === 0) return null;
+      return round4(prices[Math.floor(prices.length / 2)]);
+    } catch {
+      // Network failure or a provider that does not list the currency: the
+      // stored rate stays in place and the operator sees it as skipped.
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Commission owed to each partner, per referred school, and what has been
+   * paid out. The commission is earned on the licence value in USD, so a
+   * school paying in its own currency is still comparable across markets.
+   */
+  async partnerPayouts() {
+    const [partners, licenses] = await Promise.all([
+      this.prisma.platformPartner.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: {
+          coupons: {
+            select: { id: true, code: true, partnerCommissionPercent: true },
+          },
+          payouts: { orderBy: { paidAt: 'desc' } },
+        },
+      }),
+      this.prisma.tenantLicense.findMany({
+        where: { couponId: { not: null } },
+        include: {
+          tenant: { select: { id: true, name: true } },
+          plan: { select: { code: true, name: true, price: true } },
+          coupon: {
+            select: {
+              id: true,
+              code: true,
+              partnerId: true,
+              partnerCommissionPercent: true,
+            },
+          },
+          payments: { select: { amount: true, currency: true } },
+        },
+      }),
+    ]);
+
+    return partners.map((partner) => {
+      const couponById = new Map(
+        partner.coupons.map((coupon) => [coupon.id, coupon]),
+      );
+      const schools = licenses
+        .filter(
+          (license) =>
+            license.couponId !== null && couponById.has(license.couponId),
+        )
+        .map((license) => {
+          const coupon = couponById.get(license.couponId as string)!;
+          const yearlyPrice = Number(
+            license.yearlyPrice ?? license.plan.price ?? 0,
+          );
+          const commissionPercent =
+            coupon.partnerCommissionPercent !== null
+              ? Number(coupon.partnerCommissionPercent)
+              : 0;
+          const collected = license.payments.reduce(
+            (sum, payment) => sum + Number(payment.amount),
+            0,
+          );
+          return {
+            tenantId: license.tenantId,
+            tenantName: license.tenant.name,
+            planCode: license.plan.code,
+            planName: license.plan.name,
+            couponId: coupon.id,
+            couponCode: coupon.code,
+            yearlyPriceUsd: round2(yearlyPrice),
+            collected: round2(collected),
+            commissionPercent,
+            commissionOwedUsd: round2((yearlyPrice * commissionPercent) / 100),
+          };
+        });
+
+      const owedUsd = round2(
+        schools.reduce((sum, row) => sum + row.commissionOwedUsd, 0),
+      );
+      const paidUsd = round2(
+        partner.payouts.reduce((sum, payout) => sum + Number(payout.amount), 0),
+      );
+
+      return {
+        partnerId: partner.id,
+        partnerName: partner.name,
+        partnerRegion: partner.region,
+        partnerStatus: partner.status === 'ACTIVE' ? 'active' : 'inactive',
+        contactEmail: partner.contactEmail,
+        contactPhone: partner.contactPhone,
+        payoutReference: partner.payoutReference,
+        schoolsCount: schools.length,
+        schools,
+        owedUsd,
+        paidUsd,
+        owingUsd: round2(Math.max(0, owedUsd - paidUsd)),
+        payouts: partner.payouts.map((payout) => ({
+          id: payout.id,
+          amount: Number(payout.amount),
+          currency: payout.currency,
+          paidAt: payout.paidAt,
+          reference: payout.reference,
+          notes: payout.notes,
+          expenseId: payout.expenseId,
+        })),
+      };
+    });
+  }
+
+  /**
+   * Records a payout to a partner and books the matching expense in the same
+   * step, so a payout is never missing from the platform P&L.
+   */
+  async recordPartnerPayout(
+    partnerId: string,
+    input: RecordPartnerPayoutInput,
+    actor: PlatformActor,
+  ) {
+    if (!Number.isFinite(input.amount) || input.amount <= 0) {
+      throw new BadRequestException('The amount must be greater than zero');
+    }
+    const partner = await this.prisma.platformPartner.findUnique({
+      where: { id: partnerId },
+      select: { id: true, name: true },
+    });
+    if (!partner) throw new NotFoundException('Partner not found');
+
+    const paidAt = input.paidAt ?? new Date();
+    const currency = input.currency?.trim().toUpperCase() || 'USD';
+
+    const payout = await this.prisma.platformPartnerPayout.create({
+      data: {
+        partnerId: partner.id,
+        amount: input.amount,
+        currency,
+        paidAt,
+        reference: input.reference?.trim() || null,
+        notes: input.notes?.trim() || null,
+        recordedById: actor.id,
+      },
+    });
+
+    const expense = await this.prisma.platformExpense.create({
+      data: {
+        title: `Partner payout - ${partner.name}`.slice(0, 200),
+        category: 'OTHER',
+        countryCode: null,
+        amount: input.amount,
+        currency,
+        paidAt,
+        notes: input.notes?.trim() || input.reference?.trim() || null,
+        recordedById: actor.id,
+      },
+    });
+
+    await this.prisma.platformPartnerPayout.update({
+      where: { id: payout.id },
+      data: { expenseId: expense.id },
+    });
+
+    await this.audit(actor, {
+      action: 'platform.partner.payout_recorded',
+      entityType: 'platform_partner_payout',
+      entityId: payout.id,
+      newValues: {
+        partnerId: partner.id,
+        partnerName: partner.name,
+        amount: input.amount,
+        currency,
+        expenseId: expense.id,
+        reference: input.reference?.trim() || null,
+      },
+    });
+
+    return {
+      id: payout.id,
+      partnerId: partner.id,
+      partnerName: partner.name,
+      amount: Number(payout.amount),
+      currency: payout.currency,
+      paidAt: payout.paidAt,
+      reference: payout.reference,
+      notes: payout.notes,
+      expenseId: expense.id,
+    };
+  }
+
   async expenses() {
     const rows = await this.prisma.platformExpense.findMany({
       orderBy: { paidAt: 'desc' },
@@ -499,6 +800,7 @@ export class PlatformFinancialsService {
             expiresAt: true,
             seats: true,
             yearlyPrice: true,
+            couponId: true,
             plan: {
               select: {
                 id: true,
@@ -579,7 +881,8 @@ export class PlatformFinancialsService {
           : 'PARTIAL';
 
     const coupon = license
-      ? ((await this.couponFromTenant(tenant.id)).coupon ?? null)
+      ? ((await this.couponFromTenant(tenant.id, license.couponId)).coupon ??
+        null)
       : null;
 
     return {
@@ -654,10 +957,31 @@ export class PlatformFinancialsService {
     };
   }
 
-  private async couponFromTenant(tenantId: string) {
-    // The coupon a school used is recorded in the provisioning audit entry
-    // (couponCode in newValues). We read it so the detail page can show the
-    // coupon and partner that belong to this subscription.
+  private async couponFromTenant(tenantId: string, couponId?: string | null) {
+    // The licence carries the coupon used at provisioning. Older licences that
+    // predate the column fall back to the provisioning audit entry.
+    if (couponId) {
+      const byId = await this.prisma.platformCoupon.findUnique({
+        where: { id: couponId },
+        include: {
+          plan: { select: { id: true, name: true, code: true } },
+          partner: {
+            select: {
+              id: true,
+              name: true,
+              region: true,
+              contactEmail: true,
+              contactPhone: true,
+              payoutReference: true,
+              notes: true,
+              status: true,
+              schoolsCount: true,
+            },
+          },
+        },
+      });
+      if (byId) return { coupon: this.mapCoupon(byId) };
+    }
     const provisioningEntry = await this.prisma.platformAuditLog.findFirst({
       where: {
         tenantId,

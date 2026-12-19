@@ -1301,7 +1301,7 @@ describe('PlatformPlansService.listUpgradeRequests', () => {
     });
   });
 
-  it('attaches the current plan and computes the discount when the school has a cheaper current tier', async () => {
+  it('attaches the current plan and computes the discount against the requested tier list price', async () => {
     const { service, prisma } = build();
     (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
       {
@@ -1362,7 +1362,42 @@ describe('PlatformPlansService.listUpgradeRequests', () => {
     expect(requests[0].currentYearlyPrice).toBe(2000);
     expect(requests[0].currentStatus).toBe('ACTIVE');
     expect(requests[0].paidAmount).toBe(0);
-    // No discount: the requested price (2,800) is higher than the current (2,000).
+    // The requested tier lists at 3,500 and the school asked for 2,800, so
+    // the discount is 700 (20%) - the before and after figures of the request.
+    expect(requests[0].discountAmount).toBe(700);
+    expect(requests[0].discountPercent).toBe(20);
+  });
+
+  it('reports no discount when the request is for the full list price', async () => {
+    const { service, prisma } = build();
+    (prisma.platformAuditLog.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: REQUEST_ID,
+        tenantId: TENANT_ID,
+        action: 'tenant.tier_change_requested',
+        createdAt: new Date('2026-05-01'),
+        newValues: {
+          requestedPlanId: PLAN_ID,
+          requestedPlan: 'ADVANCED',
+          requestedYears: 1,
+          requestedYearlyPrice: 3500,
+        },
+      },
+    ]);
+    (prisma.tenant.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformPlan.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: PLAN_ID,
+        code: 'ADVANCED',
+        name: 'Advanced Plan',
+        price: 3500,
+      },
+    ]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([]);
+    (prisma.platformAuditLog.findFirst as jest.Mock).mockResolvedValue(null);
+
+    const requests = await service.listUpgradeRequests();
+
     expect(requests[0].discountAmount).toBeNull();
     expect(requests[0].discountPercent).toBeNull();
   });

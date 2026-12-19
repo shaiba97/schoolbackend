@@ -88,6 +88,25 @@ function build(overrides: Record<string, unknown> = {}) {
     },
     tenantLicense: {
       findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    platformPartner: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
+    platformPartnerPayout: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn().mockResolvedValue({
+        id: 'payout-1',
+        partnerId: 'partner-1',
+        amount: 100,
+        currency: 'USD',
+        paidAt: new Date('2026-05-01'),
+        reference: 'PAY-1',
+        notes: null,
+        expenseId: null,
+      }),
+      update: jest.fn().mockResolvedValue({ id: 'payout-1' }),
     },
     platformAuditLog: {
       create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
@@ -776,5 +795,217 @@ describe('PlatformFinancialsService.subscriptionDetail', () => {
     await expect(service.subscriptionDetail('missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('PlatformFinancialsService.syncCurrencies', () => {
+  it('updates auto-sync currencies from Binance P2P and skips the rest', async () => {
+    const { service, prisma } = build();
+    (prisma.platformCurrency.findMany as jest.Mock).mockResolvedValue([
+      {
+        code: 'SAR',
+        name: 'Saudi Riyal',
+        countryCode: 'SA',
+        rateToUsd: 3.75,
+        autoSync: true,
+        lastSyncedAt: null,
+      },
+      {
+        code: 'SDG',
+        name: 'Sudanese Pound',
+        countryCode: 'SD',
+        rateToUsd: 1305,
+        autoSync: true,
+        lastSyncedAt: null,
+      },
+    ]);
+
+    const originalFetch = global.fetch;
+    global.fetch = jest
+      .fn()
+      .mockImplementation((_url: string, init: { body: string }) => {
+        const body = JSON.parse(init.body) as { fiat: string };
+        if (body.fiat === 'SAR') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                data: [
+                  { adv: { price: '3.752' } },
+                  { adv: { price: '3.748' } },
+                  { adv: { price: '3.750' } },
+                ],
+              }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve({ data: [] }),
+        });
+      }) as unknown as typeof fetch;
+
+    try {
+      const result = await service.syncCurrencies(actor);
+
+      // The rate did not move (3.75), so it stays untouched and is reported
+      // as skipped along with the currency Binance had no quote for.
+      expect(result.updated).toEqual([]);
+      expect(result.skipped).toEqual(expect.arrayContaining(['SAR', 'SDG']));
+      expect(prisma.platformCurrency.update).not.toHaveBeenCalled();
+      expect(prisma.platformAuditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ action: 'platform.currency.synced' }),
+        }),
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('stores the moved rate and reports the previous one', async () => {
+    const { service, prisma } = build();
+    (prisma.platformCurrency.findMany as jest.Mock).mockResolvedValue([
+      {
+        code: 'SAR',
+        name: 'Saudi Riyal',
+        countryCode: 'SA',
+        rateToUsd: 3.75,
+        autoSync: true,
+        lastSyncedAt: null,
+      },
+    ]);
+    const originalFetch = global.fetch;
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ data: [{ adv: { price: '3.82' } }] }),
+    }) as unknown as typeof fetch;
+
+    try {
+      const result = await service.syncCurrencies(actor);
+      expect(result.updated).toEqual([
+        { code: 'SAR', rateToUsd: 3.82, previousRateToUsd: 3.75 },
+      ]);
+      expect(prisma.platformCurrency.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { code: 'SAR' } }),
+      );
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+});
+
+describe('PlatformFinancialsService.partnerPayouts', () => {
+  it('derives the commission owed per referred school and what was paid', async () => {
+    const { service, prisma } = build();
+    (prisma.platformPartner.findMany as jest.Mock).mockResolvedValue([
+      {
+        id: 'partner-1',
+        name: 'Madar Partners',
+        region: 'Riyadh',
+        contactEmail: 'p@madar.example',
+        contactPhone: null,
+        payoutReference: 'MADAR-2026',
+        status: 'ACTIVE',
+        coupons: [
+          { id: 'coupon-1', code: 'LAUNCH20', partnerCommissionPercent: 10 },
+        ],
+        payouts: [
+          {
+            id: 'payout-1',
+            amount: 100,
+            currency: 'USD',
+            paidAt: new Date('2026-05-01'),
+            reference: 'PAY-1',
+            notes: null,
+            expenseId: 'exp-1',
+          },
+        ],
+      },
+    ]);
+    (prisma.tenantLicense.findMany as jest.Mock).mockResolvedValue([
+      {
+        tenantId: 'tenant-1',
+        couponId: 'coupon-1',
+        yearlyPrice: 2000,
+        tenant: { id: 'tenant-1', name: 'Riyadh School' },
+        plan: { code: 'ADVANCED', name: 'Advanced Plan', price: 3000 },
+        payments: [{ amount: 500, currency: 'SAR' }],
+      },
+    ]);
+
+    const rows = await service.partnerPayouts();
+
+    expect(rows[0].schoolsCount).toBe(1);
+    expect(rows[0].schools[0]).toMatchObject({
+      tenantName: 'Riyadh School',
+      couponCode: 'LAUNCH20',
+      yearlyPriceUsd: 2000,
+      commissionPercent: 10,
+      commissionOwedUsd: 200,
+    });
+    expect(rows[0].owedUsd).toBe(200);
+    expect(rows[0].paidUsd).toBe(100);
+    expect(rows[0].owingUsd).toBe(100);
+  });
+});
+
+describe('PlatformFinancialsService.recordPartnerPayout', () => {
+  it('records the payout and books the matching expense', async () => {
+    const { service, prisma } = build();
+    (prisma.platformPartner.findUnique as jest.Mock).mockResolvedValue({
+      id: 'partner-1',
+      name: 'Madar Partners',
+    });
+    (prisma.platformExpense.create as jest.Mock).mockResolvedValue({
+      id: 'exp-1',
+    });
+
+    await service.recordPartnerPayout(
+      'partner-1',
+      { amount: 100, reference: 'PAY-1' },
+      actor,
+    );
+
+    expect(prisma.platformPartnerPayout.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          partnerId: 'partner-1',
+          amount: 100,
+          currency: 'USD',
+        }),
+      }),
+    );
+    expect(prisma.platformExpense.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          title: 'Partner payout - Madar Partners',
+          category: 'OTHER',
+          amount: 100,
+        }),
+      }),
+    );
+    expect(prisma.platformPartnerPayout.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'payout-1' },
+        data: { expenseId: 'exp-1' },
+      }),
+    );
+    expect(prisma.platformAuditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'platform.partner.payout_recorded',
+        }),
+      }),
+    );
+  });
+
+  it('refuses an unknown partner or a non-positive amount', async () => {
+    const { service } = build();
+    await expect(
+      service.recordPartnerPayout('missing', { amount: 10 }, actor),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.recordPartnerPayout('partner-1', { amount: 0 }, actor),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

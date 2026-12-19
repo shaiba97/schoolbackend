@@ -896,17 +896,24 @@ export class PlatformPlansService {
         typeof values.requestedYearlyPrice === 'number'
           ? values.requestedYearlyPrice
           : null;
+      // "Before and after discount": the requested tier's list price is the
+      // before figure, and the price the school asked for is the after figure.
+      // A request for the full list price has no discount.
+      const requestedListPrice = requestedPlan
+        ? Number(requestedPlan.price)
+        : null;
       const discountAmount =
-        currentPlan && requestedYearlyPrice != null
-          ? Number(currentPlan.price) - requestedYearlyPrice > 0
-            ? Number(currentPlan.price) - requestedYearlyPrice
-            : null
+        requestedListPrice != null &&
+        requestedListPrice > 0 &&
+        requestedYearlyPrice != null &&
+        requestedListPrice - requestedYearlyPrice > 0
+          ? requestedListPrice - requestedYearlyPrice
           : null;
       const discountPercent =
         discountAmount != null &&
-        currentPlan != null &&
-        Number(currentPlan.price) > 0
-          ? Math.round((discountAmount / Number(currentPlan.price)) * 100)
+        requestedListPrice != null &&
+        requestedListPrice > 0
+          ? Math.round((discountAmount / requestedListPrice) * 100)
           : null;
 
       return {

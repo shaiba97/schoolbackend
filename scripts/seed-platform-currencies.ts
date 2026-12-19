@@ -16,7 +16,12 @@ import { CURRENCY_CATALOGUE } from '../src/platform/platform-currency-catalogue'
 const force = process.argv.includes('--force');
 
 const prisma = new PrismaClient({
-  adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaNeon({
+    connectionString: (process.env.DATABASE_URL as string).replace(
+      /^"|"$/g,
+      '',
+    ),
+  }),
 });
 
 async function main() {

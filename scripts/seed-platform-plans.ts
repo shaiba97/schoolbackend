@@ -17,7 +17,12 @@ import { PLAN_TIERS } from '../src/platform/platform-plan-tiers';
 const force = process.argv.includes('--force');
 
 const prisma = new PrismaClient({
-  adapter: new PrismaNeon({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaNeon({
+    connectionString: (process.env.DATABASE_URL as string).replace(
+      /^"|"$/g,
+      '',
+    ),
+  }),
 });
 
 async function main() {

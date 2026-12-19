@@ -106,4 +106,12 @@ export class ProvisionTenantDto {
   @IsInt()
   @Min(0)
   studentCount?: number;
+
+  @ApiPropertyOptional({
+    description: 'Partner coupon code to apply at provisioning',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  couponCode?: string;
 }

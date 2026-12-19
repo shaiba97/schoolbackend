@@ -7,6 +7,13 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import type { PlatformActor } from './platform-tenants.service';
 
+/** Six months from now: the default life of a partner coupon. */
+function couponExpiry(from: Date = new Date()): Date {
+  const expiry = new Date(from);
+  expiry.setMonth(expiry.getMonth() + 6);
+  return expiry;
+}
+
 export type PlatformAuditQuery = {
   tenantId?: string;
   actorId?: string;
@@ -287,13 +294,25 @@ export class PlatformOpsService {
       partnerContactPhone: r.partner?.contactPhone ?? null,
       partnerPayoutReference: r.partner?.payoutReference ?? null,
       partnerNotes: r.partner?.notes ?? null,
-      partnerStatus: r.partner?.status === 'ACTIVE' ? 'active' : r.partner ? 'inactive' : null,
+      partnerStatus:
+        r.partner?.status === 'ACTIVE'
+          ? 'active'
+          : r.partner
+            ? 'inactive'
+            : null,
       partnerSchoolsCount: r.partner?.schoolsCount ?? 0,
       partnerCommissionPercent: r.partnerCommissionPercent
         ? Number(r.partnerCommissionPercent)
         : null,
       region: r.region,
-      status: r.status === 'ACTIVE' ? 'active' : r.status === 'PAUSED' ? 'paused' : 'expired',
+      status:
+        r.status === 'ACTIVE'
+          ? r.expiresAt && r.expiresAt.getTime() < Date.now()
+            ? 'expired'
+            : 'active'
+          : r.status === 'PAUSED'
+            ? 'paused'
+            : 'expired',
       redemptions: r.redemptions,
       maxRedemptions: r.maxRedemptions,
       expiresAt: r.expiresAt,
@@ -320,21 +339,32 @@ export class PlatformOpsService {
         },
       });
       partnerId = partner.id;
-    } else if (partnerId && (
-      input.partnerRegion !== undefined ||
-      input.partnerContactEmail !== undefined ||
-      input.partnerContactPhone !== undefined ||
-      input.partnerPayoutReference !== undefined ||
-      input.partnerNotes !== undefined
-    )) {
+    } else if (
+      partnerId &&
+      (input.partnerRegion !== undefined ||
+        input.partnerContactEmail !== undefined ||
+        input.partnerContactPhone !== undefined ||
+        input.partnerPayoutReference !== undefined ||
+        input.partnerNotes !== undefined)
+    ) {
       await this.prisma.platformPartner.update({
         where: { id: partnerId },
         data: {
-          ...(input.partnerRegion !== undefined ? { region: input.partnerRegion } : {}),
-          ...(input.partnerContactEmail !== undefined ? { contactEmail: input.partnerContactEmail } : {}),
-          ...(input.partnerContactPhone !== undefined ? { contactPhone: input.partnerContactPhone } : {}),
-          ...(input.partnerPayoutReference !== undefined ? { payoutReference: input.partnerPayoutReference } : {}),
-          ...(input.partnerNotes !== undefined ? { notes: input.partnerNotes } : {}),
+          ...(input.partnerRegion !== undefined
+            ? { region: input.partnerRegion }
+            : {}),
+          ...(input.partnerContactEmail !== undefined
+            ? { contactEmail: input.partnerContactEmail }
+            : {}),
+          ...(input.partnerContactPhone !== undefined
+            ? { contactPhone: input.partnerContactPhone }
+            : {}),
+          ...(input.partnerPayoutReference !== undefined
+            ? { payoutReference: input.partnerPayoutReference }
+            : {}),
+          ...(input.partnerNotes !== undefined
+            ? { notes: input.partnerNotes }
+            : {}),
         },
       });
     }
@@ -351,7 +381,9 @@ export class PlatformOpsService {
         partnerCommissionPercent: input.partnerCommissionPercent ?? null,
         region: input.region ?? null,
         maxRedemptions: input.maxRedemptions ?? null,
-        expiresAt: input.expiresAt ?? null,
+        // Partner coupons expire on their own after six months; an explicit
+        // date from the caller overrides that default.
+        expiresAt: input.expiresAt ?? couponExpiry(),
         status: input.isActive === false ? 'PAUSED' : 'ACTIVE',
         createdById: actor.id,
       },
@@ -362,7 +394,11 @@ export class PlatformOpsService {
         action: 'coupon.created',
         entityType: 'platform_coupon',
         entityId: coupon.id,
-        newValues: { code: coupon.code, kind: coupon.kind, value: Number(coupon.value) },
+        newValues: {
+          code: coupon.code,
+          kind: coupon.kind,
+          value: Number(coupon.value),
+        },
         ipAddress: actor.ip,
         userAgent: actor.userAgent?.slice(0, 255),
       },
@@ -381,7 +417,8 @@ export class PlatformOpsService {
     if (!existing) throw new NotFoundException('Coupon not found');
     const data: Record<string, unknown> = {};
     if (input.code !== undefined) data.code = input.code.trim().toUpperCase();
-    if (input.scopeLabel !== undefined) data.scopeLabel = input.scopeLabel?.trim() ?? null;
+    if (input.scopeLabel !== undefined)
+      data.scopeLabel = input.scopeLabel?.trim() ?? null;
     if (input.value !== undefined) data.value = input.value;
     if (input.scope !== undefined) data.scope = input.scope;
     if (input.planId !== undefined) data.planId = input.planId;
@@ -389,7 +426,8 @@ export class PlatformOpsService {
     if (input.partnerCommissionPercent !== undefined)
       data.partnerCommissionPercent = input.partnerCommissionPercent;
     if (input.region !== undefined) data.region = input.region;
-    if (input.maxRedemptions !== undefined) data.maxRedemptions = input.maxRedemptions;
+    if (input.maxRedemptions !== undefined)
+      data.maxRedemptions = input.maxRedemptions;
     if (input.expiresAt !== undefined) data.expiresAt = input.expiresAt;
     if (input.isActive !== undefined) {
       data.status = input.isActive ? 'ACTIVE' : 'PAUSED';
@@ -407,15 +445,18 @@ export class PlatformOpsService {
 
     if (hasPartnerDetails) {
       const partnerData: Record<string, unknown> = {};
-      if (input.partnerName !== undefined) partnerData.name = input.partnerName.trim();
-      if (input.partnerRegion !== undefined) partnerData.region = input.partnerRegion;
+      if (input.partnerName !== undefined)
+        partnerData.name = input.partnerName.trim();
+      if (input.partnerRegion !== undefined)
+        partnerData.region = input.partnerRegion;
       if (input.partnerContactEmail !== undefined)
         partnerData.contactEmail = input.partnerContactEmail;
       if (input.partnerContactPhone !== undefined)
         partnerData.contactPhone = input.partnerContactPhone;
       if (input.partnerPayoutReference !== undefined)
         partnerData.payoutReference = input.partnerPayoutReference;
-      if (input.partnerNotes !== undefined) partnerData.notes = input.partnerNotes;
+      if (input.partnerNotes !== undefined)
+        partnerData.notes = input.partnerNotes;
 
       if (existing.partnerId) {
         if (Object.keys(partnerData).length > 0) {
@@ -440,8 +481,12 @@ export class PlatformOpsService {
       }
     }
 
-    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
-    const coupon = await this.prisma.platformCoupon.update({ where: { id }, data });
+    if (Object.keys(data).length === 0)
+      throw new BadRequestException('Nothing to update');
+    const coupon = await this.prisma.platformCoupon.update({
+      where: { id },
+      data,
+    });
     await this.prisma.platformAuditLog.create({
       data: {
         actorId: actor.id,
@@ -513,7 +558,9 @@ export class PlatformOpsService {
 
   // ---- Partners ----
   async listPartners() {
-    const rows = await this.prisma.platformPartner.findMany({ orderBy: { createdAt: 'desc' } });
+    const rows = await this.prisma.platformPartner.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -529,7 +576,8 @@ export class PlatformOpsService {
   }
 
   async createPartner(input: any, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
     const partner = await this.prisma.platformPartner.create({
       data: {
         name: input.name.trim(),
@@ -556,20 +604,32 @@ export class PlatformOpsService {
   }
 
   async updatePartner(id: string, input: any, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
-    const existing = await this.prisma.platformPartner.findUnique({ where: { id } });
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformPartner.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Partner not found');
     const data: Record<string, unknown> = {};
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.region !== undefined) data.region = input.region;
-    if (input.contactEmail !== undefined) data.contactEmail = input.contactEmail;
-    if (input.contactPhone !== undefined) data.contactPhone = input.contactPhone;
-    if (input.payoutReference !== undefined) data.payoutReference = input.payoutReference;
+    if (input.contactEmail !== undefined)
+      data.contactEmail = input.contactEmail;
+    if (input.contactPhone !== undefined)
+      data.contactPhone = input.contactPhone;
+    if (input.payoutReference !== undefined)
+      data.payoutReference = input.payoutReference;
     if (input.notes !== undefined) data.notes = input.notes;
-    if (input.status !== undefined) data.status = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
-    if (input.schoolsCount !== undefined) data.schoolsCount = input.schoolsCount;
-    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
-    const partner = await this.prisma.platformPartner.update({ where: { id }, data });
+    if (input.status !== undefined)
+      data.status = input.status === 'active' ? 'ACTIVE' : 'INACTIVE';
+    if (input.schoolsCount !== undefined)
+      data.schoolsCount = input.schoolsCount;
+    if (Object.keys(data).length === 0)
+      throw new BadRequestException('Nothing to update');
+    const partner = await this.prisma.platformPartner.update({
+      where: { id },
+      data,
+    });
     await this.prisma.platformAuditLog.create({
       data: {
         actorId: actor.id,
@@ -584,8 +644,11 @@ export class PlatformOpsService {
   }
 
   async deletePartner(id: string, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
-    const existing = await this.prisma.platformPartner.findUnique({ where: { id } });
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformPartner.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Partner not found');
     await this.prisma.platformPartner.delete({ where: { id } });
     await this.prisma.platformAuditLog.create({
@@ -604,12 +667,22 @@ export class PlatformOpsService {
 
   // ---- Rollouts ----
   async listRollouts() {
-    const rows = await this.prisma.platformRollout.findMany({ orderBy: { createdAt: 'desc' }, include: { plan: { select: { id: true, name: true, code: true } } } });
+    const rows = await this.prisma.platformRollout.findMany({
+      orderBy: { createdAt: 'desc' },
+      include: { plan: { select: { id: true, name: true, code: true } } },
+    });
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
       description: r.description,
-      status: r.status === 'PLANNED' ? 'planned' : r.status === 'IN_PROGRESS' ? 'in_progress' : r.status === 'COMPLETED' ? 'completed' : 'paused',
+      status:
+        r.status === 'PLANNED'
+          ? 'planned'
+          : r.status === 'IN_PROGRESS'
+            ? 'in_progress'
+            : r.status === 'COMPLETED'
+              ? 'completed'
+              : 'paused',
       targetAudience: r.targetAudience,
       region: r.region,
       planId: r.planId,
@@ -621,12 +694,15 @@ export class PlatformOpsService {
   }
 
   async createRollout(input: any, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
     const rollout = await this.prisma.platformRollout.create({
       data: {
         name: input.name.trim(),
         description: input.description ?? null,
-        status: input.status ? input.status.toUpperCase().replace('-', '_') : 'PLANNED',
+        status: input.status
+          ? input.status.toUpperCase().replace('-', '_')
+          : 'PLANNED',
         targetAudience: input.targetAudience ?? 'all',
         region: input.region ?? null,
         planId: input.planId ?? null,
@@ -650,20 +726,29 @@ export class PlatformOpsService {
   }
 
   async updateRollout(id: string, input: any, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
-    const existing = await this.prisma.platformRollout.findUnique({ where: { id } });
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformRollout.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Rollout not found');
     const data: Record<string, unknown> = {};
     if (input.name !== undefined) data.name = input.name.trim();
     if (input.description !== undefined) data.description = input.description;
-    if (input.status !== undefined) data.status = input.status.toUpperCase().replace('-', '_');
-    if (input.targetAudience !== undefined) data.targetAudience = input.targetAudience;
+    if (input.status !== undefined)
+      data.status = input.status.toUpperCase().replace('-', '_');
+    if (input.targetAudience !== undefined)
+      data.targetAudience = input.targetAudience;
     if (input.region !== undefined) data.region = input.region;
     if (input.planId !== undefined) data.planId = input.planId;
     if (input.startsAt !== undefined) data.startsAt = input.startsAt;
     if (input.endsAt !== undefined) data.endsAt = input.endsAt;
-    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to update');
-    const rollout = await this.prisma.platformRollout.update({ where: { id }, data });
+    if (Object.keys(data).length === 0)
+      throw new BadRequestException('Nothing to update');
+    const rollout = await this.prisma.platformRollout.update({
+      where: { id },
+      data,
+    });
     await this.prisma.platformAuditLog.create({
       data: {
         actorId: actor.id,
@@ -678,8 +763,11 @@ export class PlatformOpsService {
   }
 
   async deleteRollout(id: string, actor: PlatformActor) {
-    if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('This action requires super admin access');
-    const existing = await this.prisma.platformRollout.findUnique({ where: { id } });
+    if (actor.role !== 'SUPER_ADMIN')
+      throw new ForbiddenException('This action requires super admin access');
+    const existing = await this.prisma.platformRollout.findUnique({
+      where: { id },
+    });
     if (!existing) throw new NotFoundException('Rollout not found');
     await this.prisma.platformRollout.delete({ where: { id } });
     await this.prisma.platformAuditLog.create({

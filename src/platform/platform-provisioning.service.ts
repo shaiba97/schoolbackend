@@ -215,8 +215,10 @@ export class PlatformProvisioningService {
               seats: studentCount > 0 ? studentCount : null,
               // The licence carries the yearly rate so a quoted tier can bill
               // its own price. A coupon applies its fixed/percentage discount
-              // to that yearly rate.
+              // to that yearly rate, and its id is stored on the licence so
+              // partner payouts can be traced back to the school.
               yearlyPrice: discountedYearly,
+              couponId: coupon?.id ?? null,
             },
           })
         : null;

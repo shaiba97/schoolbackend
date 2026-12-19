@@ -2858,6 +2858,7 @@ model PlatformAdmin {
   coupons                  PlatformCoupon[]       @relation("PlatformCouponAuthor")
   partners                 PlatformPartner[]      @relation("PlatformPartnerAuthor")
   rollouts                 PlatformRollout[]      @relation("PlatformRolloutAuthor")
+  partnerPayouts           PlatformPartnerPayout[] @relation("PlatformPartnerPayoutRecorder")
 
   @@index([status])
   @@map("platform_admins")
@@ -3035,6 +3036,12 @@ model TenantLicense {
   tenantId String @map("tenant_id") @db.Uuid
   planId   String @map("plan_id") @db.Uuid
 
+  // The coupon that produced this licence. Kept on the licence so a partner
+  // payout can be tied back to a paid tenant without chasing the provisioning
+  // audit entry. Filled at provisioning; a school can have only one active
+  // licence at a time, so this is the one place the coupon lives.
+  couponId  String? @map("coupon_id") @db.Uuid
+
   status LicenseStatus @default(ACTIVE)
 
   startedAt DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
@@ -3060,6 +3067,7 @@ model TenantLicense {
   plan     PlatformPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
   invoices PlatformInvoice[]
   payments PlatformPayment[]
+  coupon   PlatformCoupon?   @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
   @@unique([id, tenantId])
   @@index([tenantId, status])
@@ -3206,6 +3214,7 @@ model PlatformCoupon {
   createdBy PlatformAdmin @relation("PlatformCouponAuthor", fields: [createdById], references: [id], onDelete: Restrict)
   plan      PlatformPlan?    @relation(fields: [planId], references: [id], onDelete: SetNull)
   partner   PlatformPartner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  licenses  TenantLicense[]
 
   @@index([status])
   @@index([code])
@@ -3232,9 +3241,36 @@ model PlatformPartner {
   createdBy PlatformAdmin @relation("PlatformPartnerAuthor", fields: [createdById], references: [id], onDelete: Restrict)
 
   coupons PlatformCoupon[]
+  payouts PlatformPartnerPayout[]
 
   @@index([status])
   @@map("platform_partners")
+}
+
+// One payout made to a partner. The commission the platform owes is derived
+// from the subscriptions that used the partner's coupons, so this table only
+// records what has actually been paid out, together with the expense that
+// booked it.
+model PlatformPartnerPayout {
+  id        String @id @default(uuid()) @db.Uuid
+  partnerId String @map("partner_id") @db.Uuid
+
+  amount   Decimal @db.Decimal(12, 2)
+  currency String  @default("USD") @db.Char(3)
+  paidAt   DateTime @map("paid_at") @db.Timestamptz(6)
+
+  reference String? @db.VarChar(120)
+  notes     String? @db.VarChar(400)
+
+  expenseId    String?   @map("expense_id") @db.Uuid
+  recordedById String?   @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  partner    PlatformPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  recordedBy PlatformAdmin?  @relation("PlatformPartnerPayoutRecorder", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([partnerId, paidAt])
+  @@map("platform_partner_payouts")
 }
 
 model PlatformRollout {

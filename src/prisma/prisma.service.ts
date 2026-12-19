@@ -1,6 +1,6 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from "@nestjs/common";
-import { Prisma, PrismaClient } from "@prisma/client";
-import { PrismaNeon } from "@prisma/adapter-neon";
+import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { PrismaNeon } from '@prisma/adapter-neon';
 
 @Injectable()
 export class PrismaService
@@ -9,7 +9,7 @@ export class PrismaService
 {
   constructor() {
     const adapter = new PrismaNeon({
-      connectionString: process.env.DATABASE_URL!,
+      connectionString: process.env.DATABASE_URL!.replace(/^"|"$/g, ''),
     });
     super({ adapter });
   }
@@ -34,16 +34,22 @@ export class PrismaService
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
     options: { timeout?: number } = {},
   ): Promise<T> {
-    return this.$transaction(async (tx) => {
-      await tx.$executeRaw`
+    return this.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`
         SELECT set_config(
           'app.current_tenant_id',
           ${tenantId},
           true
         )
       `;
-      return fn(tx);
-    }, { maxWait: 10_000, ...(options.timeout ? { timeout: options.timeout } : {}) });
+        return fn(tx);
+      },
+      {
+        maxWait: 10_000,
+        ...(options.timeout ? { timeout: options.timeout } : {}),
+      },
+    );
   }
 
   /**
