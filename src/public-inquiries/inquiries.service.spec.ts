@@ -42,7 +42,10 @@ describe('InquiriesService', () => {
   });
 
   it('exposes the next cursor when the page overflows', async () => {
-    const items = Array.from({ length: 6 }, (_, i) => ({ ...row, id: `inq-${i}` }));
+    const items = Array.from({ length: 6 }, (_, i) => ({
+      ...row,
+      id: `inq-${i}`,
+    }));
     const { service } = make({ findMany: jest.fn().mockResolvedValue(items) });
     const result = await service.list({ limit: '5' });
     expect(result.items).toHaveLength(5);
@@ -56,7 +59,9 @@ describe('InquiriesService', () => {
     expect(call.where.status).toBeUndefined();
     expect(call.where.region).toBeUndefined();
     expect(call.where.OR).toEqual(
-      expect.arrayContaining([expect.objectContaining({ email: expect.anything() })]),
+      expect.arrayContaining([
+        expect.objectContaining({ email: expect.anything() }),
+      ]),
     );
   });
 
@@ -67,7 +72,10 @@ describe('InquiriesService', () => {
 
   it('updates only the provided status/subject fields', async () => {
     const { service, prismaMock } = make();
-    const result = await service.update('inq-1', { status: 'RESOLVED', subject: 'Quote' });
+    const result = await service.update('inq-1', {
+      status: 'RESOLVED',
+      subject: 'Quote',
+    });
     expect(result.id).toBe('inq-1');
     expect(prismaMock.inquiry.update).toHaveBeenCalledWith({
       where: { id: 'inq-1' },

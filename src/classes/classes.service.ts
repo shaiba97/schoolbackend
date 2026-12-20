@@ -5,7 +5,10 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSchoolClassDto, UpdateSchoolClassDto } from './dto/school-class.dto';
+import {
+  CreateSchoolClassDto,
+  UpdateSchoolClassDto,
+} from './dto/school-class.dto';
 import { PaginatedResult } from '../common/pagination/pagination.dto';
 import { safeUserSelect } from '../common/safe-user.select';
 
@@ -13,26 +16,55 @@ import { safeUserSelect } from '../common/safe-user.select';
 export class ClassesService {
   constructor(private prisma: PrismaService) {}
 
-  private validateClassShape(input: { educationLevel: string; grade: string; track?: string; gender?: string }): void {
+  private validateClassShape(input: {
+    educationLevel: string;
+    grade: string;
+    track?: string;
+    gender?: string;
+  }): void {
     const secondaryGrades = new Set(['FIRST', 'SECOND', 'THIRD']);
     const intermediateGrades = new Set(['SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH']);
-    if (input.educationLevel === 'SECONDARY' && !secondaryGrades.has(input.grade)) {
-      throw new BadRequestException('Secondary classes must use FIRST, SECOND, or THIRD grade');
+    if (
+      input.educationLevel === 'SECONDARY' &&
+      !secondaryGrades.has(input.grade)
+    ) {
+      throw new BadRequestException(
+        'Secondary classes must use FIRST, SECOND, or THIRD grade',
+      );
     }
-    if (input.educationLevel === 'INTERMEDIATE' && !intermediateGrades.has(input.grade)) {
-      throw new BadRequestException('Intermediate classes must use SIXTH, SEVENTH, EIGHTH, or NINTH grade');
+    if (
+      input.educationLevel === 'INTERMEDIATE' &&
+      !intermediateGrades.has(input.grade)
+    ) {
+      throw new BadRequestException(
+        'Intermediate classes must use SIXTH, SEVENTH, EIGHTH, or NINTH grade',
+      );
     }
-    const trackRequired = input.educationLevel === 'SECONDARY' && (input.grade === 'SECOND' || input.grade === 'THIRD');
-    if (trackRequired && !input.track) throw new BadRequestException('Track is required for SECOND or THIRD grade');
-    if (!trackRequired && input.track) throw new BadRequestException('Track is only valid for SECOND or THIRD grade');
+    const trackRequired =
+      input.educationLevel === 'SECONDARY' &&
+      (input.grade === 'SECOND' || input.grade === 'THIRD');
+    if (trackRequired && !input.track)
+      throw new BadRequestException(
+        'Track is required for SECOND or THIRD grade',
+      );
+    if (!trackRequired && input.track)
+      throw new BadRequestException(
+        'Track is only valid for SECOND or THIRD grade',
+      );
     // Gender follows the school structure: Intermediate is boys-only,
     // Secondary splits into BOYS and GIRLS (no MIXED classes). Rows that
     // predate the gender column are grandfathered until a gender is set.
     if (input.gender == null) return;
     if (input.educationLevel === 'INTERMEDIATE' && input.gender !== 'BOYS') {
-      throw new BadRequestException('Girls classes are not allowed for Intermediate level');
+      throw new BadRequestException(
+        'Girls classes are not allowed for Intermediate level',
+      );
     }
-    if (input.educationLevel === 'SECONDARY' && input.gender !== 'BOYS' && input.gender !== 'GIRLS') {
+    if (
+      input.educationLevel === 'SECONDARY' &&
+      input.gender !== 'BOYS' &&
+      input.gender !== 'GIRLS'
+    ) {
       throw new BadRequestException('Secondary classes must be BOYS or GIRLS');
     }
   }
@@ -66,14 +98,20 @@ export class ClassesService {
    * cached counter goes stale the moment someone enrolls a student or reassigns
    * a subject teacher.
    */
-  async findAllClasses(tenantId: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAllClasses(
+    tenantId: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const [data, total, enrollments, assignments] = await Promise.all([
         tx.schoolClass.findMany({
           where: { tenantId },
           orderBy: { className: 'asc' },
-          include: { classTeacher: { include: { user: { select: safeUserSelect } } } },
+          include: {
+            classTeacher: { include: { user: { select: safeUserSelect } } },
+          },
           skip,
           take: limit,
         }),
@@ -90,7 +128,10 @@ export class ClassesService {
 
       const studentsByClass = new Map<string, number>();
       for (const enrollment of enrollments) {
-        studentsByClass.set(enrollment.classId, (studentsByClass.get(enrollment.classId) ?? 0) + 1);
+        studentsByClass.set(
+          enrollment.classId,
+          (studentsByClass.get(enrollment.classId) ?? 0) + 1,
+        );
       }
       const teachersByClass = new Map<string, Set<string>>();
       for (const assignment of assignments) {
@@ -133,7 +174,14 @@ export class ClassesService {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.schoolClass.findFirst({
         where: { id, tenantId },
-        select: { id: true, className: true, educationLevel: true, grade: true, track: true, gender: true },
+        select: {
+          id: true,
+          className: true,
+          educationLevel: true,
+          grade: true,
+          track: true,
+          gender: true,
+        },
       });
       if (!existing) throw new NotFoundException('Class not found');
 
@@ -166,7 +214,10 @@ export class ClassesService {
       };
       if (dto.classTeacherId !== undefined) {
         if (dto.classTeacherId) {
-          const teacher = await tx.teacher.findFirst({ where: { id: dto.classTeacherId, tenantId }, select: { id: true } });
+          const teacher = await tx.teacher.findFirst({
+            where: { id: dto.classTeacherId, tenantId },
+            select: { id: true },
+          });
           if (!teacher) throw new NotFoundException('Teacher not found');
           data.classTeacherId = dto.classTeacherId;
         } else {
@@ -180,12 +231,13 @@ export class ClassesService {
 
   async deleteClass(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.schoolClass.findFirst({ where: { id, tenantId } });
+      const existing = await tx.schoolClass.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Class not found');
 
       await tx.schoolClass.delete({ where: { id } });
       return { deleted: true };
     });
   }
-
 }

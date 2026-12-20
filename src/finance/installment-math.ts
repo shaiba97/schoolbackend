@@ -41,7 +41,10 @@ export type BuildOptions = {
 
 export function buildInstallmentPlan(opts: BuildOptions): InstallmentPlan[] {
   const gross = toCents(opts.grossAmount);
-  const discount = Math.min(Math.max(toCents(opts.discount), 0), Math.max(gross, 0));
+  const discount = Math.min(
+    Math.max(toCents(opts.discount), 0),
+    Math.max(gross, 0),
+  );
   const registration = toCents(opts.registrationToFirst);
 
   let n = normalizeInstallmentCount(opts.installmentCount);
@@ -76,7 +79,10 @@ export function sumPlan(plan: InstallmentPlan[]): number {
  * equal and the final part absorbs the remainder. Rounding happens on integer
  * cents, never on binary floats, so 2,000,000 / 3 does not drift.
  */
-export function splitIntoInstallments(totalAmount: unknown, count: unknown): number[] {
+export function splitIntoInstallments(
+  totalAmount: unknown,
+  count: unknown,
+): number[] {
   const total = toCents(totalAmount);
   const n = normalizeInstallmentCount(count);
   return splitIntoCents(total, n).map(fromCents);

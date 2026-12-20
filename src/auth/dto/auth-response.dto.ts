@@ -54,10 +54,12 @@ export class TenantMembershipPayload {
 export class AuthResponseDto {
   @ApiProperty() accessToken: string;
   @ApiProperty() user: UserPayload;
-  @ApiProperty({ type: [TenantMembershipPayload] }) memberships: TenantMembershipPayload[];
+  @ApiProperty({ type: [TenantMembershipPayload] })
+  memberships: TenantMembershipPayload[];
   /**
    * Schools of this user that the provider has locked. A portal uses it to
    * show the suspension notice before the user touches anything.
    */
-  @ApiPropertyOptional({ type: [LockedTenantPayload] }) lockedTenants?: LockedTenantPayload[];
+  @ApiPropertyOptional({ type: [LockedTenantPayload] })
+  lockedTenants?: LockedTenantPayload[];
 }

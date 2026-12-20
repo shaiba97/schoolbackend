@@ -15,14 +15,27 @@ function harness(tx: any) {
 
 function txBase(over: any = {}) {
   const link = {
-    id: 'link-1', studentId: STUDENT,
-    totalFee: 10000, currencyCode: 'SDG',
+    id: 'link-1',
+    studentId: STUDENT,
+    totalFee: 10000,
+    currencyCode: 'SDG',
     feeStructure: {
-      id: 'fs-1', name: 'Grade 8 Standard (2026/2027)',
-      tuitionFee: 9000, registrationFee: 1000, currencyCode: 'SDG',
+      id: 'fs-1',
+      name: 'Grade 8 Standard (2026/2027)',
+      tuitionFee: 9000,
+      registrationFee: 1000,
+      currencyCode: 'SDG',
       installments: [
-        { installmentNo: 1, amount: 4500, dueDate: new Date('2027-09-01T00:00:00Z') },
-        { installmentNo: 2, amount: 4500, dueDate: new Date('2028-01-15T00:00:00Z') },
+        {
+          installmentNo: 1,
+          amount: 4500,
+          dueDate: new Date('2027-09-01T00:00:00Z'),
+        },
+        {
+          installmentNo: 2,
+          amount: 4500,
+          dueDate: new Date('2028-01-15T00:00:00Z'),
+        },
       ],
     },
     schoolClass: null,
@@ -30,28 +43,51 @@ function txBase(over: any = {}) {
   return {
     student: {
       findFirst: jest.fn(async () => ({
-        id: STUDENT, firstName: 'Lina', lastName: 'Hassan', roleNumber: '26-0007',
-        educationLevel: 'BASIC', grade: 8, phone: '+249100000001',
+        id: STUDENT,
+        firstName: 'Lina',
+        lastName: 'Hassan',
+        roleNumber: '26-0007',
+        educationLevel: 'BASIC',
+        grade: 8,
+        phone: '+249100000001',
       })),
-      findMany: jest.fn(async () => [{ id: STUDENT, educationLevel: 'BASIC', grade: 8 }]),
+      findMany: jest.fn(async () => [
+        { id: STUDENT, educationLevel: 'BASIC', grade: 8 },
+      ]),
     },
     studentGuardian: {
       findMany: jest.fn(async () => [
-        { relationship: 'Father', isPrimary: true, guardian: { firstName: 'Omar', lastName: 'Hassan', phone: '+249100000002' } },
+        {
+          relationship: 'Father',
+          isPrimary: true,
+          guardian: {
+            firstName: 'Omar',
+            lastName: 'Hassan',
+            phone: '+249100000002',
+          },
+        },
       ]),
     },
     academicYear: { findFirst: jest.fn(async () => ({ id: 'y1' })) },
     studentFeeStructure: {
       findMany: jest.fn(async () => [link]),
       findFirst: jest.fn(async () => ({
-        id: 'link-1', currencyCode: 'SDG', feeStructure: { name: 'Grade 8 Standard (2026/2027)' },
+        id: 'link-1',
+        currencyCode: 'SDG',
+        feeStructure: { name: 'Grade 8 Standard (2026/2027)' },
       })),
     },
     studentEnrollment: { findMany: jest.fn(async () => []) },
     paymentAllocation: { findMany: jest.fn(async () => []) },
     discountApplication: {
       findMany: jest.fn(async () => [
-        { targetKind: 'INSTALLMENT', installmentNo: 1, amount: 900, eligibilityId: 'e1', studentFeeStructureId: 'link-1' },
+        {
+          targetKind: 'INSTALLMENT',
+          installmentNo: 1,
+          amount: 900,
+          eligibilityId: 'e1',
+          studentFeeStructureId: 'link-1',
+        },
       ]),
     },
     payment: { findMany: jest.fn(async () => []) },
@@ -64,16 +100,32 @@ describe('getStudentLedger', () => {
     const tx = txBase({
       paymentAllocation: {
         findMany: jest.fn(async () => [
-          { kind: 'INSTALLMENT', installmentNo: 1, amount: 2000, paymentId: 'pay1', studentFeeStructureId: 'link-1', payment: { status: 'COMPLETED' }, createdAt: new Date('2026-09-05T00:00:00Z') },
+          {
+            kind: 'INSTALLMENT',
+            installmentNo: 1,
+            amount: 2000,
+            paymentId: 'pay1',
+            studentFeeStructureId: 'link-1',
+            payment: { status: 'COMPLETED' },
+            createdAt: new Date('2026-09-05T00:00:00Z'),
+          },
         ]),
       },
     });
     const out: any = await harness(tx).getStudentLedger(TENANT, STUDENT);
-    expect(out.profile).toMatchObject({ name: 'Lina Hassan', roleNumber: '26-0007', grade: 8 });
+    expect(out.profile).toMatchObject({
+      name: 'Lina Hassan',
+      roleNumber: '26-0007',
+      grade: 8,
+    });
     expect(out.profile.guardians).toEqual([
       expect.objectContaining({ name: 'Omar Hassan', phone: '+249100000002' }),
     ]);
-    expect(out.totals).toMatchObject({ assigned: 9100, paid: 2000, balance: 7100 });
+    expect(out.totals).toMatchObject({
+      assigned: 9100,
+      paid: 2000,
+      balance: 7100,
+    });
     expect(out.totals.status).toBe('PARTIALLY_PAID');
   });
 
@@ -90,26 +142,46 @@ describe('getStudentLedger', () => {
     );
     tx.paymentAllocation.findMany = jest.fn(async () => [
       {
-        kind: 'INSTALLMENT', installmentNo: 1, amount: 2000, paymentId: 'pay-current',
-        studentFeeStructureId: 'link-1', payment: { status: 'COMPLETED' },
+        kind: 'INSTALLMENT',
+        installmentNo: 1,
+        amount: 2000,
+        paymentId: 'pay-current',
+        studentFeeStructureId: 'link-1',
+        payment: { status: 'COMPLETED' },
         createdAt: new Date('2026-09-05T00:00:00Z'),
       },
       {
-        kind: 'INSTALLMENT', installmentNo: 1, amount: 1000, paymentId: 'pay-prior',
-        studentFeeStructureId: 'link-0', payment: { status: 'COMPLETED' },
+        kind: 'INSTALLMENT',
+        installmentNo: 1,
+        amount: 1000,
+        paymentId: 'pay-prior',
+        studentFeeStructureId: 'link-0',
+        payment: { status: 'COMPLETED' },
         createdAt: new Date('2025-09-05T00:00:00Z'),
       },
     ]);
 
     const out: any = await harness(tx).getStudentLedger(TENANT, STUDENT);
-    expect(out.totals).toMatchObject({ assigned: 14100, paid: 3000, balance: 11100 });
+    expect(out.totals).toMatchObject({
+      assigned: 14100,
+      paid: 3000,
+      balance: 11100,
+    });
   });
 
   it('marks installments PAID / PARTIAL / OVERDUE correctly', async () => {
     const tx = txBase({
       paymentAllocation: {
         findMany: jest.fn(async () => [
-          { kind: 'INSTALLMENT', installmentNo: 1, amount: 3600, paymentId: 'pay1', studentFeeStructureId: 'link-1', payment: { status: 'COMPLETED' }, createdAt: new Date('2026-09-05T00:00:00Z') },
+          {
+            kind: 'INSTALLMENT',
+            installmentNo: 1,
+            amount: 3600,
+            paymentId: 'pay1',
+            studentFeeStructureId: 'link-1',
+            payment: { status: 'COMPLETED' },
+            createdAt: new Date('2026-09-05T00:00:00Z'),
+          },
         ]),
       },
     });
@@ -118,8 +190,12 @@ describe('getStudentLedger', () => {
     const i2 = out.installments.find((i: any) => i.no === 2);
     expect(i1.status).toBe('PAID');
     expect(i2.status).toBe('PENDING');
-    expect(out.fee.rows.find((r: any) => r.label === 'Base Tuition')).toMatchObject({
-      amount: 9000, discount: 900, net: 8100,
+    expect(
+      out.fee.rows.find((r: any) => r.label === 'Base Tuition'),
+    ).toMatchObject({
+      amount: 9000,
+      discount: 900,
+      net: 8100,
     });
   });
 
@@ -128,9 +204,16 @@ describe('getStudentLedger', () => {
       payment: {
         findMany: jest.fn(async () => [
           {
-            id: 'pay1', paymentReference: 'REC-2026-0842', amount: 2000, currencyCode: 'SDG',
-            method: 'BANKAK', paidAt: new Date('2026-09-05T10:00:00Z'), status: 'COMPLETED',
-            allocations: [{ kind: 'INSTALLMENT', installmentNo: 1, amount: 2000 }],
+            id: 'pay1',
+            paymentReference: 'REC-2026-0842',
+            amount: 2000,
+            currencyCode: 'SDG',
+            method: 'BANKAK',
+            paidAt: new Date('2026-09-05T10:00:00Z'),
+            status: 'COMPLETED',
+            allocations: [
+              { kind: 'INSTALLMENT', installmentNo: 1, amount: 2000 },
+            ],
           },
         ]),
       },
@@ -138,7 +221,11 @@ describe('getStudentLedger', () => {
     const out: any = await harness(tx).getStudentLedger(TENANT, STUDENT);
     expect(out.payments).toHaveLength(1);
     expect(out.payments[0]).toMatchObject({
-      ref: 'REC-2026-0842', method: 'BANKAK', amount: 2000, status: 'COMPLETED', by: '-',
+      ref: 'REC-2026-0842',
+      method: 'BANKAK',
+      amount: 2000,
+      status: 'COMPLETED',
+      by: '-',
     });
     expect(out.payments[0].target).toMatch(/1/);
   });
@@ -146,9 +233,13 @@ describe('getStudentLedger', () => {
   it('marks past-due unpaid installments OVERDUE', async () => {
     const tx = txBase();
     const link = await (tx.studentFeeStructure.findMany as jest.Mock)();
-    link[0].feeStructure.installments[0].dueDate = new Date('2020-09-01T00:00:00Z');
+    link[0].feeStructure.installments[0].dueDate = new Date(
+      '2020-09-01T00:00:00Z',
+    );
     const out: any = await harness(tx).getStudentLedger(TENANT, STUDENT);
-    expect(out.installments.find((i: any) => i.no === 1).status).toBe('OVERDUE');
+    expect(out.installments.find((i: any) => i.no === 1).status).toBe(
+      'OVERDUE',
+    );
     expect(out.totals.status).toBe('OVERDUE');
   });
 
@@ -159,6 +250,8 @@ describe('getStudentLedger', () => {
         findMany: jest.fn(async () => []),
       },
     });
-    await expect(harness(tx).getStudentLedger(TENANT, 'ghost')).rejects.toThrow(/not found/i);
+    await expect(harness(tx).getStudentLedger(TENANT, 'ghost')).rejects.toThrow(
+      /not found/i,
+    );
   });
 });

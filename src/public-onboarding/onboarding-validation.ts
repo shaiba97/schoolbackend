@@ -79,13 +79,10 @@ function orderKnown(values: string[], catalog: readonly string[]): string[] {
 export function normalizeOnboardingPayload(
   input: OnboardingPayload,
 ): OnboardingPayload {
-  const levels = orderKnown(
-    uniqueUpper(input.levels),
-    LEVEL_KEYS as readonly string[],
-  );
+  const levels = orderKnown(uniqueUpper(input.levels), LEVEL_KEYS);
   const secondaryTypes = orderKnown(
     uniqueUpper(input.secondaryTypes),
-    SECONDARY_TYPES as readonly string[],
+    SECONDARY_TYPES,
   );
 
   const rawCounts =
@@ -131,7 +128,8 @@ export function normalizeOnboardingPayload(
     adminName: asText(input.adminName),
     adminEmail: asText(input.adminEmail).toLowerCase() || undefined,
     adminPhone: asText(input.adminPhone),
-    adminPassword: typeof input.adminPassword === 'string' ? input.adminPassword : '',
+    adminPassword:
+      typeof input.adminPassword === 'string' ? input.adminPassword : '',
     confirmPassword:
       typeof input.confirmPassword === 'string' ? input.confirmPassword : '',
   };
@@ -196,7 +194,8 @@ export function validateOnboardingPayload(
       count < 1 ||
       count > MAX_GRADES_PER_LEVEL
     ) {
-      errors[`gradeCounts.${level}`] = `Choose between 1 and ${MAX_GRADES_PER_LEVEL} grades`;
+      errors[`gradeCounts.${level}`] =
+        `Choose between 1 and ${MAX_GRADES_PER_LEVEL} grades`;
     }
   }
   for (const key of Object.keys(gradeCounts)) {
@@ -214,9 +213,7 @@ export function validateOnboardingPayload(
     } else if (tracks.length > MAX_TRACKS) {
       errors.tracks = `Add at most ${MAX_TRACKS} tracks`;
     } else if (
-      tracks.some(
-        (track) => !track.nameEn.trim() || !track.nameAr.trim(),
-      )
+      tracks.some((track) => !track.nameEn.trim() || !track.nameAr.trim())
     ) {
       errors.tracks = 'Every track needs a name in English and Arabic';
     } else {
@@ -267,15 +264,20 @@ export function validateOnboardingPayload(
   if (!input.adminName || input.adminName.trim().length < 2) {
     errors.adminName = 'Administrator name is required';
   }
-  if (input.adminEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.adminEmail)) {
+  if (
+    input.adminEmail &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.adminEmail)
+  ) {
     errors.adminEmail = 'Enter a valid email address';
   }
   if (input.adminPhone && !/^\+?[0-9][0-9\s-]{5,29}$/.test(input.adminPhone)) {
-    errors.adminPhone = 'Admin phone must be digits, optionally starting with +';
+    errors.adminPhone =
+      'Admin phone must be digits, optionally starting with +';
   }
   // The administrator needs one contact channel: a phone or an email.
   if (!input.adminEmail && !input.adminPhone) {
-    errors.adminEmail = 'Administrator needs a phone number or an email address';
+    errors.adminEmail =
+      'Administrator needs a phone number or an email address';
   }
   return errors;
 }

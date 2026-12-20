@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
@@ -7,18 +17,32 @@ import { Roles } from '../auth/roles.decorator';
 import { CurrentTenant } from '../common/tenant/current-tenant.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import {
-  FinanceCategoriesService, FinancePaymentsService,
-  FinanceDiscountsService, FinanceExpensesService,
-  FinanceCashService, FinanceControlsService, FinanceDashboardService,
+  FinanceCategoriesService,
+  FinancePaymentsService,
+  FinanceDiscountsService,
+  FinanceExpensesService,
+  FinanceCashService,
+  FinanceControlsService,
+  FinanceDashboardService,
 } from './finance.service';
 import {
-  CreateFeeCategoryDto, UpdateFeeCategoryDto,
-  CreatePaymentDto, ReversePaymentDto,
-  CreateDiscountTypeDto, AssignDiscountDto,
-  CreateScholarshipDto, AssignScholarshipDto,
-  CreateExpenseCategoryDto, CreateExpenseDto, CreateRefundDto,
-  CreateAccountDto, RecordTransactionDto, DailyClosingDto, BankReconciliationDto,
-  CreatePeriodDto, CreatePaymentMethodDto,
+  CreateFeeCategoryDto,
+  UpdateFeeCategoryDto,
+  CreatePaymentDto,
+  ReversePaymentDto,
+  CreateDiscountTypeDto,
+  AssignDiscountDto,
+  CreateScholarshipDto,
+  AssignScholarshipDto,
+  CreateExpenseCategoryDto,
+  CreateExpenseDto,
+  CreateRefundDto,
+  CreateAccountDto,
+  RecordTransactionDto,
+  DailyClosingDto,
+  BankReconciliationDto,
+  CreatePeriodDto,
+  CreatePaymentMethodDto,
 } from './dto/finance.dto';
 import { FINANCE_ROLES } from './finance-portal.roles';
 
@@ -37,7 +61,10 @@ export class FinanceCategoriesController {
 
   @Post('fee-categories')
   @Roles(...FINANCE_WRITE)
-  createFeeCategory(@CurrentTenant('tenantId') t: string, @Body() dto: CreateFeeCategoryDto) {
+  createFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateFeeCategoryDto,
+  ) {
     return this.service.createFeeCategory(t, dto);
   }
 
@@ -49,19 +76,29 @@ export class FinanceCategoriesController {
 
   @Put('fee-categories/:id')
   @Roles(...FINANCE_WRITE)
-  updateFeeCategory(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: UpdateFeeCategoryDto) {
+  updateFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateFeeCategoryDto,
+  ) {
     return this.service.updateFeeCategory(t, id, dto);
   }
 
   @Delete('fee-categories/:id')
   @Roles(...FINANCE_WRITE)
-  deleteFeeCategory(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteFeeCategory(t, id);
   }
 
   @Post('expense-categories')
   @Roles(...FINANCE_WRITE)
-  createExpenseCategory(@CurrentTenant('tenantId') t: string, @Body() dto: CreateFeeCategoryDto) {
+  createExpenseCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateFeeCategoryDto,
+  ) {
     return this.service.createExpenseCategory(t, dto);
   }
 
@@ -82,7 +119,12 @@ export class FinancePaymentsController {
 
   @Post(':id/reverse')
   @Roles(...APPROVER_ROLES)
-  reverse(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string, @Body() dto: ReversePaymentDto) {
+  reverse(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+    @Body() dto: ReversePaymentDto,
+  ) {
     return this.service.reversePayment(t, u, id, dto);
   }
 }
@@ -97,7 +139,10 @@ export class FinanceDiscountsController {
 
   @Post('types')
   @Roles(...FINANCE_WRITE)
-  createType(@CurrentTenant('tenantId') t: string, @Body() dto: CreateDiscountTypeDto) {
+  createType(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateDiscountTypeDto,
+  ) {
     return this.service.createDiscountType(t, dto);
   }
 
@@ -115,7 +160,10 @@ export class FinanceDiscountsController {
 
   @Post('scholarships')
   @Roles(...FINANCE_WRITE)
-  createScholarship(@CurrentTenant('tenantId') t: string, @Body() dto: CreateScholarshipDto) {
+  createScholarship(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateScholarshipDto,
+  ) {
     return this.service.createScholarship(t, dto);
   }
 
@@ -127,13 +175,19 @@ export class FinanceDiscountsController {
 
   @Post('assign')
   @Roles(...FINANCE_WRITE)
-  assignDiscount(@CurrentTenant('tenantId') t: string, @Body() dto: AssignDiscountDto) {
+  assignDiscount(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: AssignDiscountDto,
+  ) {
     return this.service.assignDiscount(t, dto);
   }
 
   @Post('scholarships/assign')
   @Roles(...FINANCE_WRITE)
-  assignScholarship(@CurrentTenant('tenantId') t: string, @Body() dto: AssignScholarshipDto) {
+  assignScholarship(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: AssignScholarshipDto,
+  ) {
     return this.service.assignScholarship(t, dto);
   }
 
@@ -145,13 +199,20 @@ export class FinanceDiscountsController {
 
   @Post('approvals/discounts/:id/approve')
   @Roles(...APPROVER_ROLES)
-  approveDiscount(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  approveDiscount(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.approveDiscount(t, u, id);
   }
 
   @Post('approvals/discounts/:id/reject')
   @Roles(...APPROVER_ROLES)
-  rejectDiscount(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  rejectDiscount(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.rejectDiscount(t, id);
   }
 
@@ -175,14 +236,23 @@ export class FinanceDiscountsController {
   updateTopperRule(
     @CurrentTenant('tenantId') t: string,
     @Param('id') id: string,
-    @Body() dto: { name?: string; valueType?: string; value?: number; isActive?: boolean },
+    @Body()
+    dto: {
+      name?: string;
+      valueType?: string;
+      value?: number;
+      isActive?: boolean;
+    },
   ) {
     return this.service.updateTopperRule(t, id, dto);
   }
 
   @Delete('topper-rules/:id')
   @Roles(...FINANCE_WRITE)
-  deleteTopperRule(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteTopperRule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteTopperRule(t, id);
   }
 
@@ -224,7 +294,11 @@ export class FinanceRefundsController {
 
   @Post(':id/process')
   @Roles(...APPROVER_ROLES)
-  process(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  process(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.processRefund(t, u, id);
   }
 }
@@ -245,7 +319,10 @@ export class FinanceCashController {
 
   @Post('transactions')
   @Roles(...CASHIER_ROLES)
-  transact(@CurrentTenant('tenantId') t: string, @Body() dto: RecordTransactionDto) {
+  transact(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: RecordTransactionDto,
+  ) {
     return this.service.recordTransaction(t, dto);
   }
 
@@ -257,13 +334,21 @@ export class FinanceCashController {
 
   @Post('closing')
   @Roles(...CASHIER_ROLES)
-  close(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: DailyClosingDto) {
+  close(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: DailyClosingDto,
+  ) {
     return this.service.dailyClosing(t, u, dto);
   }
 
   @Post('reconciliation')
   @Roles(...FINANCE_WRITE)
-  reconcile(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: BankReconciliationDto) {
+  reconcile(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: BankReconciliationDto,
+  ) {
     return this.service.createReconciliation(t, u, dto);
   }
 }
@@ -278,7 +363,10 @@ export class FinanceControlsController {
 
   @Post('periods')
   @Roles(...FINANCE_WRITE)
-  createPeriod(@CurrentTenant('tenantId') t: string, @Body() dto: CreatePeriodDto) {
+  createPeriod(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreatePeriodDto,
+  ) {
     return this.service.createPeriod(t, dto);
   }
 
@@ -290,13 +378,20 @@ export class FinanceControlsController {
 
   @Post('periods/:id/close')
   @Roles(...FINANCE_WRITE)
-  closePeriod(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  closePeriod(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.closePeriod(t, u, id);
   }
 
   @Post('payment-methods')
   @Roles(...FINANCE_WRITE)
-  createMethod(@CurrentTenant('tenantId') t: string, @Body() dto: CreatePaymentMethodDto) {
+  createMethod(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreatePaymentMethodDto,
+  ) {
     return this.service.createPaymentMethod(t, dto);
   }
 
@@ -329,7 +424,10 @@ export class FinanceDashboardController {
 
   @Get('socket-ticket')
   @Roles(...FINANCE_ROLES)
-  socketTicket(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string) {
+  socketTicket(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+  ) {
     return this.service.mintSocketTicket(t, u);
   }
 }

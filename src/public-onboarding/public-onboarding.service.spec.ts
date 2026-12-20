@@ -67,9 +67,7 @@ function build(overrides: BuildOverrides = {}) {
       }),
     },
     tenant: {
-      findUnique: jest
-        .fn()
-        .mockResolvedValue(overrides.existingTenant ?? null),
+      findUnique: jest.fn().mockResolvedValue(overrides.existingTenant ?? null),
       create: jest.fn().mockResolvedValue({
         id: TENANT_ID,
         name: 'Al Noor Academy',
@@ -92,14 +90,18 @@ function build(overrides: BuildOverrides = {}) {
       create: jest.fn().mockResolvedValue({ id: 'membership-role-1' }),
     },
     tenantModule: { createMany: jest.fn().mockResolvedValue({ count: 8 }) },
-    tenantFeatureFlag: { createMany: jest.fn().mockResolvedValue({ count: 5 }) },
+    tenantFeatureFlag: {
+      createMany: jest.fn().mockResolvedValue({ count: 5 }),
+    },
     tenantAcademicProfile: {
       create: jest.fn().mockResolvedValue({ id: 'profile-1' }),
     },
     tenantGrade: { createMany: jest.fn().mockResolvedValue({ count: 9 }) },
     tenantTrack: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
     tenantLicense: { create: jest.fn().mockResolvedValue({ id: 'license-1' }) },
-    platformAuditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
+    platformAuditLog: {
+      create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+    },
   };
 
   const prismaRaw = {
@@ -119,9 +121,7 @@ function build(overrides: BuildOverrides = {}) {
         ),
     },
     tenant: {
-      findUnique: jest
-        .fn()
-        .mockResolvedValue(overrides.existingTenant ?? null),
+      findUnique: jest.fn().mockResolvedValue(overrides.existingTenant ?? null),
     },
   };
 
@@ -213,7 +213,9 @@ describe('PublicOnboardingService.onboard', () => {
       data: { membershipId: 'membership-1', roleId: 'role-1' },
     });
     expect(tx.tenantModule.createMany.mock.calls[0][0].data).toHaveLength(8);
-    expect(tx.tenantFeatureFlag.createMany.mock.calls[0][0].data).toHaveLength(5);
+    expect(tx.tenantFeatureFlag.createMany.mock.calls[0][0].data).toHaveLength(
+      5,
+    );
     expect(tx.platformAuditLog.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         actorId: null,
@@ -285,7 +287,9 @@ describe('PublicOnboardingService.onboard', () => {
       14 * 24 * 60 * 60 * 1000,
     );
     expect(licence.notes).toContain('14');
-    expect(tx.platformAuditLog.create.mock.calls[0][0].data.newValues).toMatchObject({
+    expect(
+      tx.platformAuditLog.create.mock.calls[0][0].data.newValues,
+    ).toMatchObject({
       planCode: 'PRIMARY',
       trialDays: 14,
     });
@@ -302,9 +306,7 @@ describe('PublicOnboardingService.onboard', () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(BadRequestException);
-    expect(
-      (error as BadRequestException).getResponse(),
-    ).toMatchObject({
+    expect((error as BadRequestException).getResponse()).toMatchObject({
       fieldErrors: { adminPassword: expect.any(String) },
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -326,9 +328,7 @@ describe('PublicOnboardingService.onboard', () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(BadRequestException);
-    expect(
-      (error as BadRequestException).getResponse(),
-    ).toMatchObject({
+    expect((error as BadRequestException).getResponse()).toMatchObject({
       fieldErrors: {
         secondaryTypes: expect.any(String),
         tracks: expect.any(String),
@@ -346,9 +346,7 @@ describe('PublicOnboardingService.onboard', () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ConflictException);
-    expect(
-      (error as ConflictException).getResponse(),
-    ).toMatchObject({
+    expect((error as ConflictException).getResponse()).toMatchObject({
       fieldErrors: { slug: expect.any(String) },
     });
   });
@@ -361,9 +359,7 @@ describe('PublicOnboardingService.onboard', () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ConflictException);
-    expect(
-      (error as ConflictException).getResponse(),
-    ).toMatchObject({
+    expect((error as ConflictException).getResponse()).toMatchObject({
       fieldErrors: { adminEmail: expect.any(String) },
     });
   });
@@ -444,9 +440,7 @@ describe('PublicOnboardingService.onboard', () => {
       .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(ConflictException);
-    expect(
-      (error as ConflictException).getResponse(),
-    ).toMatchObject({
+    expect((error as ConflictException).getResponse()).toMatchObject({
       fieldErrors: { slug: expect.any(String) },
     });
   });
@@ -469,9 +463,10 @@ describe('PublicOnboardingService.checkSlugAvailability', () => {
   it('reports an unused slug as available', async () => {
     const { service } = build();
 
-    await expect(
-      service.checkSlugAvailability(' Al-Noor '),
-    ).resolves.toEqual({ slug: 'al-noor', available: true });
+    await expect(service.checkSlugAvailability(' Al-Noor ')).resolves.toEqual({
+      slug: 'al-noor',
+      available: true,
+    });
   });
 
   it('reports reserved, malformed and taken slugs as unavailable', async () => {

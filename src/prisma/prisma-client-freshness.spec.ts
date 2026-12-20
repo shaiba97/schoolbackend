@@ -8,7 +8,9 @@ describe('prisma client freshness', () => {
     const schemaPath = join(root, 'prisma', 'schema.prisma');
     const hashPath = join(root, 'prisma', 'schema.hash');
 
-    const schemaHash = createHash('sha256').update(readFileSync(schemaPath)).digest('hex');
+    const schemaHash = createHash('sha256')
+      .update(readFileSync(schemaPath))
+      .digest('hex');
     let recordedHash = '';
     try {
       recordedHash = readFileSync(hashPath, 'utf8').trim();

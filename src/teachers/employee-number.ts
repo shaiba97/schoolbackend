@@ -25,7 +25,10 @@ const NO_DEPARTMENT_LETTER = 'X';
 export function schoolCode(): string {
   const configured = process.env.TEACHER_ID_SCHOOL_CODE?.trim();
   if (!configured) return DEFAULT_SCHOOL_CODE;
-  const letters = (configured.match(/[A-Za-z]/g) ?? []).join('').toUpperCase().slice(0, 3);
+  const letters = (configured.match(/[A-Za-z]/g) ?? [])
+    .join('')
+    .toUpperCase()
+    .slice(0, 3);
   return letters || DEFAULT_SCHOOL_CODE;
 }
 

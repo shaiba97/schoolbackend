@@ -121,7 +121,9 @@ describe('AuthService.me and the school lock', () => {
     );
 
     const result = await service.me('user-1');
-    const locked = result.memberships.find((m) => m.tenantId === lockedTenantId);
+    const locked = result.memberships.find(
+      (m) => m.tenantId === lockedTenantId,
+    );
 
     expect(locked?.tenant.lockedAt).toEqual(lockedAt);
     expect(locked?.tenant.lockReason).toBe('LICENSE_EXPIRED');
@@ -138,6 +140,8 @@ describe('AuthService.me and the school lock', () => {
   it('refuses a missing user', async () => {
     const { service } = build(null);
 
-    await expect(service.me('user-1')).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(service.me('user-1')).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
   });
 });

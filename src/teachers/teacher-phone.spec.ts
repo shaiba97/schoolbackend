@@ -11,13 +11,24 @@ const otherTenantId = '22222222-2222-4222-8222-222222222222';
 function build(userFindFirst: jest.Mock) {
   const create = jest.fn().mockRejectedValue(new Error('stop after the guard'));
   const tx = {
-    user: { findFirst: userFindFirst, create, update: jest.fn().mockResolvedValue(undefined) },
+    user: {
+      findFirst: userFindFirst,
+      create,
+      update: jest.fn().mockResolvedValue(undefined),
+    },
     // Reached by employee-number generation once the phone guard passes.
-    teacher: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]), update: jest.fn().mockResolvedValue({}) },
+    teacher: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn().mockResolvedValue({}),
+    },
     department: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const prisma = {
-    withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenant: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
     withTenantRead: jest.fn(),
   } as unknown as PrismaService;
   const storage = {
@@ -41,7 +52,9 @@ describe('TeachersService phone rules', () => {
     const findFirst = jest.fn().mockResolvedValue({ id: 'other-user' });
     const { service } = build(findFirst);
 
-    await expect(service.create(tenantId, payload())).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.create(tenantId, payload())).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     expect(findFirst).toHaveBeenCalledWith({
       where: {
         phone: '+249912345678',
@@ -56,9 +69,15 @@ describe('TeachersService phone rules', () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const { service, create } = build(findFirst);
 
-    await expect(service.create(tenantId, payload())).rejects.toThrow('stop after the guard');
-    expect(findFirst.mock.calls[0][0].where.memberships.some.tenantId).toBe(tenantId);
-    expect(findFirst.mock.calls[0][0].where.memberships.some.tenantId).not.toBe(otherTenantId);
+    await expect(service.create(tenantId, payload())).rejects.toThrow(
+      'stop after the guard',
+    );
+    expect(findFirst.mock.calls[0][0].where.memberships.some.tenantId).toBe(
+      tenantId,
+    );
+    expect(findFirst.mock.calls[0][0].where.memberships.some.tenantId).not.toBe(
+      otherTenantId,
+    );
     expect(create).toHaveBeenCalled();
   });
 
@@ -66,9 +85,9 @@ describe('TeachersService phone rules', () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const { service, create } = build(findFirst);
 
-    await expect(service.create(tenantId, payload({ phone: '912345678' }))).rejects.toThrow(
-      'stop after the guard',
-    );
+    await expect(
+      service.create(tenantId, payload({ phone: '912345678' })),
+    ).rejects.toThrow('stop after the guard');
     expect(findFirst.mock.calls[0][0].where.phone).toBe('+249912345678');
     expect(create).toHaveBeenCalled();
   });
@@ -77,13 +96,20 @@ describe('TeachersService phone rules', () => {
     const findFirst = jest.fn().mockResolvedValue({ id: 'other-user' });
     const tx = {
       teacher: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'teacher-1', userId: 'teacher-user' }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'teacher-1', userId: 'teacher-user' }),
         update: jest.fn().mockResolvedValue({}),
       },
       user: { findFirst, update: jest.fn().mockResolvedValue(undefined) },
     };
     const prisma = {
-      withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+      withTenant: jest.fn(
+        async (
+          _tenant: string,
+          callback: (value: unknown) => Promise<unknown>,
+        ) => callback(tx),
+      ),
     } as unknown as PrismaService;
     const service = new TeachersService(prisma, {} as StorageService);
 
@@ -92,7 +118,9 @@ describe('TeachersService phone rules', () => {
     // The uniqueness check only runs for a phone change.
     expect(findFirst).not.toHaveBeenCalled();
     expect(tx.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ firstName: 'New' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ firstName: 'New' }),
+      }),
     );
   });
 
@@ -100,13 +128,20 @@ describe('TeachersService phone rules', () => {
     const findFirst = jest.fn().mockResolvedValue(null);
     const tx = {
       teacher: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'teacher-1', userId: 'teacher-user' }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'teacher-1', userId: 'teacher-user' }),
         update: jest.fn().mockResolvedValue({}),
       },
       user: { findFirst, update: jest.fn().mockResolvedValue(undefined) },
     };
     const prisma = {
-      withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+      withTenant: jest.fn(
+        async (
+          _tenant: string,
+          callback: (value: unknown) => Promise<unknown>,
+        ) => callback(tx),
+      ),
     } as unknown as PrismaService;
     const service = new TeachersService(prisma, {} as StorageService);
 

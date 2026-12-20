@@ -23,7 +23,10 @@ function make(overrides: Partial<Record<string, jest.Mock>> = {}) {
       ...overrides,
     },
   };
-  return { service: new SupportContactsService(prismaMock as never), prismaMock };
+  return {
+    service: new SupportContactsService(prismaMock as never),
+    prismaMock,
+  };
 }
 
 describe('SupportContactsService', () => {
@@ -36,7 +39,11 @@ describe('SupportContactsService', () => {
     });
     expect(result.id).toBe('sc-1');
     expect(prismaMock.supportContact.create).toHaveBeenCalledWith({
-      data: { contact: 'support@madar.example', contactType: 'EMAIL', region: 'SUDAN' },
+      data: {
+        contact: 'support@madar.example',
+        contactType: 'EMAIL',
+        region: 'SUDAN',
+      },
       select: expect.objectContaining({ id: true, contact: true }),
     });
   });
@@ -48,15 +55,19 @@ describe('SupportContactsService', () => {
     );
     const { service } = make({ create: jest.fn().mockRejectedValue(conflict) });
     await expect(
-      service.create({ contact: 'dup@madar.example', contactType: 'EMAIL', region: 'SUDAN' }),
+      service.create({
+        contact: 'dup@madar.example',
+        contactType: 'EMAIL',
+        region: 'SUDAN',
+      }),
     ).rejects.toMatchObject({ status: 409 });
   });
 
   it('throws NotFound when updating a missing contact', async () => {
     const { service } = make({ findUnique: jest.fn().mockResolvedValue(null) });
-    await expect(service.update('missing', { isActive: false })).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      service.update('missing', { isActive: false }),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('deletes by id and reports the deleted id', async () => {
@@ -91,7 +102,11 @@ describe('SupportContactsService', () => {
       create: jest.fn().mockRejectedValue(new ConflictException('other')),
     });
     await expect(
-      service.create({ contact: 'x@madar.example', contactType: 'EMAIL', region: 'SUDAN' }),
+      service.create({
+        contact: 'x@madar.example',
+        contactType: 'EMAIL',
+        region: 'SUDAN',
+      }),
     ).rejects.toBeTruthy();
   });
 });

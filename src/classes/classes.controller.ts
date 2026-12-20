@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ClassesService } from './classes.service';
-import { CreateSchoolClassDto, UpdateSchoolClassDto } from './dto/school-class.dto';
+import {
+  CreateSchoolClassDto,
+  UpdateSchoolClassDto,
+} from './dto/school-class.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';

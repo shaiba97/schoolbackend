@@ -41,7 +41,9 @@ export function financeRoom(tenantId: string): string {
     credentials: true,
   },
 })
-export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class RealtimeGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server!: Server;
 
@@ -58,7 +60,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         (client.handshake.auth?.token as string | undefined) ??
         client.handshake.headers?.authorization ??
         null;
-      const token = raw?.startsWith("Bearer ") ? raw.slice(7) : raw;
+      const token = raw?.startsWith('Bearer ') ? raw.slice(7) : raw;
       if (!token) {
         this.logger.warn(`Socket ${client.id} rejected: no token`);
         client.disconnect(true);
@@ -101,7 +103,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       const rooms = await this.resolveRooms(userId, tenantId);
       await client.join(rooms);
 
-      this.logger.log(`Socket ${client.id} connected as ${userId} in ${rooms.length} rooms`);
+      this.logger.log(
+        `Socket ${client.id} connected as ${userId} in ${rooms.length} rooms`,
+      );
     } catch (error) {
       this.logger.warn(`Socket ${client.id} rejected: ${error}`);
       client.disconnect(true);
@@ -118,7 +122,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * ticket can never be mistaken for a session; plain session JWTs are
    * accepted as a fallback for non-browser clients that hold the token.
    */
-  private async verifyToken(token: string): Promise<{ userId: string; tenantId: string }> {
+  private async verifyToken(
+    token: string,
+  ): Promise<{ userId: string; tenantId: string }> {
     try {
       const ticket = await this.jwt.verifyAsync(token, { audience: 'socket' });
       const userId = ticket.sub as string;
@@ -140,7 +146,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * guardian joins user and school-wide plus the class/grade/level rooms of
    * EVERY linked ward, so one connection covers a multi-child family.
    */
-  private async resolveRooms(userId: string, tenantId: string): Promise<string[]> {
+  private async resolveRooms(
+    userId: string,
+    tenantId: string,
+  ): Promise<string[]> {
     const rooms = new Set<string>([`user:${userId}`, 'school-wide']);
 
     // Student identity
@@ -188,7 +197,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
           rooms.add(`class:${enrollment.classId}`);
         }
         if (link.student.educationLevel && link.student.grade) {
-          rooms.add(`grade:${link.student.educationLevel}:${link.student.grade}`);
+          rooms.add(
+            `grade:${link.student.educationLevel}:${link.student.grade}`,
+          );
           rooms.add(`level:${link.student.educationLevel}`);
         }
       }
@@ -200,8 +211,14 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       where: { tenantId, userId, status: 'ACTIVE' },
       select: { roles: { include: { role: { select: { slug: true } } } } },
     });
-    const roleSlugs = (membership?.roles ?? []).map((mr) => mr.role?.slug ?? '');
-    if (roleSlugs.some((slug) => (FINANCE_ROLES as readonly string[]).includes(slug))) {
+    const roleSlugs = (membership?.roles ?? []).map(
+      (mr) => mr.role?.slug ?? '',
+    );
+    if (
+      roleSlugs.some((slug) =>
+        (FINANCE_ROLES as readonly string[]).includes(slug),
+      )
+    ) {
       rooms.add(financeRoom(tenantId));
     }
 
@@ -215,13 +232,23 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
    * never leak marks, results, or attendance rows.
    */
   async emitDomainEvent(event: {
-    kind: 'notification.created' | 'marks.entered' | 'attendance.marked' | 'exam.published' | 'attendance_updated' | 'payment.recorded' | 'bus_trip_started' | 'bus_arrived_stop';
+    kind:
+      | 'notification.created'
+      | 'marks.entered'
+      | 'attendance.marked'
+      | 'exam.published'
+      | 'attendance_updated'
+      | 'payment.recorded'
+      | 'bus_trip_started'
+      | 'bus_arrived_stop';
     rooms: string[];
     payload: Record<string, unknown>;
   }) {
     if (!this.server || event.rooms.length === 0) return;
     for (const room of event.rooms) {
-      this.server.to(room).emit(event.kind, { kind: event.kind, ...event.payload });
+      this.server
+        .to(room)
+        .emit(event.kind, { kind: event.kind, ...event.payload });
     }
   }
 }
@@ -231,7 +258,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
  * trivially unit-testable: the room a notification reaches must be derivable
  * from (targetType, targetId) alone, with no database access.
  */
-export function roomsForTarget(targetType: string, targetId: string | null): string[] {
+export function roomsForTarget(
+  targetType: string,
+  targetId: string | null,
+): string[] {
   switch (targetType) {
     case 'STUDENT':
       return targetId ? [`user:${targetId}`] : [];

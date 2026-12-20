@@ -1,12 +1,22 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateGradingScaleDto, UpdateGradingScaleDto } from './dto/grading.dto';
+import {
+  CreateGradingScaleDto,
+  UpdateGradingScaleDto,
+} from './dto/grading.dto';
 
 @Injectable()
 export class GradingService {
   constructor(private prisma: PrismaService) {}
 
-  private assertBandsValid(bands: Array<{ minPercent: number; maxPercent: number }>) {
+  private assertBandsValid(
+    bands: Array<{ minPercent: number; maxPercent: number }>,
+  ) {
     for (const band of bands) {
       if (band.minPercent > band.maxPercent) {
         throw new BadRequestException(
@@ -79,7 +89,9 @@ export class GradingService {
   async updateScale(tenantId: string, id: string, dto: UpdateGradingScaleDto) {
     if (dto.bands) this.assertBandsValid(dto.bands);
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.gradingScale.findFirst({ where: { id, tenantId } });
+      const existing = await tx.gradingScale.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Grading scale not found');
 
       if (dto.isDefault) {
@@ -90,7 +102,9 @@ export class GradingService {
       }
 
       if (dto.bands) {
-        await tx.gradingBand.deleteMany({ where: { gradingScaleId: id, tenantId } });
+        await tx.gradingBand.deleteMany({
+          where: { gradingScaleId: id, tenantId },
+        });
         for (const band of dto.bands) {
           await tx.gradingBand.create({
             data: {

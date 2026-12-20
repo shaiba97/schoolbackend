@@ -40,7 +40,13 @@ export class TimetableController {
     @Query('timetableType') timetableType: string,
     @Query('examName') examName: string,
   ) {
-    return this.service.findByClass(tenantId, classId, yearId, timetableType, examName);
+    return this.service.findByClass(
+      tenantId,
+      classId,
+      yearId,
+      timetableType,
+      examName,
+    );
   }
 
   /** Declared ahead of `:id` so it is never swallowed by the generic route. */

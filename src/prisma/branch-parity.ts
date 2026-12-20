@@ -34,7 +34,10 @@ function describeColumn(c: ColumnSnapshot): string {
   return `${c.type} ${c.nullable ? 'NULL' : 'NOT NULL'}`;
 }
 
-export function diffSnapshots(prod: SchemaSnapshot, test: SchemaSnapshot): Drift[] {
+export function diffSnapshots(
+  prod: SchemaSnapshot,
+  test: SchemaSnapshot,
+): Drift[] {
   const drift: Drift[] = [];
 
   for (const table of Object.keys(prod.tables)) {

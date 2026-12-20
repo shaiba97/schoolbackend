@@ -14,16 +14,22 @@ const TENANT = 'tenant-1';
 
 describe('classifyStudentDiscountSource', () => {
   it('classifies sync-composed rows (relationApplied set) as SIBLING', () => {
-    expect(classifyStudentDiscountSource({ relationApplied: 'SISTERS' })).toBe('SIBLING');
+    expect(classifyStudentDiscountSource({ relationApplied: 'SISTERS' })).toBe(
+      'SIBLING',
+    );
   });
 
   it('classifies manual assigns (no relationApplied) as MANUAL', () => {
-    expect(classifyStudentDiscountSource({ relationApplied: null })).toBe('MANUAL');
+    expect(classifyStudentDiscountSource({ relationApplied: null })).toBe(
+      'MANUAL',
+    );
     expect(classifyStudentDiscountSource({})).toBe('MANUAL');
   });
 
   it('classifies manual sibling assigns (MANUAL_ASSIGN marker) as SIBLING', () => {
-    expect(classifyStudentDiscountSource({ relationApplied: 'MANUAL_ASSIGN' })).toBe('SIBLING');
+    expect(
+      classifyStudentDiscountSource({ relationApplied: 'MANUAL_ASSIGN' }),
+    ).toBe('SIBLING');
   });
 });
 
@@ -33,7 +39,7 @@ describe('discountValueTypeFromKind', () => {
     expect(discountValueTypeFromKind('Percentage')).toBe('PERCENTAGE');
   });
 
-  it("maps fixed variants to FIXED_AMOUNT", () => {
+  it('maps fixed variants to FIXED_AMOUNT', () => {
     expect(discountValueTypeFromKind('fixed')).toBe('FIXED_AMOUNT');
     expect(discountValueTypeFromKind('fixed_amount')).toBe('FIXED_AMOUNT');
   });
@@ -46,19 +52,27 @@ describe('discountValueTypeFromKind', () => {
 
 describe('formatDiscountLabel', () => {
   it('labels sibling percentage with % sign', () => {
-    expect(formatDiscountLabel('SIBLING', 'PERCENTAGE', 15)).toBe('Sibling Discount (15%)');
+    expect(formatDiscountLabel('SIBLING', 'PERCENTAGE', 15)).toBe(
+      'Sibling Discount (15%)',
+    );
   });
 
   it('labels fixed amounts plainly', () => {
-    expect(formatDiscountLabel('SIBLING', 'FIXED_AMOUNT', 50)).toBe('Sibling Discount (50)');
+    expect(formatDiscountLabel('SIBLING', 'FIXED_AMOUNT', 50)).toBe(
+      'Sibling Discount (50)',
+    );
   });
 
   it('labels manual rows with the discount-type name', () => {
-    expect(formatDiscountLabel('MANUAL', 'PERCENTAGE', 20, 'Staff child')).toBe('Staff child');
+    expect(formatDiscountLabel('MANUAL', 'PERCENTAGE', 20, 'Staff child')).toBe(
+      'Staff child',
+    );
   });
 
   it('labels family-condition rows generically (never the reason)', () => {
-    expect(formatDiscountLabel('FAMILY_CONDITION', 'FIXED_AMOUNT', 100)).toBe('Family condition');
+    expect(formatDiscountLabel('FAMILY_CONDITION', 'FIXED_AMOUNT', 100)).toBe(
+      'Family condition',
+    );
   });
 });
 
@@ -69,8 +83,13 @@ function makeEligibilityTx(existing: any[] = []) {
   return {
     store,
     discountEligibility: {
-      findFirst: jest.fn(async ({ where }: any) =>
-        store.find((r) => r.sourceRefId === where.sourceRefId && r.tenantId === where.tenantId) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          store.find(
+            (r) =>
+              r.sourceRefId === where.sourceRefId &&
+              r.tenantId === where.tenantId,
+          ) ?? null,
       ),
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `elig-${store.length + 1}`, ...data };
@@ -154,7 +173,13 @@ describe('bridgeFamilyConditionApproval', () => {
 
   it('is idempotent on re-approval', async () => {
     const tx: any = makeEligibilityTx();
-    const input = { id: 'fc-1', studentId: 'stu-1', valueType: 'FIXED_AMOUNT' as const, value: 100, reason: 'x' };
+    const input = {
+      id: 'fc-1',
+      studentId: 'stu-1',
+      valueType: 'FIXED_AMOUNT' as const,
+      value: 100,
+      reason: 'x',
+    };
     const first = await bridgeFamilyConditionApproval(tx, TENANT, input);
     const second = await bridgeFamilyConditionApproval(tx, TENANT, input);
     expect(second.id).toBe(first.id);
@@ -178,7 +203,10 @@ describe('FinanceDiscountsService.approveDiscount wiring', () => {
       snapshotValue: null,
       relationApplied: 'SISTERS',
       status: 'PENDING',
-      discountType: { name: 'Sibling Discount (Percentage)', kind: 'percentage' },
+      discountType: {
+        name: 'Sibling Discount (Percentage)',
+        kind: 'percentage',
+      },
     };
     const eligTx: any = makeEligibilityTx();
     const tx: any = {
@@ -205,7 +233,9 @@ describe('FinanceDiscountsService.approveDiscount wiring', () => {
       },
     };
     const svc = new FinanceDiscountsService(fakePrisma(tx));
-    await expect(svc.approveDiscount(TENANT, 'user-1', 'sd-2')).rejects.toThrow();
+    await expect(
+      svc.approveDiscount(TENANT, 'user-1', 'sd-2'),
+    ).rejects.toThrow();
     expect(eligTx.store).toHaveLength(0);
   });
 });

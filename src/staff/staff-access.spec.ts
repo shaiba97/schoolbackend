@@ -5,7 +5,10 @@ const TENANT = 'tenant-1';
 
 /** JwtService double: mintSocketTicket only signs; verification never happens here. */
 function stubJwt() {
-  return { signAsync: jest.fn(async () => 'test-ticket'), verifyAsync: jest.fn() } as any;
+  return {
+    signAsync: jest.fn(async () => 'test-ticket'),
+    verifyAsync: jest.fn(),
+  } as any;
 }
 
 function txBase(over: any = {}) {
@@ -15,7 +18,10 @@ function txBase(over: any = {}) {
       findMany: jest.fn(async () => []),
       create: jest.fn(async ({ data, select }: any) => {
         const row = { id: 'u-1', ...data };
-        if (select) Object.keys(row).forEach((k) => { if (!(k in select)) delete (row as any)[k]; });
+        if (select)
+          Object.keys(row).forEach((k) => {
+            if (!(k in select)) delete row[k];
+          });
         return row;
       }),
       update: jest.fn(async ({ data }: any) => ({ id: 'u-1', ...data })),
@@ -26,9 +32,14 @@ function txBase(over: any = {}) {
     },
     role: {
       findFirst: jest.fn(async ({ where }: any) =>
-        where.slug?.startsWith?.('CUSTOM_') ? null : { id: `r-${where.slug}`, slug: where.slug, name: where.slug },
+        where.slug?.startsWith?.('CUSTOM_')
+          ? null
+          : { id: `r-${where.slug}`, slug: where.slug, name: where.slug },
       ),
-      create: jest.fn(async ({ data }: any) => ({ id: `r-${data.slug}`, ...data })),
+      create: jest.fn(async ({ data }: any) => ({
+        id: `r-${data.slug}`,
+        ...data,
+      })),
       // A role that predates the portal column learns it from the first
       // staff member placed in it.
       update: jest.fn(async ({ data }: any) => ({ id: 'r-1', ...data })),
@@ -39,7 +50,7 @@ function txBase(over: any = {}) {
       deleteMany: jest.fn(async () => ({ count: 1 })),
     },
     ...over,
-  } as any;
+  };
 }
 
 function prismaWith(tx: any) {
@@ -59,16 +70,22 @@ describe('create: system positions', () => {
   it('creates an ACCOUNTANT login for FINANCIAL_AFFAIRS with staff ID + hashed password (no email)', async () => {
     const tx = txBase();
     const out: any = await svc(tx).create(TENANT, {
-      fullName: 'Hassan Shaiba', phone: '+249100000001',
-      position: 'FINANCIAL_AFFAIRS', password: 'secret123',
-    } as any);
+      fullName: 'Hassan Shaiba',
+      phone: '+249100000001',
+      position: 'FINANCIAL_AFFAIRS',
+      password: 'secret123',
+    });
 
     const created = tx.user.create.mock.calls[0][0].data;
     expect(created.passwordHash).toBeTruthy();
     expect(created.passwordHash).not.toBe('secret123');
     expect(created).not.toHaveProperty('email');
     expect(created.staffNumber).toMatch(/^26ACC/);
-    expect(tx.role.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ slug: 'ACCOUNTANT' }) }));
+    expect(tx.role.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ slug: 'ACCOUNTANT' }),
+      }),
+    );
     expect(out.hasSystemAccess).toBe(true);
     expect(out.position).toBe('FINANCIAL_AFFAIRS');
   });
@@ -76,7 +93,8 @@ describe('create: system positions', () => {
   it('400s a system position without a password', async () => {
     await expect(
       svc(txBase()).create(TENANT, {
-        fullName: 'Amina Khalid', phone: '+249100000002',
+        fullName: 'Amina Khalid',
+        phone: '+249100000002',
         position: 'ACADEMIC_AFFAIRS',
       } as any),
     ).rejects.toThrow('Password is required');
@@ -85,14 +103,20 @@ describe('create: system positions', () => {
   it('creates a TRANSPORT_COORDINATOR login with TRC-prefix staff ID and TRANSPORT_COORDINATOR role', async () => {
     const tx = txBase();
     const out: any = await svc(tx).create(TENANT, {
-      fullName: 'Bilal Osman', phone: '+249100000005',
-      position: 'TRANSPORT_COORDINATOR', password: 'secret123',
-    } as any);
+      fullName: 'Bilal Osman',
+      phone: '+249100000005',
+      position: 'TRANSPORT_COORDINATOR',
+      password: 'secret123',
+    });
 
     const created = tx.user.create.mock.calls[0][0].data;
     expect(created.staffNumber).toMatch(/^26TRC/);
     expect(created.passwordHash).toBeTruthy();
-    expect(tx.role.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ slug: 'TRANSPORT_COORDINATOR' }) }));
+    expect(tx.role.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ slug: 'TRANSPORT_COORDINATOR' }),
+      }),
+    );
     expect(out.hasSystemAccess).toBe(true);
     expect(out.position).toBe('TRANSPORT_COORDINATOR');
     expect(out.positionTitle).toBe('Transport Coordinator');
@@ -103,8 +127,10 @@ describe('create: operational positions', () => {
   it('creates a JANITOR record with no login (null passwordHash, own role row)', async () => {
     const tx = txBase();
     const out: any = await svc(tx).create(TENANT, {
-      fullName: 'Omar Haddad', phone: '+249100000003', position: 'JANITOR',
-    } as any);
+      fullName: 'Omar Haddad',
+      phone: '+249100000003',
+      position: 'JANITOR',
+    });
 
     const created = tx.user.create.mock.calls[0][0].data;
     expect(created.passwordHash).toBeNull();
@@ -116,20 +142,30 @@ describe('create: operational positions', () => {
   it('400s an operational position carrying a password', async () => {
     await expect(
       svc(txBase()).create(TENANT, {
-        fullName: 'Omar Haddad', phone: '+249100000003', position: 'LIBRARIAN', password: 'secret123',
+        fullName: 'Omar Haddad',
+        phone: '+249100000003',
+        position: 'LIBRARIAN',
+        password: 'secret123',
       } as any),
     ).rejects.toThrow('must not set a password');
   });
 
   it('400s CUSTOM without a custom title, and mints a per-staff CUSTOM_ role with the title', async () => {
     await expect(
-      svc(txBase()).create(TENANT, { fullName: 'Lina Nasser', phone: '+249100000004', position: 'CUSTOM' } as any),
+      svc(txBase()).create(TENANT, {
+        fullName: 'Lina Nasser',
+        phone: '+249100000004',
+        position: 'CUSTOM',
+      } as any),
     ).rejects.toThrow('Custom position title is required');
 
     const tx = txBase();
     const out: any = await svc(tx).create(TENANT, {
-      fullName: 'Lina Nasser', phone: '+249100000004', position: 'CUSTOM', customPositionTitle: 'Security Guard',
-    } as any);
+      fullName: 'Lina Nasser',
+      phone: '+249100000004',
+      position: 'CUSTOM',
+      customPositionTitle: 'Security Guard',
+    });
 
     const roleCreated = tx.role.create.mock.calls[0][0].data;
     expect(roleCreated.slug).toMatch(/^CUSTOM_/);
@@ -145,7 +181,10 @@ describe('previewStaffNumber', () => {
     const prisma: any = {
       user: { findMany: jest.fn(async () => [{ staffNumber: '26REC0007' }]) },
     };
-    const out: any = await new StaffService(prisma, stubJwt()).previewStaffNumber('RECEPTIONIST');
+    const out: any = await new StaffService(
+      prisma,
+      stubJwt(),
+    ).previewStaffNumber('RECEPTIONIST');
     expect(out).toMatchObject({ staffNumber: '26REC0008' });
   });
 
@@ -153,21 +192,29 @@ describe('previewStaffNumber', () => {
     const prisma: any = {
       user: { findMany: jest.fn(async () => [{ staffNumber: '26TRC0001' }]) },
     };
-    const out: any = await new StaffService(prisma, stubJwt()).previewStaffNumber('TRANSPORT_COORDINATOR');
+    const out: any = await new StaffService(
+      prisma,
+      stubJwt(),
+    ).previewStaffNumber('TRANSPORT_COORDINATOR');
     expect(out).toMatchObject({ staffNumber: '26TRC0002' });
   });
 
   it('400s an unknown position key', async () => {
     const prisma: any = { user: { findMany: jest.fn(async () => []) } };
-    await expect(new StaffService(prisma, stubJwt()).previewStaffNumber('NOPE')).rejects.toThrow();
+    await expect(
+      new StaffService(prisma, stubJwt()).previewStaffNumber('NOPE'),
+    ).rejects.toThrow();
   });
 });
 
 describe('list filter', () => {
   it('covers operational + custom role slugs, not just the 3 system ones', async () => {
     const tx = txBase();
-    const prisma: any = { ...prismaWith(tx), user: { ...tx.user, findMany: jest.fn(async () => []) } };
-    await new StaffService(prisma, stubJwt()).list(TENANT, {} as any);
+    const prisma: any = {
+      ...prismaWith(tx),
+      user: { ...tx.user, findMany: jest.fn(async () => []) },
+    };
+    await new StaffService(prisma, stubJwt()).list(TENANT, {});
 
     const where = (prisma.user.findMany as jest.Mock).mock.calls[0][0].where;
     const slugFilter = where.memberships.some.roles.some.role;
@@ -181,12 +228,20 @@ describe('resetPassword', () => {
     const prisma: any = {
       user: {
         findFirst: jest.fn(async () => ({
-          id: 'u-9', memberships: [{ status: 'ACTIVE', roles: [{ role: { slug: 'JANITOR' } }] }],
+          id: 'u-9',
+          memberships: [
+            { status: 'ACTIVE', roles: [{ role: { slug: 'JANITOR' } }] },
+          ],
         })),
       },
     };
     await expect(
-      new StaffService(prisma, stubJwt()).resetPassword(TENANT, 'u-9', { password: 'newsecret1' } as any, 'admin-1'),
+      new StaffService(prisma, stubJwt()).resetPassword(
+        TENANT,
+        'u-9',
+        { password: 'newsecret1' } as any,
+        'admin-1',
+      ),
     ).rejects.toThrow('no portal access');
   });
 
@@ -194,12 +249,20 @@ describe('resetPassword', () => {
     const prisma: any = {
       user: {
         findFirst: jest.fn(async () => ({
-          id: 'u-1', memberships: [{ status: 'ACTIVE', roles: [{ role: { slug: 'ACCOUNTANT' } }] }],
+          id: 'u-1',
+          memberships: [
+            { status: 'ACTIVE', roles: [{ role: { slug: 'ACCOUNTANT' } }] },
+          ],
         })),
         update: jest.fn(async ({ data }: any) => ({ id: 'u-1' })),
       },
     };
-    await new StaffService(prisma, stubJwt()).resetPassword(TENANT, 'u-1', { password: 'newsecret1' } as any, 'admin-1');
+    await new StaffService(prisma, stubJwt()).resetPassword(
+      TENANT,
+      'u-1',
+      { password: 'newsecret1' },
+      'admin-1',
+    );
     const data = (prisma.user.update as jest.Mock).mock.calls[0][0].data;
     expect(data.passwordHash).toBeTruthy();
     expect(data.passwordHash).not.toBe('newsecret1');
@@ -214,12 +277,16 @@ describe('update role replacement', () => {
         update: jest.fn(async () => ({ id: 'u-1' })),
       },
     });
-    await svc(tx).update(TENANT, 'u-1', { position: 'PRINCIPAL' } as any, 'admin-1');
+    await svc(tx).update(TENANT, 'u-1', { position: 'PRINCIPAL' }, 'admin-1');
     expect(tx.membershipRole.deleteMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ membershipId: 'm-1' }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({ membershipId: 'm-1' }),
+      }),
     );
     expect(tx.membershipRole.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ membershipId: 'm-1' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ membershipId: 'm-1' }),
+      }),
     );
   });
 });
@@ -244,7 +311,11 @@ describe('getProfile', () => {
     tenantId: TENANT,
     status: 'ACTIVE',
     tenant: { id: TENANT, name: 'Sana School' },
-    roles: [{ role: { slug: 'TRANSPORT_COORDINATOR', name: 'Transport Coordinator' } }],
+    roles: [
+      {
+        role: { slug: 'TRANSPORT_COORDINATOR', name: 'Transport Coordinator' },
+      },
+    ],
   };
 
   function coordinatorRow(over: any = {}) {
@@ -264,7 +335,9 @@ describe('getProfile', () => {
   }
 
   it('returns the authenticated staff profile with position metadata and tenant, without credentials', async () => {
-    const tx = txBase({ user: { findFirst: jest.fn(async () => coordinatorRow()) } as any });
+    const tx = txBase({
+      user: { findFirst: jest.fn(async () => coordinatorRow()) } as any,
+    });
     const out: any = await svc(tx).getProfile(TENANT, 'u-coord');
 
     expect(out).toMatchObject({
@@ -285,22 +358,38 @@ describe('getProfile', () => {
   });
 
   it('scopes the lookup to this tenant and only ACTIVE memberships', async () => {
-    const tx = txBase({ user: { findFirst: jest.fn(async () => coordinatorRow()) } as any });
+    const tx = txBase({
+      user: { findFirst: jest.fn(async () => coordinatorRow()) } as any,
+    });
     await svc(tx).getProfile(TENANT, 'u-coord');
 
     const args = (tx.user.findFirst as jest.Mock).mock.calls[0][0];
-    expect(args.where).toMatchObject({ id: 'u-coord', status: { not: 'DELETED' } });
-    expect(args.select.memberships.where).toEqual({ tenantId: TENANT, status: 'ACTIVE' });
+    expect(args.where).toMatchObject({
+      id: 'u-coord',
+      status: { not: 'DELETED' },
+    });
+    expect(args.select.memberships.where).toEqual({
+      tenantId: TENANT,
+      status: 'ACTIVE',
+    });
   });
 
   it('404s when the user is missing or holds no ACTIVE membership in this tenant', async () => {
-    const emptyTx = txBase({ user: { findFirst: jest.fn(async () => null) } as any });
-    await expect(svc(emptyTx).getProfile(TENANT, 'u-gone')).rejects.toThrow(NotFoundException);
+    const emptyTx = txBase({
+      user: { findFirst: jest.fn(async () => null) } as any,
+    });
+    await expect(svc(emptyTx).getProfile(TENANT, 'u-gone')).rejects.toThrow(
+      NotFoundException,
+    );
 
     const noMembershipTx = txBase({
-      user: { findFirst: jest.fn(async () => coordinatorRow({ memberships: [] })) } as any,
+      user: {
+        findFirst: jest.fn(async () => coordinatorRow({ memberships: [] })),
+      } as any,
     });
-    await expect(svc(noMembershipTx).getProfile(TENANT, 'u-coord')).rejects.toThrow(NotFoundException);
+    await expect(
+      svc(noMembershipTx).getProfile(TENANT, 'u-coord'),
+    ).rejects.toThrow(NotFoundException);
   });
 });
 
@@ -312,12 +401,16 @@ describe('create: the plan tier gates the positions', () => {
   });
 
   it('refuses a position for a portal the tier does not grant', async () => {
-    const tx = txBase(tierGranting(['ADMIN', 'ACADEMIC', 'TEACHER', 'STUDENT']));
+    const tx = txBase(
+      tierGranting(['ADMIN', 'ACADEMIC', 'TEACHER', 'STUDENT']),
+    );
 
     await expect(
       svc(tx).create(TENANT, {
-        fullName: 'Sana Transport', phone: '+249966376660',
-        position: 'TRANSPORT_COORDINATOR', password: 'secret123',
+        fullName: 'Sana Transport',
+        phone: '+249966376660',
+        position: 'TRANSPORT_COORDINATOR',
+        password: 'secret123',
       } as any),
     ).rejects.toThrow(/does not include the transport portal/);
 
@@ -328,9 +421,11 @@ describe('create: the plan tier gates the positions', () => {
     const tx = txBase(tierGranting(['ADMIN', 'ACADEMIC', 'TRANSPORT']));
 
     await svc(tx).create(TENANT, {
-      fullName: 'Sana Transport', phone: '+249966376660',
-      position: 'TRANSPORT_COORDINATOR', password: 'secret123',
-    } as any);
+      fullName: 'Sana Transport',
+      phone: '+249966376660',
+      position: 'TRANSPORT_COORDINATOR',
+      password: 'secret123',
+    });
 
     expect(tx.user.create).toHaveBeenCalled();
     // A fixed position reuses the tenant's shared role row, so the portal is

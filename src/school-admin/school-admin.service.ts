@@ -237,7 +237,12 @@ export class SchoolAdminService {
 
   async updateProfile(
     userId: string,
-    dto: { firstName?: string; lastName?: string; email?: string; phone?: string },
+    dto: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+    },
   ) {
     const user = await this.prisma.user.findFirst({
       where: { id: userId, status: { not: 'DELETED' } },
@@ -248,9 +253,15 @@ export class SchoolAdminService {
     const updated = await this.prisma.user.update({
       where: { id: userId },
       data: {
-        ...(dto.firstName !== undefined ? { firstName: dto.firstName.trim() } : {}),
-        ...(dto.lastName !== undefined ? { lastName: dto.lastName.trim() } : {}),
-        ...(dto.email !== undefined ? { email: dto.email.trim().toLowerCase() } : {}),
+        ...(dto.firstName !== undefined
+          ? { firstName: dto.firstName.trim() }
+          : {}),
+        ...(dto.lastName !== undefined
+          ? { lastName: dto.lastName.trim() }
+          : {}),
+        ...(dto.email !== undefined
+          ? { email: dto.email.trim().toLowerCase() }
+          : {}),
         ...(dto.phone !== undefined ? { phone: dto.phone.trim() } : {}),
       },
       select: {
@@ -291,10 +302,18 @@ export class SchoolAdminService {
       where: { id: tenantId },
       data: {
         ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-        ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr?.trim() || null } : {}),
-        ...(dto.email !== undefined ? { email: dto.email?.trim() || null } : {}),
-        ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
-        ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl?.trim() || null } : {}),
+        ...(dto.nameAr !== undefined
+          ? { nameAr: dto.nameAr?.trim() || null }
+          : {}),
+        ...(dto.email !== undefined
+          ? { email: dto.email?.trim() || null }
+          : {}),
+        ...(dto.phone !== undefined
+          ? { phone: dto.phone?.trim() || null }
+          : {}),
+        ...(dto.logoUrl !== undefined
+          ? { logoUrl: dto.logoUrl?.trim() || null }
+          : {}),
         ...(dto.websiteUrl !== undefined
           ? { websiteUrl: dto.websiteUrl?.trim() || null }
           : {}),
@@ -344,13 +363,16 @@ export class SchoolAdminService {
       );
     }
 
-    const slug = `CUSTOM_${title.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`.slice(0, 100);
+    const slug =
+      `CUSTOM_${title.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`.slice(0, 100);
     const existing = await this.prisma.role.findFirst({
       where: { tenantId, name: title },
       select: { id: true },
     });
     if (existing) {
-      throw new BadRequestException('This school already has a position with that title');
+      throw new BadRequestException(
+        'This school already has a position with that title',
+      );
     }
 
     return this.prisma.role.create({

@@ -1,8 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
-  CreateFeeTypeDto, UpdateFeeTypeDto,
-  CreateFeeStructureDto, UpdateFeeStructureDto,
+  CreateFeeTypeDto,
+  UpdateFeeTypeDto,
+  CreateFeeStructureDto,
+  UpdateFeeStructureDto,
 } from './dto/fee.dto';
 import { PaginatedResult } from '../common/pagination/pagination.dto';
 
@@ -17,12 +19,21 @@ export class FeesService {
     );
   }
 
-  async findAllFeeTypes(tenantId: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAllFeeTypes(
+    tenantId: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const where = { tenantId };
       const [data, total] = await Promise.all([
-        tx.feeType.findMany({ where, orderBy: { name: 'asc' }, skip, take: limit }),
+        tx.feeType.findMany({
+          where,
+          orderBy: { name: 'asc' },
+          skip,
+          take: limit,
+        }),
         tx.feeType.count({ where }),
       ]);
       return { data, total, page, limit };
@@ -65,7 +76,9 @@ export class FeesService {
           frequency: 'ANNUAL',
           installmentCount: 1,
           installments: {
-            create: [{ installmentNo: 1, amount: dto.amount, dueDate: new Date() }],
+            create: [
+              { installmentNo: 1, amount: dto.amount, dueDate: new Date() },
+            ],
           },
         },
         include: { installments: { orderBy: { installmentNo: 'asc' } } },
@@ -74,14 +87,22 @@ export class FeesService {
     });
   }
 
-  async findAllFeeStructures(tenantId: string, yearId?: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAllFeeStructures(
+    tenantId: string,
+    yearId?: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const where = { tenantId, academicYearId: yearId };
       const [data, total] = await Promise.all([
         tx.feeStructure.findMany({
           where,
-          include: { schoolClass: true, installments: { orderBy: { installmentNo: 'asc' } } },
+          include: {
+            schoolClass: true,
+            installments: { orderBy: { installmentNo: 'asc' } },
+          },
           skip,
           take: limit,
         }),

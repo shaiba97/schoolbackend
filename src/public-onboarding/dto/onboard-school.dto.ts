@@ -194,7 +194,9 @@ export class OnboardSchoolDto {
   @IsObject()
   gradeCounts?: Record<string, number>;
 
-  @ApiPropertyOptional({ description: 'First secondary grade split into tracks' })
+  @ApiPropertyOptional({
+    description: 'First secondary grade split into tracks',
+  })
   @IsOptional()
   @IsInt()
   @Min(1)

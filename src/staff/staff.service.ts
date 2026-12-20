@@ -9,7 +9,15 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
-import { CreateStaffDto, UpdateStaffDto, UpdateStaffStatusDto, UpdateMeProfileDto, ChangeMyPasswordDto, StaffQueryDto, ResetStaffPasswordDto } from './dto/staff.dto';
+import {
+  CreateStaffDto,
+  UpdateStaffDto,
+  UpdateStaffStatusDto,
+  UpdateMeProfileDto,
+  ChangeMyPasswordDto,
+  StaffQueryDto,
+  ResetStaffPasswordDto,
+} from './dto/staff.dto';
 import {
   allowedPositions,
   portalForPosition,
@@ -17,9 +25,18 @@ import {
 } from './position-portals';
 
 /** Role slugs that carry portal login access. */
-export const SYSTEM_POSITION_SLUGS = ['RECEPTIONIST', 'ACADEMIC_ADMIN', 'ACCOUNTANT', 'TRANSPORT_COORDINATOR'] as const;
+export const SYSTEM_POSITION_SLUGS = [
+  'RECEPTIONIST',
+  'ACADEMIC_ADMIN',
+  'ACCOUNTANT',
+  'TRANSPORT_COORDINATOR',
+] as const;
 /** Operational (non-login) position slugs — membership rows auto-created, no credentials. */
-export const OPERATIONAL_POSITION_SLUGS = ['PRINCIPAL', 'JANITOR', 'LIBRARIAN'] as const;
+export const OPERATIONAL_POSITION_SLUGS = [
+  'PRINCIPAL',
+  'JANITOR',
+  'LIBRARIAN',
+] as const;
 /** Per-staff custom roles are minted as CUSTOM_<token>; the human title lives in role.name. */
 export const CUSTOM_ROLE_PREFIX = 'CUSTOM_';
 
@@ -139,7 +156,9 @@ export class StaffService {
             where: { tenantId, status: 'ACTIVE' },
             select: {
               tenant: { select: { id: true, name: true } },
-              roles: { select: { role: { select: { slug: true, name: true } } } },
+              roles: {
+                select: { role: { select: { slug: true, name: true } } },
+              },
             },
           },
         },
@@ -164,8 +183,12 @@ export class StaffService {
         email: user.email,
         avatarUrl: user.avatarUrl,
         status: user.status,
-        position: primary ? (SLUG_TO_POSITION[primary.slug] ?? primary.slug) : 'CUSTOM',
-        positionTitle: primary ? positionTitleFor(primary.slug, primary.name) : 'Custom',
+        position: primary
+          ? (SLUG_TO_POSITION[primary.slug] ?? primary.slug)
+          : 'CUSTOM',
+        positionTitle: primary
+          ? positionTitleFor(primary.slug, primary.name)
+          : 'Custom',
         roles: slugs,
         tenant: membership.tenant,
       };
@@ -208,7 +231,9 @@ export class StaffService {
         where: { phone: dto.phone, NOT: { id: userId } },
       });
       if (existing) {
-        throw new ConflictException('A user with this phone number already exists');
+        throw new ConflictException(
+          'A user with this phone number already exists',
+        );
       }
       data.phone = dto.phone;
     }
@@ -271,7 +296,11 @@ export class StaffService {
     return {
       role: {
         OR: [
-          { slug: { in: [...SYSTEM_POSITION_SLUGS, ...OPERATIONAL_POSITION_SLUGS] } },
+          {
+            slug: {
+              in: [...SYSTEM_POSITION_SLUGS, ...OPERATIONAL_POSITION_SLUGS],
+            },
+          },
           { slug: { startsWith: CUSTOM_ROLE_PREFIX } },
         ],
       },
@@ -279,7 +308,9 @@ export class StaffService {
   }
 
   private hasSystemAccess(roleSlugs: string[]): boolean {
-    return roleSlugs.some((s) => (SYSTEM_POSITION_SLUGS as readonly string[]).includes(s));
+    return roleSlugs.some((s) =>
+      (SYSTEM_POSITION_SLUGS as readonly string[]).includes(s),
+    );
   }
 
   private primaryRoleOf(row: any): { slug: string; name: string } | null {
@@ -289,34 +320,67 @@ export class StaffService {
   /** Enrich a directory row with prompt-vocabulary position fields (memberships kept for compat). */
   private shapeRow(row: any) {
     const role = this.primaryRoleOf(row);
-    const slugs = (row.memberships ?? []).flatMap((m: any) => (m.roles ?? []).map((r: any) => r.role.slug));
+    const slugs = (row.memberships ?? []).flatMap((m: any) =>
+      (m.roles ?? []).map((r: any) => r.role.slug),
+    );
     let position = 'CUSTOM';
     if (role && !role.slug.startsWith(CUSTOM_ROLE_PREFIX)) {
       position = SLUG_TO_POSITION[role.slug] ?? role.slug;
     }
-    const positionTitle = role ? positionTitleFor(role.slug, role.name) : 'Custom';
-    return { ...row, position, positionTitle, hasSystemAccess: this.hasSystemAccess(slugs) };
+    const positionTitle = role
+      ? positionTitleFor(role.slug, role.name)
+      : 'Custom';
+    return {
+      ...row,
+      position,
+      positionTitle,
+      hasSystemAccess: this.hasSystemAccess(slugs),
+    };
   }
 
-  private resolvePosition(dto: { position?: string; customPositionTitle?: string; role?: string }): ResolvedPosition {
-    const key = dto.position ?? (dto.role ? LEGACY_ROLE_TO_POSITION[dto.role] : undefined);
+  private resolvePosition(dto: {
+    position?: string;
+    customPositionTitle?: string;
+    role?: string;
+  }): ResolvedPosition {
+    const key =
+      dto.position ??
+      (dto.role ? LEGACY_ROLE_TO_POSITION[dto.role] : undefined);
     if (!key) throw new BadRequestException('Position is required');
     if (key === 'CUSTOM') {
       const title = dto.customPositionTitle?.trim();
-      if (!title) throw new BadRequestException('Custom position title is required');
+      if (!title)
+        throw new BadRequestException('Custom position title is required');
       const token = randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
-      return { key, slug: `${CUSTOM_ROLE_PREFIX}${token}`, title, system: false };
+      return {
+        key,
+        slug: `${CUSTOM_ROLE_PREFIX}${token}`,
+        title,
+        system: false,
+      };
     }
     const slug = POSITION_TO_SLUG[key];
     if (!slug) throw new BadRequestException(`Unknown position: ${key}`);
-    return { key, slug, title: POSITION_LABEL[key], system: (SYSTEM_POSITION_SLUGS as readonly string[]).includes(slug) };
+    return {
+      key,
+      slug,
+      title: POSITION_LABEL[key],
+      system: (SYSTEM_POSITION_SLUGS as readonly string[]).includes(slug),
+    };
   }
 
   private getRolePrefix(positionKey: string): string {
     return STAFF_NUMBER_PREFIX[positionKey] || 'STF';
   }
 
-  private async generateStaffNumber(tx: { user: { findMany: (args: any) => Promise<Array<{ staffNumber: string | null }>> } }, positionKey: string): Promise<string> {
+  private async generateStaffNumber(
+    tx: {
+      user: {
+        findMany: (args: any) => Promise<Array<{ staffNumber: string | null }>>;
+      };
+    },
+    positionKey: string,
+  ): Promise<string> {
     const year = new Date().getFullYear().toString().slice(-2);
     const prefix = this.getRolePrefix(positionKey);
     const pattern = `${year}${prefix}`;
@@ -336,7 +400,9 @@ export class StaffService {
   }
 
   /** Next staff number for a position, without creating — powers the form preview. */
-  async previewStaffNumber(positionKey: string): Promise<{ staffNumber: string }> {
+  async previewStaffNumber(
+    positionKey: string,
+  ): Promise<{ staffNumber: string }> {
     const pos = this.resolvePosition({ position: positionKey });
     const staffNumber = await this.generateStaffNumber(this.prisma, pos.key);
     return { staffNumber };
@@ -441,7 +507,10 @@ export class StaffService {
     return this.shapeRow(user);
   }
 
-  private splitFullName(fullName: string): { firstName: string; lastName: string | null } {
+  private splitFullName(fullName: string): {
+    firstName: string;
+    lastName: string | null;
+  } {
     const parts = fullName.trim().split(/\s+/);
     return { firstName: parts[0], lastName: parts.slice(1).join(' ') || null };
   }
@@ -450,12 +519,18 @@ export class StaffService {
     const pos = this.resolvePosition(dto);
     if (pos.system) {
       if (!dto.password || dto.password.length < 8) {
-        throw new BadRequestException('Password is required for portal access roles');
+        throw new BadRequestException(
+          'Password is required for portal access roles',
+        );
       }
     } else if (dto.password) {
-      throw new BadRequestException('Staff without portal access must not set a password');
+      throw new BadRequestException(
+        'Staff without portal access must not set a password',
+      );
     }
-    const passwordHash = pos.system ? await bcrypt.hash(dto.password!, 10) : null;
+    const passwordHash = pos.system
+      ? await bcrypt.hash(dto.password!, 10)
+      : null;
     const { firstName, lastName } = this.splitFullName(dto.fullName);
 
     // A school may only staff the portals its plan tier grants. The gate
@@ -474,7 +549,9 @@ export class StaffService {
         where: { phone: dto.phone },
       });
       if (existing) {
-        throw new ConflictException('A user with this phone number already exists');
+        throw new ConflictException(
+          'A user with this phone number already exists',
+        );
       }
 
       const staffNumber = await this.generateStaffNumber(tx, pos.key);
@@ -488,7 +565,14 @@ export class StaffService {
           passwordHash,
           status: 'ACTIVE',
         },
-        select: { id: true, firstName: true, lastName: true, phone: true, staffNumber: true, status: true },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          phone: true,
+          staffNumber: true,
+          status: true,
+        },
       });
 
       const membership = await tx.tenantMembership.create({
@@ -496,12 +580,21 @@ export class StaffService {
       });
 
       // CUSTOM mints a per-staff role carrying the human title; fixed positions share one row.
-      let role = pos.key === 'CUSTOM' ? null : await tx.role.findFirst({
-        where: { tenantId, slug: pos.slug },
-      });
+      let role =
+        pos.key === 'CUSTOM'
+          ? null
+          : await tx.role.findFirst({
+              where: { tenantId, slug: pos.slug },
+            });
       if (!role) {
         role = await tx.role.create({
-          data: { tenantId, name: pos.title, slug: pos.slug, scope: 'TENANT', portal },
+          data: {
+            tenantId,
+            name: pos.title,
+            slug: pos.slug,
+            scope: 'TENANT',
+            portal,
+          },
         });
       } else if (!role.portal && portal) {
         // A role created before this column existed, or one shared across
@@ -516,13 +609,26 @@ export class StaffService {
         data: { membershipId: membership.id, roleId: role.id },
       });
 
-      return { ...user, position: pos.key, positionTitle: pos.title, hasSystemAccess: pos.system, role: pos.slug };
+      return {
+        ...user,
+        position: pos.key,
+        positionTitle: pos.title,
+        hasSystemAccess: pos.system,
+        role: pos.slug,
+      };
     });
   }
 
-  async update(tenantId: string, id: string, dto: UpdateStaffDto, currentUserId: string) {
+  async update(
+    tenantId: string,
+    id: string,
+    dto: UpdateStaffDto,
+    currentUserId: string,
+  ) {
     if (id === currentUserId) {
-      throw new ForbiddenException('Cannot edit your own account through this screen');
+      throw new ForbiddenException(
+        'Cannot edit your own account through this screen',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -569,13 +675,23 @@ export class StaffService {
         });
         if (membership) {
           // Single-position invariant: replace, never append.
-          await tx.membershipRole.deleteMany({ where: { membershipId: membership.id } });
-          let role = pos.key === 'CUSTOM' ? null : await tx.role.findFirst({
-            where: { tenantId, slug: pos.slug },
+          await tx.membershipRole.deleteMany({
+            where: { membershipId: membership.id },
           });
+          let role =
+            pos.key === 'CUSTOM'
+              ? null
+              : await tx.role.findFirst({
+                  where: { tenantId, slug: pos.slug },
+                });
           if (!role) {
             role = await tx.role.create({
-              data: { tenantId, name: pos.title, slug: pos.slug, scope: 'TENANT' },
+              data: {
+                tenantId,
+                name: pos.title,
+                slug: pos.slug,
+                scope: 'TENANT',
+              },
             });
           }
           await tx.membershipRole.create({
@@ -589,13 +705,22 @@ export class StaffService {
     return this.findOne(tenantId, id);
   }
 
-  async resetPassword(tenantId: string, id: string, dto: ResetStaffPasswordDto, currentUserId: string) {
+  async resetPassword(
+    tenantId: string,
+    id: string,
+    dto: ResetStaffPasswordDto,
+    currentUserId: string,
+  ) {
     if (id === currentUserId) {
-      throw new ForbiddenException('Cannot reset your own password through this screen');
+      throw new ForbiddenException(
+        'Cannot reset your own password through this screen',
+      );
     }
     const target: any = await this.findOne(tenantId, id);
     if (!target.hasSystemAccess) {
-      throw new BadRequestException('Cannot reset password for staff with no portal access');
+      throw new BadRequestException(
+        'Cannot reset password for staff with no portal access',
+      );
     }
     const passwordHash = await bcrypt.hash(dto.password, 10);
     return this.prisma.user.update({
@@ -605,7 +730,12 @@ export class StaffService {
     });
   }
 
-  async updateStatus(tenantId: string, id: string, dto: UpdateStaffStatusDto, currentUserId: string) {
+  async updateStatus(
+    tenantId: string,
+    id: string,
+    dto: UpdateStaffStatusDto,
+    currentUserId: string,
+  ) {
     if (id === currentUserId) {
       throw new ForbiddenException('Cannot change your own status');
     }

@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service';
 
 jest.mock('bcrypt', () => ({
@@ -53,7 +57,9 @@ function build(overrides: Record<string, unknown> = {}) {
         },
         role: {
           findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockResolvedValue({ id: 'role-new', slug: 'ADMIN' }),
+          create: jest
+            .fn()
+            .mockResolvedValue({ id: 'role-new', slug: 'ADMIN' }),
         },
         membershipRole: {
           create: jest.fn().mockResolvedValue({ id: 'membership-role-new' }),
@@ -239,7 +245,9 @@ describe('PlatformProvisioningService.provision', () => {
       async (fn: (tx: any) => unknown) =>
         fn({
           tenant: {
-            findMany: jest.fn().mockResolvedValue([{ slug: 'springfield-academy' }]),
+            findMany: jest
+              .fn()
+              .mockResolvedValue([{ slug: 'springfield-academy' }]),
             create: jest.fn().mockResolvedValue({
               id: TENANT_ID,
               name: 'Springfield Academy',
@@ -260,14 +268,20 @@ describe('PlatformProvisioningService.provision', () => {
               staffNumber: 'STF002',
             }),
           },
-          tenantMembership: { create: jest.fn().mockResolvedValue({ id: 'm' }) },
+          tenantMembership: {
+            create: jest.fn().mockResolvedValue({ id: 'm' }),
+          },
           role: {
             findFirst: jest.fn().mockResolvedValue(null),
             create: jest.fn().mockResolvedValue({ id: 'r' }),
           },
           membershipRole: { create: jest.fn().mockResolvedValue({ id: 'mr' }) },
-          tenantModule: { createMany: jest.fn().mockResolvedValue({ count: 7 }) },
-          tenantFeatureFlag: { createMany: jest.fn().mockResolvedValue({ count: 5 }) },
+          tenantModule: {
+            createMany: jest.fn().mockResolvedValue({ count: 7 }),
+          },
+          tenantFeatureFlag: {
+            createMany: jest.fn().mockResolvedValue({ count: 5 }),
+          },
           tenantLicense: { create: jest.fn().mockResolvedValue({ id: 'l' }) },
           platformPlan: { findUnique: jest.fn().mockResolvedValue(null) },
         }),

@@ -1,4 +1,11 @@
-import { IsArray, IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsArray,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateNotificationDto {
@@ -29,7 +36,8 @@ export class CreateNotificationDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsEnum(['STUDENT', 'CLASS', 'GRADE', 'EDUCATION_LEVEL', 'SCHOOL_WIDE'])
-  targetType?: 'STUDENT' | 'CLASS' | 'GRADE' | 'EDUCATION_LEVEL' | 'SCHOOL_WIDE';
+  targetType?:
+    'STUDENT' | 'CLASS' | 'GRADE' | 'EDUCATION_LEVEL' | 'SCHOOL_WIDE';
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -39,8 +39,16 @@ describe('NotificationsController', () => {
 
   it('should call markAsRead when PATCH /:id/read is invoked', async () => {
     mockService.markAsRead.mockResolvedValue({ id: '1', status: 'READ' });
-    const result = await controller.markAsReadPatch('tenant-1', 'user-1', 'notif-1');
-    expect(service.markAsRead).toHaveBeenCalledWith('tenant-1', 'notif-1', 'user-1');
+    const result = await controller.markAsReadPatch(
+      'tenant-1',
+      'user-1',
+      'notif-1',
+    );
+    expect(service.markAsRead).toHaveBeenCalledWith(
+      'tenant-1',
+      'notif-1',
+      'user-1',
+    );
     expect(result).toEqual({ id: '1', status: 'READ' });
   });
 
@@ -54,7 +62,11 @@ describe('NotificationsController', () => {
   it('should call markAsRead when PUT /:id/read is invoked (back-compat)', async () => {
     mockService.markAsRead.mockResolvedValue({ id: '1', status: 'READ' });
     await controller.markAsRead('tenant-1', 'user-1', 'notif-1');
-    expect(service.markAsRead).toHaveBeenCalledWith('tenant-1', 'notif-1', 'user-1');
+    expect(service.markAsRead).toHaveBeenCalledWith(
+      'tenant-1',
+      'notif-1',
+      'user-1',
+    );
   });
 
   it('should call markAllRead when PUT /read-all is invoked (back-compat)', async () => {

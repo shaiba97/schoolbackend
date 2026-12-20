@@ -22,7 +22,9 @@ export class CreateRolloutDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({ enum: ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'] })
+  @ApiPropertyOptional({
+    enum: ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'],
+  })
   @IsOptional()
   @IsEnum(['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'])
   status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'PAUSED';
@@ -70,7 +72,9 @@ export class UpdateRolloutDto {
   @IsString()
   description?: string | null;
 
-  @ApiPropertyOptional({ enum: ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'] })
+  @ApiPropertyOptional({
+    enum: ['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'],
+  })
   @IsOptional()
   @IsEnum(['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'])
   status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'PAUSED';

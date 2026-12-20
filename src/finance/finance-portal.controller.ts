@@ -1,4 +1,17 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, StreamableFile, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
@@ -9,8 +22,14 @@ import { CurrentTenant } from '../common/tenant/current-tenant.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { FinancePortalService } from './finance-portal.service';
 import {
-  CreateFeeCategoryDto, UpdateFeeCategoryDto, CreateFeeStructureDto, UpdateFeeStructureDto,
-  CreateThresholdDto, UpdateThresholdDto, UpdatePaymentMethodDto, UpdateFinanceSettingsDto,
+  CreateFeeCategoryDto,
+  UpdateFeeCategoryDto,
+  CreateFeeStructureDto,
+  UpdateFeeStructureDto,
+  CreateThresholdDto,
+  UpdateThresholdDto,
+  UpdatePaymentMethodDto,
+  UpdateFinanceSettingsDto,
   CreatePeriodDto,
 } from './dto/finance.dto';
 
@@ -37,19 +56,29 @@ export class FinancePortalController {
 
   @Post('fees/categories')
   @Roles(...WRITE)
-  createFeeCategory(@CurrentTenant('tenantId') t: string, @Body() dto: CreateFeeCategoryDto) {
+  createFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateFeeCategoryDto,
+  ) {
     return this.service.createCategory(t, dto);
   }
 
   @Put('fees/categories/:id')
   @Roles(...WRITE)
-  updateFeeCategory(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: UpdateFeeCategoryDto) {
+  updateFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateFeeCategoryDto,
+  ) {
     return this.service.updateCategory(t, id, dto);
   }
 
   @Delete('fees/categories/:id')
   @Roles(...WRITE)
-  deleteFeeCategory(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteFeeCategory(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteCategory(t, id);
   }
 
@@ -67,12 +96,20 @@ export class FinancePortalController {
     @Query('pageSize') pageSize = 50,
     @Query('q') q?: string,
   ) {
-    return this.service.listAssignableStudents(t, Number(page), Number(pageSize), q);
+    return this.service.listAssignableStudents(
+      t,
+      Number(page),
+      Number(pageSize),
+      q,
+    );
   }
 
   @Get('fees/students/:id/schedule')
   @Roles(...READ)
-  studentSchedule(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  studentSchedule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.getStudentSchedule(t, id);
   }
 
@@ -80,7 +117,8 @@ export class FinancePortalController {
   @Roles(...WRITE)
   assignFeeStructure(
     @CurrentTenant('tenantId') t: string,
-    @Body() dto: { studentId: string; feeStructureId: string; classId?: string },
+    @Body()
+    dto: { studentId: string; feeStructureId: string; classId?: string },
   ) {
     return this.service.assignFeeStructure(t, dto);
   }
@@ -108,7 +146,10 @@ export class FinancePortalController {
 
   @Post('fees/structures')
   @Roles(...WRITE)
-  createFeeStructure(@CurrentTenant('tenantId') t: string, @Body() dto: CreateFeeStructureDto) {
+  createFeeStructure(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateFeeStructureDto,
+  ) {
     return this.service.createStructure(t, dto);
   }
 
@@ -124,19 +165,28 @@ export class FinancePortalController {
 
   @Post('fees/structures/:id/archive')
   @Roles(...WRITE)
-  archiveFeeStructure(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  archiveFeeStructure(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.archiveStructure(t, id);
   }
 
   @Post('fees/structures/:id/unarchive')
   @Roles(...WRITE)
-  unarchiveFeeStructure(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  unarchiveFeeStructure(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.unarchiveStructure(t, id);
   }
 
   @Delete('fees/structures/:id')
   @Roles(...WRITE)
-  deleteFeeStructure(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteFeeStructure(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteStructure(t, id);
   }
 
@@ -147,18 +197,47 @@ export class FinancePortalController {
     @Query('status') status?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.service.listPayments(t, status, limit ? Number(limit) : undefined);
+    return this.service.listPayments(
+      t,
+      status,
+      limit ? Number(limit) : undefined,
+    );
   }
 
   @Post('finance/payments')
   @Roles(...CASHIER_WRITE)
-  recordPayment(@CurrentTenant('tenantId') t: string, @Body() dto: { studentId: string; allocations: { installmentNo?: number | null; kind: string; amount: number }[]; method: string; transactionId?: string; notes?: string; discountIds?: string[] }) {
+  recordPayment(
+    @CurrentTenant('tenantId') t: string,
+    @Body()
+    dto: {
+      studentId: string;
+      allocations: {
+        installmentNo?: number | null;
+        kind: string;
+        amount: number;
+      }[];
+      method: string;
+      transactionId?: string;
+      notes?: string;
+      discountIds?: string[];
+    },
+  ) {
     return this.service.recordPayment(t, dto);
   }
 
   @Post('finance/payments/pay-all')
   @Roles(...CASHIER_WRITE)
-  payAllOutstanding(@CurrentTenant('tenantId') t: string, @Body() dto: { studentId: string; method: string; transactionId?: string; notes?: string; discountIds?: string[] }) {
+  payAllOutstanding(
+    @CurrentTenant('tenantId') t: string,
+    @Body()
+    dto: {
+      studentId: string;
+      method: string;
+      transactionId?: string;
+      notes?: string;
+      discountIds?: string[];
+    },
+  ) {
     return this.service.recordPaymentAllOutstanding(t, dto);
   }
 
@@ -170,7 +249,10 @@ export class FinancePortalController {
 
   @Get('finance/payments/:id/receipt')
   @Roles(...READ)
-  async getPaymentReceipt(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  async getPaymentReceipt(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     const { buffer, filename } = await this.service.getPaymentReceipt(t, id);
     return new StreamableFile(buffer, {
       type: 'application/pdf',
@@ -186,19 +268,29 @@ export class FinancePortalController {
 
   @Get('finance/student-discounts')
   @Roles(...READ)
-  studentDiscounts(@CurrentTenant('tenantId') t: string, @Query('status') status?: string) {
+  studentDiscounts(
+    @CurrentTenant('tenantId') t: string,
+    @Query('status') status?: string,
+  ) {
     return this.service.listStudentDiscounts(t, status);
   }
 
   @Post('finance/student-discounts/:id/approve')
   @Roles(...APPROVER)
-  approveStudentDiscount(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  approveStudentDiscount(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.approveStudentDiscount(t, u, id);
   }
 
   @Post('finance/student-discounts/:id/reject')
   @Roles(...APPROVER)
-  rejectStudentDiscount(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  rejectStudentDiscount(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.rejectStudentDiscount(t, id);
   }
 
@@ -207,9 +299,17 @@ export class FinancePortalController {
   // FAMILY_CONDITION_VIEW see family-condition notes.
   @Get('finance/discounts/assigned')
   @Roles(...READ)
-  assignedDiscounts(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Req() req: any) {
+  assignedDiscounts(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Req() req: any,
+  ) {
     const roles = req.tenant?.roles || req.user?.roles || [];
-    return this.service.listAssignedDiscounts(t, u, hasPermission(roles, PERMISSIONS.FAMILY_CONDITION_VIEW));
+    return this.service.listAssignedDiscounts(
+      t,
+      u,
+      hasPermission(roles, PERMISSIONS.FAMILY_CONDITION_VIEW),
+    );
   }
 
   @Get('finance/students/:id/ledger')
@@ -230,7 +330,10 @@ export class FinancePortalController {
 
   @Get('finance/expenses')
   @Roles(...READ)
-  expenses(@CurrentTenant('tenantId') t: string, @Query('status') status?: string) {
+  expenses(
+    @CurrentTenant('tenantId') t: string,
+    @Query('status') status?: string,
+  ) {
     return this.service.listExpenses(t, status);
   }
 
@@ -238,7 +341,15 @@ export class FinancePortalController {
   @Roles(...WRITE)
   createExpense(
     @CurrentTenant('tenantId') t: string,
-    @Body() dto: { category: string; amount: number; title?: string; description?: string; vendor?: string; date?: string },
+    @Body()
+    dto: {
+      category: string;
+      amount: number;
+      title?: string;
+      description?: string;
+      vendor?: string;
+      date?: string;
+    },
   ) {
     return this.service.createExpense(t, dto);
   }
@@ -248,7 +359,14 @@ export class FinancePortalController {
   updateExpense(
     @CurrentTenant('tenantId') t: string,
     @Param('id') id: string,
-    @Body() dto: { category?: string; amount?: number; title?: string; vendor?: string; date?: string },
+    @Body()
+    dto: {
+      category?: string;
+      amount?: number;
+      title?: string;
+      vendor?: string;
+      date?: string;
+    },
   ) {
     return this.service.updateExpense(t, id, dto);
   }
@@ -261,7 +379,11 @@ export class FinancePortalController {
 
   @Post('finance/expenses/:id/approve')
   @Roles(...APPROVER)
-  approveExpense(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  approveExpense(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.approveExpense(t, u, id);
   }
 
@@ -314,7 +436,13 @@ export class FinancePortalController {
   createClosing(
     @CurrentTenant('tenantId') t: string,
     @CurrentUser('userId') u: string,
-    @Body() dto: { accountId: string; date?: string; countedAmount: number; notes?: string },
+    @Body()
+    dto: {
+      accountId: string;
+      date?: string;
+      countedAmount: number;
+      notes?: string;
+    },
   ) {
     return this.service.createClosing(t, u, dto);
   }
@@ -330,7 +458,14 @@ export class FinancePortalController {
   createTransfer(
     @CurrentTenant('tenantId') t: string,
     @CurrentUser('userId') u: string,
-    @Body() dto: { fromAccountId: string; toAccountId: string; amount: number; reference?: string; notes?: string },
+    @Body()
+    dto: {
+      fromAccountId: string;
+      toAccountId: string;
+      amount: number;
+      reference?: string;
+      notes?: string;
+    },
   ) {
     return this.service.createTransfer(t, u, dto);
   }
@@ -355,35 +490,59 @@ export class FinancePortalController {
 
   @Put('finance/settings')
   @Roles(...WRITE)
-  updateSettings(@CurrentTenant('tenantId') t: string, @Body() dto: UpdateFinanceSettingsDto) {
+  updateSettings(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: UpdateFinanceSettingsDto,
+  ) {
     return this.service.updateSettings(t, dto);
   }
 
   @Post('finance/periods')
   @Roles(...WRITE)
-  createPeriod(@CurrentTenant('tenantId') t: string, @Body() dto: CreatePeriodDto) {
+  createPeriod(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreatePeriodDto,
+  ) {
     return this.service.createPeriod(t, dto);
   }
 
   @Post('finance/periods/:id/lock')
   @Roles(...WRITE)
-  lockPeriod(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  lockPeriod(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.setPeriodLock(t, u, id, true);
   }
 
   @Post('finance/periods/:id/unlock')
   @Roles(...WRITE)
-  unlockPeriod(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  unlockPeriod(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.setPeriodLock(t, u, id, false);
   }
 
   @Put('finance/payment-methods/:id')
   @Roles(...WRITE)
-  updateMethod(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: UpdatePaymentMethodDto) {
-    if (dto.isActive !== undefined && (dto.accountName !== undefined || dto.accountNumber !== undefined)) {
-      throw new BadRequestException('Update active flag and account details separately');
+  updateMethod(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: UpdatePaymentMethodDto,
+  ) {
+    if (
+      dto.isActive !== undefined &&
+      (dto.accountName !== undefined || dto.accountNumber !== undefined)
+    ) {
+      throw new BadRequestException(
+        'Update active flag and account details separately',
+      );
     }
-    if (dto.isActive !== undefined) return this.service.setMethodActive(t, id, dto.isActive);
+    if (dto.isActive !== undefined)
+      return this.service.setMethodActive(t, id, dto.isActive);
     return this.service.setMethodDetails(t, id, dto);
   }
 
@@ -395,19 +554,29 @@ export class FinancePortalController {
 
   @Post('finance/approval-thresholds')
   @Roles(...WRITE)
-  createThreshold(@CurrentTenant('tenantId') t: string, @Body() dto: CreateThresholdDto) {
+  createThreshold(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateThresholdDto,
+  ) {
     return this.service.createThreshold(t, dto);
   }
 
   @Put('finance/approval-thresholds/:id')
   @Roles(...WRITE)
-  updateThreshold(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: UpdateThresholdDto) {
+  updateThreshold(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: UpdateThresholdDto,
+  ) {
     return this.service.updateThreshold(t, id, dto);
   }
 
   @Delete('finance/approval-thresholds/:id')
   @Roles(...WRITE)
-  deleteThreshold(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteThreshold(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteThreshold(t, id);
   }
 

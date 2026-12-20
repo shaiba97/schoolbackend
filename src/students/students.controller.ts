@@ -10,11 +10,21 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiHeader,
+  ApiSecurity,
+  ApiTags,
+} from '@nestjs/swagger';
 import { StudentsService } from './students.service';
 import { CreateStudentDto, UpdateStudentDto } from './dto/student.dto';
 import { StudentQueryDto } from './dto/student-query.dto';
-import { CreateStudentGuardianDto, LinkGuardianDto, UpdateStudentGuardianDto, UpdateStudentStatusDto } from './dto/guardian.dto';
+import {
+  CreateStudentGuardianDto,
+  LinkGuardianDto,
+  UpdateStudentGuardianDto,
+  UpdateStudentStatusDto,
+} from './dto/guardian.dto';
 import { EnrollStudentDto, UpdateEnrollmentDto } from './dto/enrollment.dto';
 import { TransferStudentDto } from './dto/transfer-student.dto';
 import { CreateAdmissionDto } from './dto/admission.dto';
@@ -105,7 +115,8 @@ export class StudentsController {
   @Get('guardians/:guardianId')
   findOneGuardian(
     @CurrentTenant('tenantId') tenantId: string,
-    @Param('guardianId', new ParseUUIDPipe({ version: '4' })) guardianId: string,
+    @Param('guardianId', new ParseUUIDPipe({ version: '4' }))
+    guardianId: string,
   ) {
     return this.service.findOneGuardian(tenantId, guardianId);
   }
@@ -245,7 +256,8 @@ export class StudentsController {
     @Query('examTypeId') examTypeId?: string,
   ) {
     return this.service.listTenantResults(tenantId, {
-      examTypeId: examTypeId && examTypeId.trim() ? examTypeId.trim() : undefined,
+      examTypeId:
+        examTypeId && examTypeId.trim() ? examTypeId.trim() : undefined,
     });
   }
 

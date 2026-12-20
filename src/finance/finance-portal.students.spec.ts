@@ -6,7 +6,18 @@ function makeService(tx: any) {
     withTenantRead: async (_t: string, cb: any) => cb(tx),
   };
   const noop: any = {};
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, { emitDomainEvent: jest.fn(async () => undefined) } as any);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    { emitDomainEvent: jest.fn(async () => undefined) } as any,
+  );
 }
 
 function makeTx(students: any[]) {
@@ -22,13 +33,32 @@ function makeTx(students: any[]) {
 describe('listAssignableStudents — picker contract', () => {
   it('returns a disambiguating displayLabel per student', async () => {
     const tx = makeTx([
-      { id: 's-1', firstName: 'Amina', lastName: 'Khalid', educationLevel: 'SECONDARY', grade: 3 },
-      { id: 's-2', firstName: 'Amina', lastName: 'Khalid', educationLevel: 'INTERMEDIATE', grade: 8 },
+      {
+        id: 's-1',
+        firstName: 'Amina',
+        lastName: 'Khalid',
+        educationLevel: 'SECONDARY',
+        grade: 3,
+      },
+      {
+        id: 's-2',
+        firstName: 'Amina',
+        lastName: 'Khalid',
+        educationLevel: 'INTERMEDIATE',
+        grade: 8,
+      },
     ]);
     const svc = makeService(tx);
-    const res: any = await svc.listAssignableStudents('tenant-1', 1, 20, 'Amina');
+    const res: any = await svc.listAssignableStudents(
+      'tenant-1',
+      1,
+      20,
+      'Amina',
+    );
     expect(res.data[0].displayLabel).toBe('Amina Khalid — Secondary, Grade 3');
-    expect(res.data[1].displayLabel).toBe('Amina Khalid — Intermediate, Grade 8');
+    expect(res.data[1].displayLabel).toBe(
+      'Amina Khalid — Intermediate, Grade 8',
+    );
     // Existing fields untouched.
     expect(res.data[0]).toMatchObject({ id: 's-1', name: 'Amina Khalid' });
   });

@@ -1,7 +1,30 @@
-import { IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsDateString,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export const STUDENT_STATUS_VALUES = ['PENDING_ADMISSION', 'ACTIVE', 'INACTIVE', 'GRADUATED', 'TRANSFERRED', 'WITHDRAWN', 'POSTPONED', 'FIRED'] as const;
+export const STUDENT_STATUS_VALUES = [
+  'PENDING_ADMISSION',
+  'ACTIVE',
+  'INACTIVE',
+  'GRADUATED',
+  'TRANSFERRED',
+  'WITHDRAWN',
+  'POSTPONED',
+  'FIRED',
+] as const;
 export const EDUCATION_LEVEL_VALUES = ['SECONDARY', 'INTERMEDIATE'] as const;
 
 export class CreateStudentDto {

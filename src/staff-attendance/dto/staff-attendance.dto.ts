@@ -1,8 +1,24 @@
-import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export const STAFF_ATTENDANCE_STATUSES = ['PRESENT', 'LATE', 'ABSENT', 'PERMITTED', 'LEAVE'] as const;
+export const STAFF_ATTENDANCE_STATUSES = [
+  'PRESENT',
+  'LATE',
+  'ABSENT',
+  'PERMITTED',
+  'LEAVE',
+] as const;
 
 export class StaffAttendanceEntryDto {
   @ApiProperty({ format: 'uuid' })
@@ -14,12 +30,15 @@ export class StaffAttendanceEntryDto {
   status: string;
 
   @ApiPropertyOptional({
-    description: 'Departure time for mid-day leave (HH:MM). Only valid with PRESENT status.',
+    description:
+      'Departure time for mid-day leave (HH:MM). Only valid with PRESENT status.',
     example: '12:30',
   })
   @IsOptional()
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'leftAt must be a valid time (HH:MM)' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'leftAt must be a valid time (HH:MM)',
+  })
   leftAt?: string;
 
   @ApiPropertyOptional()
@@ -47,7 +66,10 @@ export class StaffAttendanceQueryDto {
   @IsUUID()
   teacherId?: string;
 
-  @ApiPropertyOptional({ description: 'Month filter (YYYY-MM)', example: '2026-10' })
+  @ApiPropertyOptional({
+    description: 'Month filter (YYYY-MM)',
+    example: '2026-10',
+  })
   @IsOptional()
   @IsString()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month must be YYYY-MM' })
@@ -65,12 +87,15 @@ export class StaffMemberAttendanceEntryDto {
   status: string;
 
   @ApiPropertyOptional({
-    description: 'Departure time for mid-day leave (HH:MM). Only valid with PRESENT status.',
+    description:
+      'Departure time for mid-day leave (HH:MM). Only valid with PRESENT status.',
     example: '16:45',
   })
   @IsOptional()
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'leftAt must be a valid time (HH:MM)' })
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: 'leftAt must be a valid time (HH:MM)',
+  })
   leftAt?: string;
 
   @ApiPropertyOptional()
@@ -93,12 +118,18 @@ export class UpsertStaffMemberAttendanceDto {
 }
 
 export class StaffMemberAttendanceQueryDto {
-  @ApiPropertyOptional({ format: 'uuid', description: 'User id of the staff member' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'User id of the staff member',
+  })
   @IsOptional()
   @IsUUID()
   userId?: string;
 
-  @ApiPropertyOptional({ description: 'Month filter (YYYY-MM)', example: '2026-10' })
+  @ApiPropertyOptional({
+    description: 'Month filter (YYYY-MM)',
+    example: '2026-10',
+  })
   @IsOptional()
   @IsString()
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month must be YYYY-MM' })

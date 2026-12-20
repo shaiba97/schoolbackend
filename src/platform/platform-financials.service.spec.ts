@@ -842,7 +842,7 @@ describe('PlatformFinancialsService.syncCurrencies', () => {
           ok: true,
           json: () => Promise.resolve({ data: [] }),
         });
-      }) as unknown as typeof fetch;
+      });
 
     try {
       const result = await service.syncCurrencies(actor);
@@ -878,7 +878,7 @@ describe('PlatformFinancialsService.syncCurrencies', () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ data: [{ adv: { price: '3.82' } }] }),
-    }) as unknown as typeof fetch;
+    });
 
     try {
       const result = await service.syncCurrencies(actor);

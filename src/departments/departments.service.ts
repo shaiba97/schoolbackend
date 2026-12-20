@@ -44,7 +44,9 @@ export class DepartmentsService {
         select: { id: true },
       });
       if (existing) {
-        throw new ConflictException('A department with this name already exists');
+        throw new ConflictException(
+          'A department with this name already exists',
+        );
       }
       try {
         const department = await tx.department.create({
@@ -57,7 +59,9 @@ export class DepartmentsService {
         return department;
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('A department with this name already exists');
+          throw new ConflictException(
+            'A department with this name already exists',
+          );
         }
         throw error;
       }
@@ -78,7 +82,9 @@ export class DepartmentsService {
           select: { id: true },
         });
         if (dup) {
-          throw new ConflictException('A department with this name already exists');
+          throw new ConflictException(
+            'A department with this name already exists',
+          );
         }
       }
 
@@ -93,7 +99,9 @@ export class DepartmentsService {
         return department;
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('A department with this name already exists');
+          throw new ConflictException(
+            'A department with this name already exists',
+          );
         }
         throw error;
       }

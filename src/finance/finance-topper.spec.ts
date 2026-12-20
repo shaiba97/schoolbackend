@@ -37,12 +37,22 @@ describe('listEligibleDiscounts', () => {
   it('returns usable rows with preChecked flags (SIBLING/TOPPER on)', async () => {
     const tx: any = eligibleTx([
       ROW(),
-      ROW({ id: 'e2', sourceType: 'FAMILY_CONDITION', label: 'Family condition', valueType: 'FIXED_AMOUNT', value: 100 }),
+      ROW({
+        id: 'e2',
+        sourceType: 'FAMILY_CONDITION',
+        label: 'Family condition',
+        valueType: 'FIXED_AMOUNT',
+        value: 100,
+      }),
       ROW({ id: 'e3', sourceType: 'MANUAL', label: 'Staff child' }),
       ROW({ id: 'e4', sourceType: 'TOPPER', label: 'Topper of 5A' }),
     ]);
     const svc = new FinanceDiscountsService(fakePrisma(tx));
-    const res: any[] = await svc.listEligibleDiscounts(TENANT, 'stu-1', 'year-1');
+    const res: any[] = await svc.listEligibleDiscounts(
+      TENANT,
+      'stu-1',
+      'year-1',
+    );
     expect(res.map((r) => [r.id, r.preChecked])).toEqual([
       ['e1', true],
       ['e2', false],
@@ -59,7 +69,11 @@ describe('listEligibleDiscounts', () => {
       ROW({ id: 'e3', academicYearId: 'year-2' }),
     ]);
     const svc = new FinanceDiscountsService(fakePrisma(tx));
-    const res: any[] = await svc.listEligibleDiscounts(TENANT, 'stu-1', 'year-1');
+    const res: any[] = await svc.listEligibleDiscounts(
+      TENANT,
+      'stu-1',
+      'year-1',
+    );
     expect(res.map((r) => r.id)).toEqual(['e1', 'e2']);
   });
 
@@ -67,8 +81,18 @@ describe('listEligibleDiscounts', () => {
     const tx: any = eligibleTx([
       ROW({ id: 'e1' }),
       ROW({ id: 'e2', expiresAt: new Date('2020-01-01T00:00:00Z') }),
-      ROW({ id: 'e3', valueType: 'FIXED_AMOUNT', value: 100, appliedAmount: 100 }),
-      ROW({ id: 'e4', valueType: 'FIXED_AMOUNT', value: 100, appliedAmount: 40 }),
+      ROW({
+        id: 'e3',
+        valueType: 'FIXED_AMOUNT',
+        value: 100,
+        appliedAmount: 100,
+      }),
+      ROW({
+        id: 'e4',
+        valueType: 'FIXED_AMOUNT',
+        value: 100,
+        appliedAmount: 40,
+      }),
     ]);
     const svc = new FinanceDiscountsService(fakePrisma(tx));
     const res: any[] = await svc.listEligibleDiscounts(TENANT, 'stu-1');
@@ -83,7 +107,9 @@ function rulesTx(store: any[] = []) {
     store,
     topperDiscountRule: {
       findMany: jest.fn(async () => store),
-      findFirst: jest.fn(async ({ where }: any) => store.find((r) => r.id === where.id) ?? null),
+      findFirst: jest.fn(
+        async ({ where }: any) => store.find((r) => r.id === where.id) ?? null,
+      ),
       create: jest.fn(async ({ data }: any) => {
         const row = { id: `rule-${store.length + 1}`, isActive: true, ...data };
         store.push(row);
@@ -107,7 +133,11 @@ describe('topper rules CRUD', () => {
   it('creates a rule', async () => {
     const tx: any = rulesTx();
     const svc = new FinanceDiscountsService(fakePrisma(tx));
-    const row: any = await svc.createTopperRule(TENANT, { name: 'Topper 10%', valueType: 'PERCENTAGE', value: 10 });
+    const row: any = await svc.createTopperRule(TENANT, {
+      name: 'Topper 10%',
+      valueType: 'PERCENTAGE',
+      value: 10,
+    });
     expect(row.name).toBe('Topper 10%');
     expect(tx.store).toHaveLength(1);
   });
@@ -116,16 +146,32 @@ describe('topper rules CRUD', () => {
     const tx: any = rulesTx();
     const svc = new FinanceDiscountsService(fakePrisma(tx));
     await expect(
-      svc.createTopperRule(TENANT, { name: 'x', valueType: 'BOGUS', value: 10 }),
+      svc.createTopperRule(TENANT, {
+        name: 'x',
+        valueType: 'BOGUS',
+        value: 10,
+      }),
     ).rejects.toThrow();
     await expect(
-      svc.createTopperRule(TENANT, { name: 'x', valueType: 'PERCENTAGE', value: -1 }),
+      svc.createTopperRule(TENANT, {
+        name: 'x',
+        valueType: 'PERCENTAGE',
+        value: -1,
+      }),
     ).rejects.toThrow();
     expect(tx.store).toHaveLength(0);
   });
 
   it('updates and deletes', async () => {
-    const tx: any = rulesTx([{ id: 'rule-1', name: 'Old', valueType: 'PERCENTAGE', value: 10, isActive: true }]);
+    const tx: any = rulesTx([
+      {
+        id: 'rule-1',
+        name: 'Old',
+        valueType: 'PERCENTAGE',
+        value: 10,
+        isActive: true,
+      },
+    ]);
     const svc = new FinanceDiscountsService(fakePrisma(tx));
     await svc.updateTopperRule(TENANT, 'rule-1', { isActive: false });
     expect(tx.store[0].isActive).toBe(false);
@@ -149,13 +195,25 @@ function computeTx() {
       })),
     },
     academicYear: {
-      findUnique: jest.fn(async () => ({ id: 'year-1', endsOn: new Date('2027-06-30T00:00:00Z') })),
+      findUnique: jest.fn(async () => ({
+        id: 'year-1',
+        endsOn: new Date('2027-06-30T00:00:00Z'),
+      })),
     },
     examSubject: {
       findMany: jest.fn(async () => [
-        { id: 'es-1', classSubject: { classId: 'c1', schoolClass: { className: '5A' } } },
-        { id: 'es-2', classSubject: { classId: 'c1', schoolClass: { className: '5A' } } },
-        { id: 'es-3', classSubject: { classId: 'c2', schoolClass: { className: '5B' } } },
+        {
+          id: 'es-1',
+          classSubject: { classId: 'c1', schoolClass: { className: '5A' } },
+        },
+        {
+          id: 'es-2',
+          classSubject: { classId: 'c1', schoolClass: { className: '5A' } },
+        },
+        {
+          id: 'es-3',
+          classSubject: { classId: 'c2', schoolClass: { className: '5B' } },
+        },
       ]),
     },
     examResult: {
@@ -177,22 +235,33 @@ function computeTx() {
     },
     topperDiscountRule: {
       findMany: jest.fn(async () => [
-        { id: 'rule-1', name: 'Topper 10%', valueType: 'PERCENTAGE', value: 10, isActive: true },
+        {
+          id: 'rule-1',
+          name: 'Topper 10%',
+          valueType: 'PERCENTAGE',
+          value: 10,
+          isActive: true,
+        },
       ]),
     },
     schoolClass: { findMany: jest.fn(async () => []) },
     discountEligibility: {
-      findFirst: jest.fn(async ({ where }: any) =>
-        elig.find(
-          (r) =>
-            r.studentId === where.studentId &&
-            r.sourceType === where.sourceType &&
-            r.sourceRefId === where.sourceRefId &&
-            r.academicYearId === where.academicYearId,
-        ) ?? null,
+      findFirst: jest.fn(
+        async ({ where }: any) =>
+          elig.find(
+            (r) =>
+              r.studentId === where.studentId &&
+              r.sourceType === where.sourceType &&
+              r.sourceRefId === where.sourceRefId &&
+              r.academicYearId === where.academicYearId,
+          ) ?? null,
       ),
       create: jest.fn(async ({ data }: any) => {
-        const row = { id: `elig-${elig.length + 1}`, tenantId: TENANT, ...data };
+        const row = {
+          id: `elig-${elig.length + 1}`,
+          tenantId: TENANT,
+          ...data,
+        };
         elig.push(row);
         return row;
       }),
@@ -231,6 +300,8 @@ describe('computeTopperAwards', () => {
     const tx: any = computeTx();
     tx.exam.findFirst = jest.fn(async () => null);
     const svc = new FinanceDiscountsService(fakePrisma(tx));
-    await expect(svc.computeTopperAwards(TENANT)).rejects.toThrow('No published exam');
+    await expect(svc.computeTopperAwards(TENANT)).rejects.toThrow(
+      'No published exam',
+    );
   });
 });

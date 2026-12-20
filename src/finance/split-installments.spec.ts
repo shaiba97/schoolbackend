@@ -12,13 +12,17 @@ describe('splitIntoInstallments — the worked example from the spec', () => {
   });
 
   it('matches the values already stored in the live FeeInstallment rows', () => {
-    expect(splitIntoInstallments(2000000, 3)).toEqual([666666.67, 666666.67, 666666.66]);
+    expect(splitIntoInstallments(2000000, 3)).toEqual([
+      666666.67, 666666.67, 666666.66,
+    ]);
   });
 });
 
 describe('splitIntoInstallments — reconciliation', () => {
   it('always sums to the total, across many shapes', () => {
-    const totals = [0, 1, 2, 5, 7, 99, 100, 101, 1000, 999999, 1000000, 2000000, 1234567.89];
+    const totals = [
+      0, 1, 2, 5, 7, 99, 100, 101, 1000, 999999, 1000000, 2000000, 1234567.89,
+    ];
     for (const total of totals) {
       for (const n of [1, 2, 3]) {
         expect(cents(splitIntoInstallments(total, n))).toBe(toCents(total));
@@ -71,11 +75,15 @@ describe('splitIntoInstallments — reconciliation', () => {
   });
 
   it('accepts numeric strings', () => {
-    expect(splitIntoInstallments('2000000', 3)).toEqual([666666.67, 666666.67, 666666.66]);
+    expect(splitIntoInstallments('2000000', 3)).toEqual([
+      666666.67, 666666.67, 666666.66,
+    ]);
   });
 
   it('is deterministic', () => {
-    expect(splitIntoInstallments(2000000, 3)).toEqual(splitIntoInstallments(2000000, 3));
+    expect(splitIntoInstallments(2000000, 3)).toEqual(
+      splitIntoInstallments(2000000, 3),
+    );
   });
 
   it('produces at most a one-cent spread between parts', () => {

@@ -362,9 +362,7 @@ describe('ReceptionistService', () => {
           phone: '+0987654321',
           memberships: [
             {
-              roles: [
-                { role: { slug: 'CUSTOM_XYZ789', name: 'Janitor' } },
-              ],
+              roles: [{ role: { slug: 'CUSTOM_XYZ789', name: 'Janitor' } }],
             },
           ],
         },
@@ -376,9 +374,7 @@ describe('ReceptionistService', () => {
           phone: '+249966371266',
           memberships: [
             {
-              roles: [
-                { role: { slug: 'RECEPTIONIST', name: 'Receptionist' } },
-              ],
+              roles: [{ role: { slug: 'RECEPTIONIST', name: 'Receptionist' } }],
             },
           ],
         },
@@ -390,9 +386,7 @@ describe('ReceptionistService', () => {
           phone: '+249966379999',
           memberships: [
             {
-              roles: [
-                { role: { slug: 'ACCOUNTANT', name: 'ACCOUNTANT' } },
-              ],
+              roles: [{ role: { slug: 'ACCOUNTANT', name: 'ACCOUNTANT' } }],
             },
           ],
         },
@@ -431,9 +425,7 @@ describe('ReceptionistService', () => {
           phone: '+249966370000',
           memberships: [
             {
-              roles: [
-                { role: { slug: 'CUSTOM_ONEPART', name: 'Janitor' } },
-              ],
+              roles: [{ role: { slug: 'CUSTOM_ONEPART', name: 'Janitor' } }],
             },
           ],
         },

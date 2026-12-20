@@ -17,7 +17,10 @@ import {
   CreateSubjectDto,
   UpdateSubjectDto,
 } from './dto/subject.dto';
-import { CreateClassSubjectDto, UpdateClassSubjectDto } from './dto/class-subject.dto';
+import {
+  CreateClassSubjectDto,
+  UpdateClassSubjectDto,
+} from './dto/class-subject.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -71,7 +74,11 @@ export class SubjectsController {
     @Param('subjectId') subjectId: string,
     @Body() dto: AssignSubjectsToClassesDto,
   ) {
-    return this.service.assignSubjectsToClasses(tenantId, subjectId, dto.classIds);
+    return this.service.assignSubjectsToClasses(
+      tenantId,
+      subjectId,
+      dto.classIds,
+    );
   }
 
   @Get(':id')

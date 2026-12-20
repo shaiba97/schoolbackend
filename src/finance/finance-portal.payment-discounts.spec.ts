@@ -20,7 +20,13 @@ function makeTx(o: {
   ];
   const tx: any = {
     academicYear: { findFirst: jest.fn(async () => ({ id: 'year-1' })) },
-    student: { findFirst: jest.fn(async () => ({ id: STUDENT_ID, educationLevel: 'SECONDARY', grade: 1 })) },
+    student: {
+      findFirst: jest.fn(async () => ({
+        id: STUDENT_ID,
+        educationLevel: 'SECONDARY',
+        grade: 1,
+      })),
+    },
     studentFeeStructure: {
       findFirst: jest.fn(async () => ({
         id: LINK_ID,
@@ -34,7 +40,9 @@ function makeTx(o: {
       })),
     },
     tenant: { findUnique: jest.fn(async () => ({ currencyCode: 'SDG' })) },
-    paymentAllocation: { findMany: jest.fn(async () => o.existingAllocs ?? []) },
+    paymentAllocation: {
+      findMany: jest.fn(async () => o.existingAllocs ?? []),
+    },
     payment: {
       create: jest.fn(async ({ data }: any) => ({ id: 'pay-new', ...data })),
     },
@@ -52,7 +60,11 @@ function makeTx(o: {
     discountApplication: {
       findMany: jest.fn(async () => applied),
       create: jest.fn(async ({ data }: any) => {
-        const row = { id: `da-${applied.length + 1}`, tenantId: TENANT, ...data };
+        const row = {
+          id: `da-${applied.length + 1}`,
+          tenantId: TENANT,
+          ...data,
+        };
         applied.push(row);
         return row;
       }),
@@ -64,7 +76,18 @@ function makeTx(o: {
 function makeService(tx: any) {
   const prisma: any = { withTenant: async (_t: string, cb: any) => cb(tx) };
   const noop: any = {};
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, { emitDomainEvent: jest.fn(async () => undefined) } as any);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    { emitDomainEvent: jest.fn(async () => undefined) } as any,
+  );
 }
 
 const pct = (id: string, value: number, extra: any = {}) => ({
@@ -83,11 +106,17 @@ const pct = (id: string, value: number, extra: any = {}) => ({
   ...extra,
 });
 
-const alloc = (installmentNo: number, amount: number) => ({ installmentNo, kind: 'installment', amount });
+const alloc = (installmentNo: number, amount: number) => ({
+  installmentNo,
+  kind: 'installment',
+  amount,
+});
 
 describe('recordPayment with discountIds', () => {
   it('applies a 15% sibling discount (600k of 4M) to the earliest installment', async () => {
-    const { tx, applied, eligStore } = makeTx({ eligibilities: [pct('elig-1', 15)] });
+    const { tx, applied, eligStore } = makeTx({
+      eligibilities: [pct('elig-1', 15)],
+    });
     const svc = makeService(tx);
     const res: any = await svc.recordPayment(TENANT, {
       studentId: STUDENT_ID,
@@ -97,7 +126,11 @@ describe('recordPayment with discountIds', () => {
     });
     expect(res.totalDiscount).toBe(600000);
     expect(res.discounts).toEqual([
-      { eligibilityId: 'elig-1', label: 'Sibling Discount (15%)', amount: 600000 },
+      {
+        eligibilityId: 'elig-1',
+        label: 'Sibling Discount (15%)',
+        amount: 600000,
+      },
     ]);
     expect(applied).toHaveLength(1);
     expect(applied[0].installmentNo).toBe(1);
@@ -132,33 +165,57 @@ describe('recordPayment with discountIds', () => {
   });
 
   it('rejects expired and fully-consumed discounts', async () => {
-    const expired = pct('elig-x', 10, { expiresAt: new Date('2020-01-01T00:00:00Z') });
-    const consumed = { ...pct('elig-c', 0), valueType: 'FIXED_AMOUNT', value: 100, appliedAmount: 100 };
+    const expired = pct('elig-x', 10, {
+      expiresAt: new Date('2020-01-01T00:00:00Z'),
+    });
+    const consumed = {
+      ...pct('elig-c', 0),
+      valueType: 'FIXED_AMOUNT',
+      value: 100,
+      appliedAmount: 100,
+    };
     const { tx } = makeTx({ eligibilities: [expired, consumed] });
     const svc = makeService(tx);
     await expect(
       svc.recordPayment(TENANT, {
-        studentId: STUDENT_ID, allocations: [alloc(1, 100)], method: 'cash', discountIds: ['elig-x'],
+        studentId: STUDENT_ID,
+        allocations: [alloc(1, 100)],
+        method: 'cash',
+        discountIds: ['elig-x'],
       }),
     ).rejects.toThrow('expired');
     await expect(
       svc.recordPayment(TENANT, {
-        studentId: STUDENT_ID, allocations: [alloc(1, 100)], method: 'cash', discountIds: ['elig-c'],
+        studentId: STUDENT_ID,
+        allocations: [alloc(1, 100)],
+        method: 'cash',
+        discountIds: ['elig-c'],
       }),
     ).rejects.toThrow('fully applied');
   });
 
   it('consumes a FIXED discount once across two payments', async () => {
-    const fixed = { ...pct('elig-f', 0), valueType: 'FIXED_AMOUNT', value: 500000, label: 'Family condition' };
+    const fixed = {
+      ...pct('elig-f', 0),
+      valueType: 'FIXED_AMOUNT',
+      value: 500000,
+      label: 'Family condition',
+    };
     const { tx, eligStore } = makeTx({ eligibilities: [fixed] });
     const svc = makeService(tx);
     const first: any = await svc.recordPayment(TENANT, {
-      studentId: STUDENT_ID, allocations: [alloc(1, 1500000)], method: 'cash', discountIds: ['elig-f'],
+      studentId: STUDENT_ID,
+      allocations: [alloc(1, 1500000)],
+      method: 'cash',
+      discountIds: ['elig-f'],
     });
     expect(first.totalDiscount).toBe(500000);
     await expect(
       svc.recordPayment(TENANT, {
-        studentId: STUDENT_ID, allocations: [alloc(2, 100)], method: 'cash', discountIds: ['elig-f'],
+        studentId: STUDENT_ID,
+        allocations: [alloc(2, 100)],
+        method: 'cash',
+        discountIds: ['elig-f'],
       }),
     ).rejects.toThrow('fully applied');
     expect(Number(eligStore[0].appliedAmount)).toBe(500000);
@@ -168,7 +225,9 @@ describe('recordPayment with discountIds', () => {
     const { tx, applied } = makeTx({ eligibilities: [pct('elig-1', 15)] });
     const svc = makeService(tx);
     const res: any = await svc.recordPayment(TENANT, {
-      studentId: STUDENT_ID, allocations: [alloc(1, 2000000)], method: 'cash',
+      studentId: STUDENT_ID,
+      allocations: [alloc(1, 2000000)],
+      method: 'cash',
     });
     expect(res.totalDiscount).toBe(0);
     expect(res.discounts).toEqual([]);
@@ -176,11 +235,14 @@ describe('recordPayment with discountIds', () => {
   });
 });
 
-describe('recordPaymentAllOutstanding with discountIds', () => {  it('subtracts the discount from the computed payable', async () => {
+describe('recordPaymentAllOutstanding with discountIds', () => {
+  it('subtracts the discount from the computed payable', async () => {
     const { tx, applied } = makeTx({ eligibilities: [pct('elig-1', 10)] });
     const svc = makeService(tx);
     const res: any = await svc.recordPaymentAllOutstanding(TENANT, {
-      studentId: STUDENT_ID, method: 'cash', discountIds: ['elig-1'],
+      studentId: STUDENT_ID,
+      method: 'cash',
+      discountIds: ['elig-1'],
     });
     // 4M - 400k = 3.6M collected
     expect(res.amount).toBe(3600000);
@@ -189,11 +251,18 @@ describe('recordPaymentAllOutstanding with discountIds', () => {  it('subtracts 
   });
 
   it('records discount-only settlement with no payment when discounts cover everything', async () => {
-    const full = { ...pct('elig-f', 0), valueType: 'FIXED_AMOUNT', value: 4000000, label: 'Family condition' };
+    const full = {
+      ...pct('elig-f', 0),
+      valueType: 'FIXED_AMOUNT',
+      value: 4000000,
+      label: 'Family condition',
+    };
     const { tx, applied } = makeTx({ eligibilities: [full] });
     const svc = makeService(tx);
     const res: any = await svc.recordPaymentAllOutstanding(TENANT, {
-      studentId: STUDENT_ID, method: 'cash', discountIds: ['elig-f'],
+      studentId: STUDENT_ID,
+      method: 'cash',
+      discountIds: ['elig-f'],
     });
     expect(res.amount).toBe(0);
     expect(res.totalDiscount).toBe(4000000);
@@ -216,8 +285,18 @@ describe('getStudentSchedule with applied discounts', () => {
         tuitionFee: 4000000,
         frequency: 'ANNUAL',
         installments: [
-          { id: 'fi-0', installmentNo: 1, amount: 2000000, dueDate: new Date('2027-06-01T00:00:00Z') },
-          { id: 'fi-1', installmentNo: 2, amount: 2000000, dueDate: new Date('2027-06-01T00:00:00Z') },
+          {
+            id: 'fi-0',
+            installmentNo: 1,
+            amount: 2000000,
+            dueDate: new Date('2027-06-01T00:00:00Z'),
+          },
+          {
+            id: 'fi-1',
+            installmentNo: 2,
+            amount: 2000000,
+            dueDate: new Date('2027-06-01T00:00:00Z'),
+          },
         ],
       },
       schoolClass: null,
@@ -228,16 +307,33 @@ describe('getStudentSchedule with applied discounts', () => {
       studentEnrollment: { findMany: jest.fn(async () => []) },
       student: {
         findMany: jest.fn(async () => []),
-        findFirst: jest.fn(async () => ({ id: STUDENT_ID, firstName: 'A', lastName: 'B', educationLevel: 'SECONDARY', grade: 1 })),
+        findFirst: jest.fn(async () => ({
+          id: STUDENT_ID,
+          firstName: 'A',
+          lastName: 'B',
+          educationLevel: 'SECONDARY',
+          grade: 1,
+        })),
       },
       paymentAllocation: {
         findMany: jest.fn(async () => [
-          { studentFeeStructureId: LINK_ID, kind: 'INSTALLMENT', installmentNo: 1, amount: 1400000, payment: { status: 'COMPLETED' } },
+          {
+            studentFeeStructureId: LINK_ID,
+            kind: 'INSTALLMENT',
+            installmentNo: 1,
+            amount: 1400000,
+            payment: { status: 'COMPLETED' },
+          },
         ]),
       },
       discountApplication: {
         findMany: jest.fn(async () => [
-          { studentFeeStructureId: LINK_ID, targetKind: 'INSTALLMENT', installmentNo: 1, amount: 600000 },
+          {
+            studentFeeStructureId: LINK_ID,
+            targetKind: 'INSTALLMENT',
+            installmentNo: 1,
+            amount: 600000,
+          },
         ]),
       },
     };
@@ -245,9 +341,22 @@ describe('getStudentSchedule with applied discounts', () => {
   }
 
   function scheduleService(tx: any) {
-    const prisma: any = { withTenantRead: async (_t: string, cb: any) => cb(tx) };
+    const prisma: any = {
+      withTenantRead: async (_t: string, cb: any) => cb(tx),
+    };
     const noop: any = {};
-    return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, { emitDomainEvent: jest.fn(async () => undefined) } as any);
+    return new FinancePortalService(
+      prisma,
+      noop,
+      noop,
+      noop,
+      noop,
+      noop,
+      noop,
+      noop,
+      noop,
+      { emitDomainEvent: jest.fn(async () => undefined) } as any,
+    );
   }
 
   it('subtracts discounts from the balance and marks the settled installment complete', async () => {

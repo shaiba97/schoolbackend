@@ -1,4 +1,11 @@
-import { IsArray, IsDateString, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -57,7 +64,10 @@ export class SetSeatsDto {
   @IsUUID()
   hallId: string;
 
-  @ApiProperty({ type: [String], description: 'Student ids seated in this hall (replaces the current set)' })
+  @ApiProperty({
+    type: [String],
+    description: 'Student ids seated in this hall (replaces the current set)',
+  })
   @IsArray()
   @IsUUID(undefined, { each: true })
   studentIds: string[];

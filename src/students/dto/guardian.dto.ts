@@ -1,4 +1,11 @@
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { STUDENT_STATUS_VALUES } from './student.dto';
 
@@ -9,7 +16,8 @@ export class CreateGuardianDto {
   firstName: string;
 
   @ApiPropertyOptional({
-    description: 'Auto-designed guardian number (YYCPGNNNN); omit to auto-assign, or pass an explicit one for backfill',
+    description:
+      'Auto-designed guardian number (YYCPGNNNN); omit to auto-assign, or pass an explicit one for backfill',
   })
   @IsOptional()
   @IsString()
@@ -98,7 +106,9 @@ export class LinkGuardianDto {
 }
 
 export class CreateStudentGuardianDto extends CreateGuardianDto {
-  @ApiProperty({ description: 'Relationship to the student: FATHER | MOTHER | OTHER' })
+  @ApiProperty({
+    description: 'Relationship to the student: FATHER | MOTHER | OTHER',
+  })
   @IsString()
   @MaxLength(50)
   relationship: string;
@@ -178,7 +188,10 @@ export class UpdateStudentStatusDto {
   @IsIn([...STUDENT_STATUSES])
   status: string;
 
-  @ApiPropertyOptional({ description: 'Required when status is POSTPONED or FIRED; recorded on the student file' })
+  @ApiPropertyOptional({
+    description:
+      'Required when status is POSTPONED or FIRED; recorded on the student file',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(500)

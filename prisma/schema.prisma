@@ -121,6 +121,23 @@ enum EnrollmentStatus {
   @@map("enrollment_status")
 }
 
+enum DocumentTemplateType {
+  ADMISSION
+  ID_CARD
+  BONAFIDE
+  TRANSFER
+  FIRE_NOTICE
+
+  @@map("document_template_type")
+}
+
+enum DocumentAudience {
+  STUDENT
+  TEACHER
+
+  @@map("document_audience")
+}
+
 // 3rd-grade Secondary field of study: SCIENCE track splits into
 // COMPUTER / BIOLOGY / ENGINEERING, ART track into MILITARY_SCIENCES /
 // ISLAMIC_STUDIES. Only meaningful for 3rd grade; null everywhere else.
@@ -440,6 +457,9 @@ model Tenant {
   topperDiscountRules         TopperDiscountRule[]
   discountEligibilities       DiscountEligibility[]
   discountApplications        DiscountApplication[]
+  documentTemplates           DocumentTemplate[]
+  bonafidePurposes            BonafidePurpose[]
+
   transportBuses              Bus[]
   transportRoutes             TransportRoute[]
   transportStops              RouteStop[]
@@ -899,6 +919,65 @@ model Teacher {
   @@map("teachers")
 }
 
+// Printable document settings. One generic row per (type, audience, level,
+// purpose): levelId is null for teachers and holds the tenant level key for
+// students; purposeId is only used by BONAFIDE. Colours are stored as HEX.
+model DocumentTemplate {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  type     DocumentTemplateType
+  audience DocumentAudience
+
+  // Tenant level key (TenantAcademicProfile.levels / TenantGrade.level).
+  // Required for STUDENT rows; null for TEACHER rows.
+  levelId   String? @map("level_id") @db.VarChar(40)
+  purposeId String? @map("purpose_id") @db.Uuid
+
+  textColor       String @default("#1A1C1C") @map("text_color") @db.VarChar(9)
+  backgroundColor String @default("#FFFFFF") @map("background_color") @db.VarChar(9)
+
+  bodyEn String @default("") @map("body_en") @db.Text
+  bodyAr String @default("") @map("body_ar") @db.Text
+
+  reservePhoto   Boolean @default(false) @map("reserve_photo")
+  widthMm        Decimal? @map("width_mm") @db.Decimal(6, 2)
+  heightMm       Decimal? @map("height_mm") @db.Decimal(6, 2)
+  useDefaultSize Boolean @default(true) @map("use_default_size")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  purpose BonafidePurpose? @relation(fields: [purposeId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([tenantId, type, audience, levelId, purposeId])
+  @@index([tenantId, type, audience])
+  @@index([tenantId, purposeId])
+  @@map("document_templates")
+}
+
+model BonafidePurpose {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @map("tenant_id") @db.Uuid
+
+  nameEn String @map("name_en") @db.VarChar(120)
+  nameAr String @map("name_ar") @db.VarChar(120)
+
+  audience DocumentAudience
+  active   Boolean          @default(true)
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  templates DocumentTemplate[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, audience, active])
+  @@map("bonafide_purposes")
+}
+
 model TeacherDocument {
   id           String              @id @default(uuid()) @db.Uuid
   tenantId     String              @map("tenant_id") @db.Uuid
@@ -1283,6 +1362,13 @@ model Hall {
   name     String   @db.VarChar(150)
   capacity Int
   type     HallType @default(PHYSICAL)
+
+  // Exam room settings: the classroom this room belongs to, how many seats
+  // the exam uses, and the seating grid. Seating grid falls back to capacity.
+  classroomId  String? @map("classroom_id") @db.Uuid
+  seatsPerExam Int?    @map("seats_per_exam")
+  rows         Int?
+  columns      Int?
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)

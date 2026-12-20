@@ -19,31 +19,49 @@ function cleanCounts(overrides: Record<string, number> = {}) {
   };
 }
 
-function build(counts: Record<string, number>, options: { documents?: string[]; credentials?: string[] } = {}) {
+function build(
+  counts: Record<string, number>,
+  options: { documents?: string[]; credentials?: string[] } = {},
+) {
   const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
     teacher: {
-      findFirst: jest.fn().mockResolvedValue(
-        counts === null
-          ? null
-          : { id: teacherId, userId, _count: cleanCounts(counts) },
-      ),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          counts === null
+            ? null
+            : { id: teacherId, userId, _count: cleanCounts(counts) },
+        ),
       delete: jest.fn().mockResolvedValue({}),
     },
     teacherDocument: {
-      findMany: jest.fn().mockResolvedValue((options.documents ?? []).map((objectKey) => ({ objectKey }))),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          (options.documents ?? []).map((objectKey) => ({ objectKey })),
+        ),
       deleteMany,
     },
     teacherCredential: {
-      findMany: jest.fn().mockResolvedValue((options.credentials ?? []).map((objectKey) => ({ objectKey }))),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(
+          (options.credentials ?? []).map((objectKey) => ({ objectKey })),
+        ),
       deleteMany,
     },
   };
   const prisma = {
-    withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenant: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
     user: { update: jest.fn().mockResolvedValue({}) },
   } as unknown as PrismaService;
-  const storage = { deleteObject: jest.fn().mockResolvedValue(undefined) } as unknown as StorageService;
+  const storage = {
+    deleteObject: jest.fn().mockResolvedValue(undefined),
+  } as unknown as StorageService;
   return { service: new TeachersService(prisma, storage), tx, storage, prisma };
 }
 
@@ -54,15 +72,26 @@ describe('TeachersService.delete', () => {
       credentials: ['teachers/t/c/CREDENTIAL/b.pdf'],
     });
 
-    await expect(service.delete(tenantId, teacherId)).resolves.toEqual({ deleted: true, id: teacherId });
+    await expect(service.delete(tenantId, teacherId)).resolves.toEqual({
+      deleted: true,
+      id: teacherId,
+    });
 
     expect(tx.teacher.delete).toHaveBeenCalledWith({
       where: { id_tenantId: { id: teacherId, tenantId } },
     });
-    expect(tx.teacherDocument.deleteMany).toHaveBeenCalledWith({ where: { tenantId, teacherId } });
-    expect(tx.teacherCredential.deleteMany).toHaveBeenCalledWith({ where: { tenantId, teacherId } });
-    expect(storage.deleteObject).toHaveBeenCalledWith('teachers/t/d/ID_PROOF/a.jpg');
-    expect(storage.deleteObject).toHaveBeenCalledWith('teachers/t/c/CREDENTIAL/b.pdf');
+    expect(tx.teacherDocument.deleteMany).toHaveBeenCalledWith({
+      where: { tenantId, teacherId },
+    });
+    expect(tx.teacherCredential.deleteMany).toHaveBeenCalledWith({
+      where: { tenantId, teacherId },
+    });
+    expect(storage.deleteObject).toHaveBeenCalledWith(
+      'teachers/t/d/ID_PROOF/a.jpg',
+    );
+    expect(storage.deleteObject).toHaveBeenCalledWith(
+      'teachers/t/c/CREDENTIAL/b.pdf',
+    );
     expect(prisma.user.update).toHaveBeenCalledWith({
       where: { id: userId },
       data: { status: 'INACTIVE' },
@@ -74,7 +103,9 @@ describe('TeachersService.delete', () => {
 
     await service.delete(tenantId, teacherId);
 
-    expect((prisma as unknown as { user: { delete: unknown } }).user.delete).toBeUndefined();
+    expect(
+      (prisma as unknown as { user: { delete: unknown } }).user.delete,
+    ).toBeUndefined();
     expect(tx.teacher.delete).toHaveBeenCalled();
   });
 
@@ -86,7 +117,9 @@ describe('TeachersService.delete', () => {
   ])('refuses with 409 when the teacher %s', async (fragment, counts) => {
     const { service, tx, storage, prisma } = build(counts);
 
-    await expect(service.delete(tenantId, teacherId)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.delete(tenantId, teacherId)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     await expect(service.delete(tenantId, teacherId)).rejects.toThrow(fragment);
 
     expect(tx.teacher.delete).not.toHaveBeenCalled();
@@ -109,15 +142,22 @@ describe('TeachersService.delete', () => {
   it('404s for a teacher in another tenant and touches nothing', async () => {
     const { service, tx, storage } = build(null as never);
 
-    await expect(service.delete(tenantId, teacherId)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.delete(tenantId, teacherId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(tx.teacher.delete).not.toHaveBeenCalled();
     expect(storage.deleteObject).not.toHaveBeenCalled();
   });
 
   it('still deletes the teacher when a file cannot be removed from storage', async () => {
-    const { service, storage } = build(cleanCounts(), { credentials: ['teachers/t/c/CREDENTIAL/gone.pdf'] });
+    const { service, storage } = build(cleanCounts(), {
+      credentials: ['teachers/t/c/CREDENTIAL/gone.pdf'],
+    });
     (storage.deleteObject as jest.Mock).mockRejectedValue(new Error('ENOENT'));
 
-    await expect(service.delete(tenantId, teacherId)).resolves.toEqual({ deleted: true, id: teacherId });
+    await expect(service.delete(tenantId, teacherId)).resolves.toEqual({
+      deleted: true,
+      id: teacherId,
+    });
   });
 });

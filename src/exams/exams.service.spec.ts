@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ExamsService } from './exams.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { StorageService } from '../storage/storage.service';
@@ -23,7 +27,9 @@ function mockStorage() {
 }
 
 function mockRealtime() {
-  return { emitDomainEvent: jest.fn().mockResolvedValue(undefined) } as unknown as RealtimeGateway;
+  return {
+    emitDomainEvent: jest.fn().mockResolvedValue(undefined),
+  } as unknown as RealtimeGateway;
 }
 
 function subject(overrides: Record<string, unknown> = {}) {
@@ -88,16 +94,26 @@ describe('ExamsService mark and date guards', () => {
     it('accepts passing marks equal to max marks', async () => {
       const prisma = mockPrisma();
       const storage = mockStorage();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (tx: unknown) => Promise<unknown>) =>
           cb({
-            academicYear: { findFirst: jest.fn().mockResolvedValue({ id: yearId }) },
+            academicYear: {
+              findFirst: jest.fn().mockResolvedValue({ id: yearId }),
+            },
             exam: {
               create: jest.fn().mockResolvedValue({ id: 'exam-1' }),
-              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1', examSubjects: [] }),
+              findFirst: jest
+                .fn()
+                .mockResolvedValue({ id: 'exam-1', examSubjects: [] }),
             },
-            examSubject: { create: jest.fn().mockResolvedValue({ id: 'es-1' }) },
-            classSubject: { findFirst: jest.fn().mockResolvedValue({ id: classSubjectId }) },
+            examSubject: {
+              create: jest.fn().mockResolvedValue({ id: 'es-1' }),
+            },
+            classSubject: {
+              findFirst: jest.fn().mockResolvedValue({ id: classSubjectId }),
+            },
           }),
       );
       const service = new ExamsService(prisma, storage, mockRealtime());
@@ -137,7 +153,10 @@ describe('ExamsService mark and date guards', () => {
       const service = new ExamsService(prisma, mockStorage(), mockRealtime());
 
       await expect(
-        service.update(tenantId, 'exam-1', { startsOn: '2026-05-20', endsOn: '2026-05-01' }),
+        service.update(tenantId, 'exam-1', {
+          startsOn: '2026-05-20',
+          endsOn: '2026-05-01',
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(prisma.withTenant).not.toHaveBeenCalled();
@@ -146,10 +165,15 @@ describe('ExamsService mark and date guards', () => {
     it('allows a single-sided date change', async () => {
       const prisma = mockPrisma();
       const storage = mockStorage();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (tx: unknown) => Promise<unknown>) =>
           cb({
-            exam: { findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }), update: jest.fn().mockResolvedValue({ id: 'exam-1' }) },
+            exam: {
+              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }),
+              update: jest.fn().mockResolvedValue({ id: 'exam-1' }),
+            },
           }),
       );
       const service = new ExamsService(prisma, storage, mockRealtime());
@@ -167,14 +191,30 @@ describe('ExamsService mark and date guards', () => {
       const created: any[] = [];
       return {
         created,
-        academicYear: { findFirst: jest.fn().mockResolvedValue({ id: yearId }) },
-        schoolClass: { findFirst: jest.fn().mockImplementation(({ where }: any) => Promise.resolve({ id: where.id })) },
+        academicYear: {
+          findFirst: jest.fn().mockResolvedValue({ id: yearId }),
+        },
+        schoolClass: {
+          findFirst: jest
+            .fn()
+            .mockImplementation(({ where }: any) =>
+              Promise.resolve({ id: where.id }),
+            ),
+        },
         classSubject: {
           findFirst: jest.fn().mockImplementation(({ where }: any) =>
-            Promise.resolve({ id: where.id, classId: where.id === 'cs-1' ? 'class-1' : 'class-2' }),
+            Promise.resolve({
+              id: where.id,
+              classId: where.id === 'cs-1' ? 'class-1' : 'class-2',
+            }),
           ),
           // Teacher-scope check on create: the author teaches every class in these tests.
-          findMany: jest.fn().mockResolvedValue([{ classId: 'class-1' }, { classId: 'class-2' }]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { classId: 'class-1' },
+              { classId: 'class-2' },
+            ]),
         },
         exam: {
           create: jest.fn().mockImplementation(({ data }: any) => {
@@ -182,7 +222,9 @@ describe('ExamsService mark and date guards', () => {
             created.push(row);
             return Promise.resolve(row);
           }),
-          findFirst: jest.fn().mockResolvedValue({ id: 'exam-0', examSubjects: [] }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'exam-0', examSubjects: [] }),
         },
         examSubject: { create: jest.fn().mockResolvedValue({ id: 'es-1' }) },
       };
@@ -191,7 +233,9 @@ describe('ExamsService mark and date guards', () => {
     it('creates one exam per class sharing an examGroupId and stamps the author', async () => {
       const prisma = mockPrisma();
       const tx = groupTx();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
       const service = new ExamsService(prisma, mockStorage(), mockRealtime());
@@ -206,7 +250,7 @@ describe('ExamsService mark and date guards', () => {
             { classSubjectId: 'cs-1', maxMarks: 100 },
             { classSubjectId: 'cs-2', maxMarks: 100 },
           ],
-        } as any,
+        },
         { userId: authorId, roles: ['TEACHER'] },
       );
 
@@ -220,8 +264,13 @@ describe('ExamsService mark and date guards', () => {
     it('rejects subjects whose class is outside the requested classIds', async () => {
       const prisma = mockPrisma();
       const tx = groupTx();
-      tx.classSubject.findFirst.mockResolvedValue({ id: 'cs-x', classId: 'class-9' });
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      tx.classSubject.findFirst.mockResolvedValue({
+        id: 'cs-x',
+        classId: 'class-9',
+      });
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
       const service = new ExamsService(prisma, mockStorage(), mockRealtime());
@@ -229,7 +278,12 @@ describe('ExamsService mark and date guards', () => {
       await expect(
         service.create(
           tenantId,
-          { academicYearId: yearId, name: 'Midterm', classIds: ['class-1'], subjects: [{ classSubjectId: 'cs-x', maxMarks: 10 }] } as any,
+          {
+            academicYearId: yearId,
+            name: 'Midterm',
+            classIds: ['class-1'],
+            subjects: [{ classSubjectId: 'cs-x', maxMarks: 10 }],
+          } as any,
           { userId: authorId, roles: ['TEACHER'] },
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -243,11 +297,15 @@ describe('ExamsService mark and date guards', () => {
 
     it('blocks a teacher from editing an exam they did not author', async () => {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
             exam: {
-              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1', authorId: 'author-id' }),
+              findFirst: jest
+                .fn()
+                .mockResolvedValue({ id: 'exam-1', authorId: 'author-id' }),
               update: jest.fn(),
             },
           }),
@@ -261,11 +319,15 @@ describe('ExamsService mark and date guards', () => {
 
     it('blocks a teacher from changing status even on their own exam', async () => {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
             exam: {
-              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1', authorId: 'author-id' }),
+              findFirst: jest
+                .fn()
+                .mockResolvedValue({ id: 'exam-1', authorId: 'author-id' }),
               update: jest.fn(),
             },
           }),
@@ -281,7 +343,9 @@ describe('ExamsService mark and date guards', () => {
   describe('partial lock', () => {
     it('blocks adding a subject once rooms are assigned', async () => {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
             exam: {
@@ -295,13 +359,18 @@ describe('ExamsService mark and date guards', () => {
       const service = new ExamsService(prisma, mockStorage(), mockRealtime());
 
       await expect(
-        service.addSubject(tenantId, 'exam-1', { classSubjectId, maxMarks: 50 }),
+        service.addSubject(tenantId, 'exam-1', {
+          classSubjectId,
+          maxMarks: 50,
+        }),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('blocks removing a subject once rooms are assigned', async () => {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
             examSubject: {
@@ -325,17 +394,26 @@ describe('ExamsService mark and date guards', () => {
     it('emits exam.published to every class with subjects in the exam', async () => {
       const prisma = mockPrisma();
       const realtime = mockRealtime();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
-            exam: { findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }), update: jest.fn() },
-            examResult: { updateMany: jest.fn().mockResolvedValue({ count: 4 }) },
+            exam: {
+              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }),
+              update: jest.fn(),
+            },
+            examResult: {
+              updateMany: jest.fn().mockResolvedValue({ count: 4 }),
+            },
             examSubject: {
-              findMany: jest.fn().mockResolvedValue([
-                { classSubject: { classId: 'class-a' } },
-                { classSubject: { classId: 'class-b' } },
-                { classSubject: { classId: 'class-a' } },
-              ]),
+              findMany: jest
+                .fn()
+                .mockResolvedValue([
+                  { classSubject: { classId: 'class-a' } },
+                  { classSubject: { classId: 'class-b' } },
+                  { classSubject: { classId: 'class-a' } },
+                ]),
             },
           }),
       );
@@ -360,11 +438,18 @@ describe('ExamsService mark and date guards', () => {
     it('emits nothing when the exam has no subjects', async () => {
       const prisma = mockPrisma();
       const realtime = mockRealtime();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) =>
           cb({
-            exam: { findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }), update: jest.fn() },
-            examResult: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+            exam: {
+              findFirst: jest.fn().mockResolvedValue({ id: 'exam-1' }),
+              update: jest.fn(),
+            },
+            examResult: {
+              updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+            },
             examSubject: { findMany: jest.fn().mockResolvedValue([]) },
           }),
       );
@@ -395,7 +480,9 @@ describe('ExamsService mark and date guards', () => {
 
     function mockEnterMarksPrisma(tx: unknown) {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
       return {
@@ -431,7 +518,10 @@ describe('ExamsService mark and date guards', () => {
   });
 
   describe('enterMarks Test auto-publish', () => {
-    function mockAutoPublishTx(examStatus: string, examTypeName: string | null) {
+    function mockAutoPublishTx(
+      examStatus: string,
+      examTypeName: string | null,
+    ) {
       const tx = {
         examSubject: {
           findFirst: jest.fn().mockResolvedValue({
@@ -567,7 +657,9 @@ describe('ExamsService mark and date guards', () => {
 
     function mockLockedService(tx: unknown) {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+      (
+        prisma as unknown as { withTenant: jest.Mock }
+      ).withTenant.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
       return new ExamsService(prisma, mockStorage(), mockRealtime());
@@ -638,7 +730,9 @@ describe('ExamsService mark and date guards', () => {
 
     function mockQueueService(tx: unknown) {
       const prisma = mockPrisma();
-      (prisma as unknown as { withTenantRead: jest.Mock }).withTenantRead.mockImplementation(
+      (
+        prisma as unknown as { withTenantRead: jest.Mock }
+      ).withTenantRead.mockImplementation(
         async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
       );
       return new ExamsService(prisma, mockStorage(), mockRealtime());
@@ -656,7 +750,10 @@ describe('ExamsService mark and date guards', () => {
         }),
       );
       expect(queue.exams).toHaveLength(1);
-      expect(queue.exams[0]).toMatchObject({ examId: 'exam-1', examName: 'Midterm' });
+      expect(queue.exams[0]).toMatchObject({
+        examId: 'exam-1',
+        examName: 'Midterm',
+      });
       expect(queue.exams[0].classes[0]).toMatchObject({ classId: 'class-1' });
       expect(queue.exams[0].classes[0].subjects[0]).toMatchObject({
         subjectName: 'Math',

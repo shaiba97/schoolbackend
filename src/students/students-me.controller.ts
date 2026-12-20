@@ -1,5 +1,19 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, Res, StreamableFile, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiHeader,
+  ApiSecurity,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Response } from 'express';
 import { StudentsMeService } from './students-me.service';
 import { PerformanceTrendQueryDto } from './dto/performance-trend.dto';
@@ -72,7 +86,11 @@ export class StudentsMeController {
     @Param('examId', new ParseUUIDPipe({ version: '4' })) examId: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { filename, buffer } = await this.service.getResultPdf(tenantId, userId, examId);
+    const { filename, buffer } = await this.service.getResultPdf(
+      tenantId,
+      userId,
+      examId,
+    );
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,

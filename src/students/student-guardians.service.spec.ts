@@ -7,8 +7,14 @@ const guardianId = '33333333-3333-4333-8333-333333333333';
 
 function mockPrisma(tx: Record<string, unknown>) {
   return {
-    withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenant: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
 }
 
@@ -22,11 +28,22 @@ describe('StudentsService student guardians', () => {
       student: { findFirst: jest.fn().mockResolvedValue({ id: studentId }) },
       guardian: {
         findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: guardianId, ...data })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: guardianId,
+              ...data,
+            }),
+          ),
       },
       studentGuardian: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ ...data })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({ ...data }),
+          ),
       },
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
@@ -43,7 +60,11 @@ describe('StudentsService student guardians', () => {
     });
     expect(tx.studentGuardian.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ studentId, isPrimary: true, relationship: 'MOTHER' }),
+        data: expect.objectContaining({
+          studentId,
+          isPrimary: true,
+          relationship: 'MOTHER',
+        }),
       }),
     );
   });
@@ -61,7 +82,9 @@ describe('StudentsService student guardians', () => {
 
     await service.removeStudentGuardian(tenantId, studentId, guardianId);
 
-    expect(tx.guardian.delete).toHaveBeenCalledWith({ where: { id_tenantId: { id: guardianId, tenantId } } });
+    expect(tx.guardian.delete).toHaveBeenCalledWith({
+      where: { id_tenantId: { id: guardianId, tenantId } },
+    });
   });
 
   it('keeps the guardian row when other links remain', async () => {
@@ -84,7 +107,9 @@ describe('StudentsService student guardians', () => {
     const tx = { student: { findFirst: jest.fn(), update: jest.fn() } };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await expect(service.updateStatus(tenantId, studentId, { status: 'FIRED' })).rejects.toThrow(
+    await expect(
+      service.updateStatus(tenantId, studentId, { status: 'FIRED' }),
+    ).rejects.toThrow(
       'A reason is required when postponing or firing a student',
     );
     expect(tx.student.findFirst).not.toHaveBeenCalled();
@@ -93,28 +118,54 @@ describe('StudentsService student guardians', () => {
   it('records the status change trail in metadata', async () => {
     const tx = {
       student: {
-        findFirst: jest.fn().mockResolvedValue({ id: studentId, status: 'ACTIVE', metadata: {} }),
-        update: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: studentId, ...data })),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: studentId, status: 'ACTIVE', metadata: {} }),
+        update: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: studentId,
+              ...data,
+            }),
+          ),
       },
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    const updated = await service.updateStatus(tenantId, studentId, { status: 'POSTPONED', reason: 'Family travel' }) as Record<string, unknown>;
+    const updated = (await service.updateStatus(tenantId, studentId, {
+      status: 'POSTPONED',
+      reason: 'Family travel',
+    })) as Record<string, unknown>;
 
     expect(tx.student.update).toHaveBeenCalledWith({
       where: { id_tenantId: { id: studentId, tenantId } },
       data: expect.objectContaining({ status: 'POSTPONED' }),
     });
     const metadata = updated.metadata as Record<string, unknown>;
-    expect(metadata.statusChange).toMatchObject({ from: 'ACTIVE', to: 'POSTPONED', reason: 'Family travel' });
+    expect(metadata.statusChange).toMatchObject({
+      from: 'ACTIVE',
+      to: 'POSTPONED',
+      reason: 'Family travel',
+    });
   });
 
   it('lists a student guardians with sibling students without opening a transaction', async () => {
-    const rows = [{ studentId, guardianId, relationship: 'FATHER', guardian: { id: guardianId } }];
+    const rows = [
+      {
+        studentId,
+        guardianId,
+        relationship: 'FATHER',
+        guardian: { id: guardianId },
+      },
+    ];
     const tx = {
       student: { findFirst: jest.fn().mockResolvedValue({ id: studentId }) },
       studentGuardian: {
-        findMany: jest.fn().mockResolvedValueOnce(rows).mockResolvedValueOnce([]),
+        findMany: jest
+          .fn()
+          .mockResolvedValueOnce(rows)
+          .mockResolvedValueOnce([]),
       },
     };
     const prisma = mockPrisma(tx);
@@ -132,16 +183,30 @@ describe('StudentsService student guardians', () => {
       student: { findFirst: jest.fn().mockResolvedValue({ id: studentId }) },
       guardian: {
         findMany: jest.fn().mockResolvedValue([]),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: guardianId, ...data })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: guardianId,
+              ...data,
+            }),
+          ),
       },
       studentGuardian: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ ...data })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({ ...data }),
+          ),
       },
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await service.createStudentGuardian(tenantId, studentId, { firstName: 'Amina', relationship: 'MOTHER' });
+    await service.createStudentGuardian(tenantId, studentId, {
+      firstName: 'Amina',
+      relationship: 'MOTHER',
+    });
 
     expect(tx.student.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ tenantId }) }),
@@ -155,9 +220,9 @@ describe('StudentsService student guardians', () => {
     const tx = { student: { findFirst: jest.fn(), update: jest.fn() } };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await expect(service.updateStatus(tenantId, studentId, { status: 'EXPELLED_FOREVER' })).rejects.toThrow(
-      'Invalid status',
-    );
+    await expect(
+      service.updateStatus(tenantId, studentId, { status: 'EXPELLED_FOREVER' }),
+    ).rejects.toThrow('Invalid status');
     expect(tx.student.findFirst).not.toHaveBeenCalled();
   });
 
@@ -165,9 +230,12 @@ describe('StudentsService student guardians', () => {
     const tx = { student: { findFirst: jest.fn(), update: jest.fn() } };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await expect(service.updateStatus(tenantId, studentId, { status: 'POSTPONED', reason: '   ' })).rejects.toThrow(
-      'A reason is required',
-    );
+    await expect(
+      service.updateStatus(tenantId, studentId, {
+        status: 'POSTPONED',
+        reason: '   ',
+      }),
+    ).rejects.toThrow('A reason is required');
   });
 
   it('accumulates history across two status changes', async () => {
@@ -175,7 +243,11 @@ describe('StudentsService student guardians', () => {
       student: {
         findFirst: jest
           .fn()
-          .mockResolvedValueOnce({ id: studentId, status: 'ACTIVE', metadata: {} })
+          .mockResolvedValueOnce({
+            id: studentId,
+            status: 'ACTIVE',
+            metadata: {},
+          })
           .mockResolvedValueOnce({
             id: studentId,
             status: 'POSTPONED',
@@ -184,14 +256,27 @@ describe('StudentsService student guardians', () => {
               statusHistory: [{ from: 'ACTIVE', to: 'POSTPONED' }],
             },
           }),
-        update: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: studentId, ...data })),
+        update: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: studentId,
+              ...data,
+            }),
+          ),
       },
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await service.updateStatus(tenantId, studentId, { status: 'POSTPONED', reason: 'travel' });
-    const second = (await service.updateStatus(tenantId, studentId, { status: 'ACTIVE' })) as Record<string, unknown>;
-    const history = (second.metadata as Record<string, unknown>).statusHistory as unknown[];
+    await service.updateStatus(tenantId, studentId, {
+      status: 'POSTPONED',
+      reason: 'travel',
+    });
+    const second = (await service.updateStatus(tenantId, studentId, {
+      status: 'ACTIVE',
+    })) as Record<string, unknown>;
+    const history = (second.metadata as Record<string, unknown>)
+      .statusHistory as unknown[];
 
     expect(history).toHaveLength(2);
     expect(history[1]).toMatchObject({ from: 'POSTPONED', to: 'ACTIVE' });
@@ -206,7 +291,10 @@ describe('StudentsService student guardians', () => {
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
     await expect(
-      service.createStudentGuardian(tenantId, studentId, { firstName: '   ', relationship: 'FATHER' }),
+      service.createStudentGuardian(tenantId, studentId, {
+        firstName: '   ',
+        relationship: 'FATHER',
+      }),
     ).rejects.toThrow('Guardian first name is required');
     expect(tx.guardian.create).not.toHaveBeenCalled();
   });
@@ -224,8 +312,12 @@ describe('StudentsService student guardians', () => {
         where: expect.objectContaining({
           tenantId,
           OR: expect.arrayContaining([
-            expect.objectContaining({ firstName: expect.objectContaining({ contains: 'Amina' }) }),
-            expect.objectContaining({ phone: expect.objectContaining({ contains: 'Amina' }) }),
+            expect.objectContaining({
+              firstName: expect.objectContaining({ contains: 'Amina' }),
+            }),
+            expect.objectContaining({
+              phone: expect.objectContaining({ contains: 'Amina' }),
+            }),
           ]),
         }),
       }),
@@ -247,9 +339,7 @@ describe('StudentsService student guardians', () => {
       guardian: {
         findFirst: jest.fn().mockResolvedValue({
           id: guardianId,
-          students: [
-            { relationship: 'FATHER', student: { id: studentId } },
-          ],
+          students: [{ relationship: 'FATHER', student: { id: studentId } }],
         }),
       },
     };
@@ -258,7 +348,9 @@ describe('StudentsService student guardians', () => {
     const result = await service.findOneGuardian(tenantId, guardianId);
 
     expect(tx.guardian.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ id: guardianId, tenantId }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: guardianId, tenantId }),
+      }),
     );
     expect(result.students).toHaveLength(1);
   });
@@ -269,7 +361,9 @@ describe('StudentsService student guardians', () => {
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    await expect(service.findOneGuardian(tenantId, guardianId)).rejects.toThrow('Guardian not found');
+    await expect(service.findOneGuardian(tenantId, guardianId)).rejects.toThrow(
+      'Guardian not found',
+    );
   });
 
   it('attaches sibling students to each guardian link', async () => {
@@ -280,22 +374,39 @@ describe('StudentsService student guardians', () => {
         findMany: jest
           .fn()
           .mockResolvedValueOnce([
-            { studentId, guardianId, relationship: 'FATHER', guardian: { id: guardianId } },
+            {
+              studentId,
+              guardianId,
+              relationship: 'FATHER',
+              guardian: { id: guardianId },
+            },
           ])
           .mockResolvedValueOnce([
-            { guardianId, relationship: 'FATHER', student: { id: siblingId, firstName: 'Sara', lastName: null } },
+            {
+              guardianId,
+              relationship: 'FATHER',
+              student: { id: siblingId, firstName: 'Sara', lastName: null },
+            },
           ]),
       },
     };
     const service = new StudentsService(mockPrisma(tx), mockStorage());
 
-    const result = (await service.listStudentGuardians(tenantId, studentId)) as unknown as Array<{
+    const result = (await service.listStudentGuardians(
+      tenantId,
+      studentId,
+    )) as unknown as Array<{
       siblingStudents: unknown[];
     }>;
 
     expect(result).toHaveLength(1);
     expect(result[0].siblingStudents).toEqual([
-      { id: siblingId, firstName: 'Sara', lastName: null, relationship: 'FATHER' },
+      {
+        id: siblingId,
+        firstName: 'Sara',
+        lastName: null,
+        relationship: 'FATHER',
+      },
     ]);
   });
 });

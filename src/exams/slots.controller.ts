@@ -11,7 +11,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ExamSchedulingService } from './exam-scheduling.service';
-import { AssignDutyDto, SetSeatsDto, UpdateSlotDto } from './dto/scheduling.dto';
+import {
+  AssignDutyDto,
+  SetSeatsDto,
+  UpdateSlotDto,
+} from './dto/scheduling.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';

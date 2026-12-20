@@ -10,11 +10,15 @@ describe('roomsForTarget', () => {
   });
 
   it('routes a grade target to the grade room', () => {
-    expect(roomsForTarget('GRADE', 'SECONDARY:1')).toEqual(['grade:SECONDARY:1']);
+    expect(roomsForTarget('GRADE', 'SECONDARY:1')).toEqual([
+      'grade:SECONDARY:1',
+    ]);
   });
 
   it('routes an education-level target to the level room', () => {
-    expect(roomsForTarget('EDUCATION_LEVEL', 'SECONDARY')).toEqual(['level:SECONDARY']);
+    expect(roomsForTarget('EDUCATION_LEVEL', 'SECONDARY')).toEqual([
+      'level:SECONDARY',
+    ]);
   });
 
   it('routes a school-wide target to the shared room', () => {
@@ -34,7 +38,8 @@ describe('roomsForTarget', () => {
 
 describe('RealtimeGateway.emitDomainEvent', () => {
   function gateway() {
-    const emitted: Array<{ room: string; event: string; payload: unknown }> = [];
+    const emitted: Array<{ room: string; event: string; payload: unknown }> =
+      [];
     const server = {
       to: jest.fn((room: string) => ({
         emit: jest.fn((event: string, payload: unknown) => {
@@ -57,15 +62,27 @@ describe('RealtimeGateway.emitDomainEvent', () => {
     });
 
     expect(emitted).toEqual([
-      { room: 'class:a', event: 'marks.entered', payload: { kind: 'marks.entered', examId: 'e1' } },
-      { room: 'class:b', event: 'marks.entered', payload: { kind: 'marks.entered', examId: 'e1' } },
+      {
+        room: 'class:a',
+        event: 'marks.entered',
+        payload: { kind: 'marks.entered', examId: 'e1' },
+      },
+      {
+        room: 'class:b',
+        event: 'marks.entered',
+        payload: { kind: 'marks.entered', examId: 'e1' },
+      },
     ]);
   });
 
   it('sends nothing when there are no rooms', async () => {
     const { service, server, emitted } = gateway();
 
-    await service.emitDomainEvent({ kind: 'exam.published', rooms: [], payload: {} });
+    await service.emitDomainEvent({
+      kind: 'exam.published',
+      rooms: [],
+      payload: {},
+    });
 
     expect(server.to).not.toHaveBeenCalled();
     expect(emitted).toEqual([]);
@@ -82,9 +99,11 @@ describe('RealtimeGateway.handleConnection', () => {
     const prisma = {
       tenantMembership: { findFirst: jest.fn() },
       tenant: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ name: 'Test School', lockedAt: null, lockReason: null }),
+        findUnique: jest.fn().mockResolvedValue({
+          name: 'Test School',
+          lockedAt: null,
+          lockReason: null,
+        }),
       },
       student: { findFirst: jest.fn() },
       studentEnrollment: { findFirst: jest.fn() },
@@ -148,7 +167,8 @@ describe('RealtimeGateway.handleConnection', () => {
   it('disconnects a valid token with no active membership', async () => {
     const { service, jwt, prisma } = mocks();
     jwt.mockImplementation((token: string, opts?: { audience?: string }) => {
-      if (opts?.audience === 'socket') return Promise.resolve({ sub: USER, tenantId: TENANT });
+      if (opts?.audience === 'socket')
+        return Promise.resolve({ sub: USER, tenantId: TENANT });
       return Promise.reject(new Error('not a session token'));
     });
     prisma.tenantMembership.findFirst.mockResolvedValue(null);
@@ -163,11 +183,12 @@ describe('RealtimeGateway.handleConnection', () => {
   it('refuses a socket for a school the provider has locked', async () => {
     const { service, jwt, prisma } = mocks();
     jwt.mockImplementation((token: string, opts?: { audience?: string }) => {
-      if (opts?.audience === 'socket') return Promise.resolve({ sub: USER, tenantId: TENANT });
+      if (opts?.audience === 'socket')
+        return Promise.resolve({ sub: USER, tenantId: TENANT });
       return Promise.reject(new Error('not a session token'));
     });
     ticketed(prisma);
-    (prisma.tenant.findUnique as jest.Mock).mockResolvedValue({
+    prisma.tenant.findUnique.mockResolvedValue({
       name: 'Springfield Academy',
       lockedAt: new Date('2026-04-01'),
       lockReason: 'LICENSE_EXPIRED',
@@ -180,14 +201,18 @@ describe('RealtimeGateway.handleConnection', () => {
     expect(socket.join).not.toHaveBeenCalled();
     expect(socket.emit).toHaveBeenCalledWith(
       'tenant:locked',
-      expect.objectContaining({ code: 'TENANT_LOCKED', schoolName: 'Springfield Academy' }),
+      expect.objectContaining({
+        code: 'TENANT_LOCKED',
+        schoolName: 'Springfield Academy',
+      }),
     );
   });
 
   it('joins identity rooms for a ticketed student with active membership', async () => {
     const { service, jwt, prisma } = mocks();
     jwt.mockImplementation((token: string, opts?: { audience?: string }) => {
-      if (opts?.audience === 'socket') return Promise.resolve({ sub: USER, tenantId: TENANT });
+      if (opts?.audience === 'socket')
+        return Promise.resolve({ sub: USER, tenantId: TENANT });
       return Promise.reject(new Error('not a session token'));
     });
     ticketed(prisma);
@@ -208,18 +233,30 @@ describe('RealtimeGateway.handleConnection', () => {
   it('joins every linked ward rooms for a guardian connection', async () => {
     const { service, jwt, prisma } = mocks();
     jwt.mockImplementation((token: string, opts?: { audience?: string }) => {
-      if (opts?.audience === 'socket') return Promise.resolve({ sub: USER, tenantId: TENANT });
+      if (opts?.audience === 'socket')
+        return Promise.resolve({ sub: USER, tenantId: TENANT });
       return Promise.reject(new Error('not a session token'));
     });
-    (prisma as any).tenantMembership.findFirst.mockResolvedValue({ userId: USER, tenantId: TENANT });
+    (prisma as any).tenantMembership.findFirst.mockResolvedValue({
+      userId: USER,
+      tenantId: TENANT,
+    });
     (prisma as any).student.findFirst.mockResolvedValue(null);
     (prisma as any).guardian = {
       findFirst: jest.fn().mockResolvedValue({ id: 'guardian-1' }),
     };
     (prisma as any).studentGuardian = {
       findMany: jest.fn().mockResolvedValue([
-        { student: { id: 's-1', educationLevel: 'SECONDARY', grade: 'FIRST' } },
-        { student: { id: 's-2', educationLevel: 'SECONDARY', grade: 'SECOND' } },
+        {
+          student: { id: 's-1', educationLevel: 'SECONDARY', grade: 'FIRST' },
+        },
+        {
+          student: {
+            id: 's-2',
+            educationLevel: 'SECONDARY',
+            grade: 'SECOND',
+          },
+        },
       ]),
     };
     (prisma as any).studentEnrollment = {
@@ -255,9 +292,11 @@ describe('RealtimeGateway.resolveRooms — finance staffing', () => {
     const prisma = {
       tenantMembership: { findFirst: jest.fn() },
       tenant: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ name: 'Test School', lockedAt: null, lockReason: null }),
+        findUnique: jest.fn().mockResolvedValue({
+          name: 'Test School',
+          lockedAt: null,
+          lockReason: null,
+        }),
       },
       student: { findFirst: jest.fn().mockResolvedValue(null) },
       guardian: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -269,7 +308,8 @@ describe('RealtimeGateway.resolveRooms — finance staffing', () => {
 
   function ticketedJwt(jwt: jest.Mock) {
     jwt.mockImplementation((token: string, opts?: { audience?: string }) => {
-      if (opts?.audience === 'socket') return Promise.resolve({ sub: USER, tenantId: TENANT });
+      if (opts?.audience === 'socket')
+        return Promise.resolve({ sub: USER, tenantId: TENANT });
       return Promise.reject(new Error('not a session token'));
     });
   }
@@ -295,7 +335,11 @@ describe('RealtimeGateway.resolveRooms — finance staffing', () => {
     await service.handleConnection(socket as never);
 
     expect(socket.disconnect).not.toHaveBeenCalled();
-    expect(socket.join).toHaveBeenCalledWith([`user:${USER}`, 'school-wide', 'tenant:tenant-1:finance']);
+    expect(socket.join).toHaveBeenCalledWith([
+      `user:${USER}`,
+      'school-wide',
+      'tenant:tenant-1:finance',
+    ]);
   });
 
   it('keeps a staff connection without a finance role out of the finance room', async () => {

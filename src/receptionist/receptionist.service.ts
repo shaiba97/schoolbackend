@@ -240,10 +240,12 @@ export class ReceptionistService {
 
     const rows: AttendanceRow[] = teacherList.map((teacher) => ({
       entityId: teacher.id,
-      fullName: this.fullNameOf([teacher.user.firstName, teacher.user.lastName]),
+      fullName: this.fullNameOf([
+        teacher.user.firstName,
+        teacher.user.lastName,
+      ]),
       idLabel: teacher.employeeNumber ?? '—',
-      contextLabel:
-        teacher.specialization ?? teacher.department?.name ?? '—',
+      contextLabel: teacher.specialization ?? teacher.department?.name ?? '—',
       status: attendanceMap.get(teacher.id) ?? null,
     }));
 

@@ -1,9 +1,4 @@
-import {
-  Controller,
-  Delete,
-  Param,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Delete, Param, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ExamSchedulingService } from './exam-scheduling.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';

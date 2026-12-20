@@ -42,7 +42,11 @@ export class AcademicYearsService {
     });
   }
 
-  async findAllYears(tenantId: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAllYears(
+    tenantId: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const [data, total] = await Promise.all([

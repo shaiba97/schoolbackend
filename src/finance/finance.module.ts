@@ -3,19 +3,30 @@ import { AuthModule } from '../auth/auth.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import {
-  FinanceCategoriesService, FinancePaymentsService,
-  FinanceDiscountsService, FinanceExpensesService,
-  FinanceCashService, FinanceControlsService, FinanceDashboardService,
+  FinanceCategoriesService,
+  FinancePaymentsService,
+  FinanceDiscountsService,
+  FinanceExpensesService,
+  FinanceCashService,
+  FinanceControlsService,
+  FinanceDashboardService,
 } from './finance.service';
 import { FinancePortalService } from './finance-portal.service';
 import { FinancePayrollService } from './finance-payroll.service';
 import { FinanceReportsService } from './finance-reports.service';
-import { FinancePayrollController, FinanceFamilyController } from './finance-payroll.controller';
+import {
+  FinancePayrollController,
+  FinanceFamilyController,
+} from './finance-payroll.controller';
 import { FinanceReportsController } from './finance-reports.controller';
 import {
-  FinanceCategoriesController, FinancePaymentsController,
-  FinanceDiscountsController, FinanceExpensesController,
-  FinanceRefundsController, FinanceCashController, FinanceControlsController,
+  FinanceCategoriesController,
+  FinancePaymentsController,
+  FinanceDiscountsController,
+  FinanceExpensesController,
+  FinanceRefundsController,
+  FinanceCashController,
+  FinanceControlsController,
   FinanceDashboardController,
 } from './finance.controller';
 import { FinancePortalController } from './finance-portal.controller';

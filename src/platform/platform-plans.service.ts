@@ -109,10 +109,7 @@ export class PlatformPlansService {
       .filter((tier) => tier.tier !== null && tier.isActive)
       .map((tier) => {
         const includedModules = new Set<string>(tier.includedModules);
-        const features = (tier.features ?? {}) as Record<
-          string,
-          boolean | number | string
-        >;
+        const features = tier.features ?? {};
         const checklist: PublicPricingTier['checklist'] = [
           // Every portal column shows here so a school can compare tiers
           // side by side; the ones the tier does not unlock render muted.
@@ -218,9 +215,9 @@ export class PlatformPlansService {
     if (input.durationDays !== undefined)
       data.durationDays = input.durationDays;
     if (input.includedModules !== undefined) {
-      data.includedModules = input.includedModules as never;
+      data.includedModules = input.includedModules;
     }
-    if (input.features !== undefined) data.features = input.features as never;
+    if (input.features !== undefined) data.features = input.features;
     if (input.isActive !== undefined) data.isActive = input.isActive;
 
     if (Object.keys(data).length === 0) {

@@ -1,4 +1,16 @@
-import { IsArray, IsDateString, IsIn, IsNumber, IsObject, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsDateString,
+  IsIn,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -15,7 +27,10 @@ export const EXAM_STATUSES = [
 ] as const;
 
 export class ExamSampleDto {
-  @ApiProperty({ description: 'Staged object key from POST /storage/upload with documentType EXAM_SAMPLE' })
+  @ApiProperty({
+    description:
+      'Staged object key from POST /storage/upload with documentType EXAM_SAMPLE',
+  })
   @IsString()
   objectKey: string;
 
@@ -60,7 +75,9 @@ export class CreateExamSubjectDto {
   @IsUUID()
   gradingScaleId?: string;
 
-  @ApiPropertyOptional({ description: 'Per-subject sample paper (staged upload)' })
+  @ApiPropertyOptional({
+    description: 'Per-subject sample paper (staged upload)',
+  })
   @IsOptional()
   @ValidateNested()
   @Type(() => ExamSampleDto)
@@ -105,7 +122,8 @@ export class CreateExamDto {
   subjects?: CreateExamSubjectDto[];
 
   @ApiPropertyOptional({
-    description: 'Apply the exam to these classes: one Exam row per class sharing an examGroupId. Omit for a single standalone exam.',
+    description:
+      'Apply the exam to these classes: one Exam row per class sharing an examGroupId. Omit for a single standalone exam.',
     type: [String],
   })
   @IsOptional()
@@ -113,7 +131,9 @@ export class CreateExamDto {
   @IsUUID('4', { each: true })
   classIds?: string[];
 
-  @ApiPropertyOptional({ description: 'Reference sample paper (staged upload)' })
+  @ApiPropertyOptional({
+    description: 'Reference sample paper (staged upload)',
+  })
   @IsOptional()
   @IsObject()
   @ValidateNested()
@@ -148,7 +168,9 @@ export class UpdateExamDto {
   @IsIn([...EXAM_STATUSES])
   status?: string;
 
-  @ApiPropertyOptional({ description: 'Replace the sample paper, or null to remove it' })
+  @ApiPropertyOptional({
+    description: 'Replace the sample paper, or null to remove it',
+  })
   @IsOptional()
   @IsObject()
   @ValidateNested()
@@ -190,7 +212,8 @@ export class CreateRoomAssignmentDto {
   invigilatorIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'Seated students in explicit order (seatOrder follows array order). Omit to auto-fill from the exam classes sorted by name.',
+    description:
+      'Seated students in explicit order (seatOrder follows array order). Omit to auto-fill from the exam classes sorted by name.',
     type: [String],
   })
   @IsOptional()
@@ -200,7 +223,10 @@ export class CreateRoomAssignmentDto {
 }
 
 export class UpdateRoomAssignmentDto {
-  @ApiProperty({ description: 'Replacement set of invigilating teachers', type: [String] })
+  @ApiProperty({
+    description: 'Replacement set of invigilating teachers',
+    type: [String],
+  })
   @IsArray()
   @IsUUID('4', { each: true })
   invigilatorIds: string[];

@@ -33,8 +33,7 @@ export class PublicInquiriesService {
     return {
       id: inquiry.id,
       received: true,
-      message:
-        'Thank you — our team will contact you within one working day.',
+      message: 'Thank you — our team will contact you within one working day.',
     };
   }
 }

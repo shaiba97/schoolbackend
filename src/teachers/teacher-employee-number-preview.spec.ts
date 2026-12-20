@@ -9,7 +9,10 @@ const year = String(new Date().getFullYear()).slice(-2);
 function mockPrisma(tx: Record<string, unknown>) {
   return {
     withTenant: jest.fn(),
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
 }
 
@@ -20,8 +23,14 @@ function mockStorage() {
 describe('TeachersService.previewEmployeeNumber', () => {
   it('derives the next number from the department letter', async () => {
     const tx = {
-      department: { findFirst: jest.fn().mockResolvedValue({ name: 'Mathematics' }) },
-      teacher: { findMany: jest.fn().mockResolvedValue([{ employeeNumber: `${year}CPM001` }]) },
+      department: {
+        findFirst: jest.fn().mockResolvedValue({ name: 'Mathematics' }),
+      },
+      teacher: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ employeeNumber: `${year}CPM001` }]),
+      },
     };
     const service = new TeachersService(mockPrisma(tx), mockStorage());
 
@@ -36,17 +45,23 @@ describe('TeachersService.previewEmployeeNumber', () => {
 
   it('advances the sequence past the highest existing number', async () => {
     const tx = {
-      department: { findFirst: jest.fn().mockResolvedValue({ name: 'Arabic Language' }) },
+      department: {
+        findFirst: jest.fn().mockResolvedValue({ name: 'Arabic Language' }),
+      },
       teacher: {
-        findMany: jest.fn().mockResolvedValue([
-          { employeeNumber: `${year}CPA001` },
-          { employeeNumber: `${year}CPA002` },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { employeeNumber: `${year}CPA001` },
+            { employeeNumber: `${year}CPA002` },
+          ]),
       },
     };
     const service = new TeachersService(mockPrisma(tx), mockStorage());
 
-    await expect(service.previewEmployeeNumber(tenantId, departmentId)).resolves.toEqual({
+    await expect(
+      service.previewEmployeeNumber(tenantId, departmentId),
+    ).resolves.toEqual({
       employeeNumber: `${year}CPA003`,
     });
   });

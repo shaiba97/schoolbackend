@@ -7,10 +7,19 @@ const LINK_ID = 'link-1';
 const TRANSPORT_FEE = 300000;
 
 // Tuition 4,000,000 / reg 0 / two installments of 2,000,000.
-function makePayTx(existingAllocs: any[] = [], linkTransportFee = TRANSPORT_FEE) {
+function makePayTx(
+  existingAllocs: any[] = [],
+  linkTransportFee = TRANSPORT_FEE,
+) {
   const tx: any = {
     academicYear: { findFirst: jest.fn(async () => ({ id: 'year-1' })) },
-    student: { findFirst: jest.fn(async () => ({ id: STUDENT_ID, educationLevel: 'SECONDARY', grade: 1 })) },
+    student: {
+      findFirst: jest.fn(async () => ({
+        id: STUDENT_ID,
+        educationLevel: 'SECONDARY',
+        grade: 1,
+      })),
+    },
     studentFeeStructure: {
       findFirst: jest.fn(async () => ({
         id: LINK_ID,
@@ -48,7 +57,18 @@ function makeService(tx: any) {
   const prisma: any = { withTenant: async (_t: string, cb: any) => cb(tx) };
   const noop: any = {};
   const realtime: any = { emitDomainEvent: jest.fn(async () => undefined) };
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, realtime);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    realtime,
+  );
 }
 
 function makeReadService(tx: any) {
@@ -58,16 +78,29 @@ function makeReadService(tx: any) {
   };
   const noop: any = {};
   const realtime: any = { emitDomainEvent: jest.fn(async () => undefined) };
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, realtime);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    realtime,
+  );
 }
 
 // Build the wider tx used by buildSchedules / getStudentLedger / listPayments.
-function makeBillingTx(o: {
-  transportFee?: number;
-  schedAllocs?: any[];
-  payments?: any[];
-  installments?: { installmentNo: number; amount: number }[];
-} = {}) {
+function makeBillingTx(
+  o: {
+    transportFee?: number;
+    schedAllocs?: any[];
+    payments?: any[];
+    installments?: { installmentNo: number; amount: number }[];
+  } = {},
+) {
   const link = {
     id: LINK_ID,
     studentId: STUDENT_ID,
@@ -81,10 +114,16 @@ function makeBillingTx(o: {
       registrationFee: 0,
       tuitionFee: 4000000,
       frequency: 'ANNUAL',
-      installments: (o.installments ?? [
-        { installmentNo: 1, amount: 2000000 },
-        { installmentNo: 2, amount: 2000000 },
-      ]).map((i, ix) => ({ id: `fi-${ix}`, dueDate: new Date('2026-12-01T00:00:00Z'), ...i })),
+      installments: (
+        o.installments ?? [
+          { installmentNo: 1, amount: 2000000 },
+          { installmentNo: 2, amount: 2000000 },
+        ]
+      ).map((i, ix) => ({
+        id: `fi-${ix}`,
+        dueDate: new Date('2027-12-01T00:00:00Z'),
+        ...i,
+      })),
     },
     schoolClass: null,
   };
@@ -117,7 +156,13 @@ function makeBillingTx(o: {
   return tx;
 }
 
-const schedAlloc = (paymentId: string, installmentNo: number | null, kind: string, amount: number, createdAt: string) => ({
+const schedAlloc = (
+  paymentId: string,
+  installmentNo: number | null,
+  kind: string,
+  amount: number,
+  createdAt: string,
+) => ({
   installmentNo,
   kind,
   amount,
@@ -127,7 +172,12 @@ const schedAlloc = (paymentId: string, installmentNo: number | null, kind: strin
   payment: { status: 'COMPLETED' },
 });
 
-const priorAlloc = (kind: string, amount: number, installmentNo: number | null = null, status = 'COMPLETED') => ({
+const priorAlloc = (
+  kind: string,
+  amount: number,
+  installmentNo: number | null = null,
+  status = 'COMPLETED',
+) => ({
   installmentNo,
   kind,
   amount,
@@ -148,7 +198,15 @@ describe('recordPayment — TRANSPORT allocations', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           allocations: {
-            create: [{ studentFeeStructureId: LINK_ID, feeInstallmentId: null, installmentNo: null, amount: TRANSPORT_FEE, kind: 'TRANSPORT' }],
+            create: [
+              {
+                studentFeeStructureId: LINK_ID,
+                feeInstallmentId: null,
+                installmentNo: null,
+                amount: TRANSPORT_FEE,
+                kind: 'TRANSPORT',
+              },
+            ],
           },
         }),
       }),
@@ -220,7 +278,9 @@ describe('recordPaymentAllOutstanding — transport rides pay-all', () => {
     expect(res.amount).toBe(3800000);
     const kinds = res.allocations.map((a: any) => a.kind);
     expect(kinds).toContain('TRANSPORT');
-    expect(res.allocations.find((a: any) => a.kind === 'TRANSPORT').amount).toBe(300000);
+    expect(
+      res.allocations.find((a: any) => a.kind === 'TRANSPORT').amount,
+    ).toBe(300000);
   });
 
   it('changes nothing for a student without a transport fee', async () => {
@@ -236,7 +296,10 @@ describe('recordPaymentAllOutstanding — transport rides pay-all', () => {
   it('still settles via transport remainder after full-settlement discounts used their targets', async () => {
     // Discounts are out of scope here (no discountIds), so the transport
     // remainder must ride along even when the discount branch was not taken.
-    const tx = makePayTx([priorAlloc('INSTALLMENT', 2000000, 1), priorAlloc('INSTALLMENT', 2000000, 2)]);
+    const tx = makePayTx([
+      priorAlloc('INSTALLMENT', 2000000, 1),
+      priorAlloc('INSTALLMENT', 2000000, 2),
+    ]);
     const svc = makeService(tx);
     const res: any = await svc.recordPaymentAllOutstanding(TENANT, {
       studentId: STUDENT_ID,
@@ -272,7 +335,13 @@ describe('buildSchedules — transport totals', () => {
       schedAllocs: [
         schedAlloc('pay-1', 1, 'INSTALLMENT', 2000000, '2026-10-01T10:00:00Z'),
         schedAlloc('pay-2', 2, 'INSTALLMENT', 2000000, '2026-10-02T10:00:00Z'),
-        schedAlloc('pay-3', null, 'TRANSPORT', TRANSPORT_FEE, '2026-10-03T10:00:00Z'),
+        schedAlloc(
+          'pay-3',
+          null,
+          'TRANSPORT',
+          TRANSPORT_FEE,
+          '2026-10-03T10:00:00Z',
+        ),
       ],
     });
     const svc = makeReadService(tx);
@@ -285,7 +354,15 @@ describe('getStudentLedger — transport rows and totals', () => {
   it('adds a Transport Fee fee row that feeds the assigned total', async () => {
     const tx = makeBillingTx({
       transportFee: TRANSPORT_FEE,
-      schedAllocs: [schedAlloc('pay-1', null, 'TRANSPORT', TRANSPORT_FEE, '2026-10-02T10:00:00Z')],
+      schedAllocs: [
+        schedAlloc(
+          'pay-1',
+          null,
+          'TRANSPORT',
+          TRANSPORT_FEE,
+          '2026-10-02T10:00:00Z',
+        ),
+      ],
       payments: [
         {
           id: 'pay-1',
@@ -297,7 +374,9 @@ describe('getStudentLedger — transport rows and totals', () => {
           status: 'COMPLETED',
           paidAt: new Date('2026-10-02T10:00:00Z'),
           createdAt: new Date('2026-10-02T10:00:00Z'),
-          allocations: [{ kind: 'TRANSPORT', installmentNo: null, amount: TRANSPORT_FEE }],
+          allocations: [
+            { kind: 'TRANSPORT', installmentNo: null, amount: TRANSPORT_FEE },
+          ],
         },
       ],
     });
@@ -327,7 +406,9 @@ describe('getStudentLedger — transport rows and totals', () => {
           status: 'COMPLETED',
           paidAt: new Date('2026-10-02T10:00:00Z'),
           createdAt: new Date('2026-10-02T10:00:00Z'),
-          allocations: [{ kind: 'TRANSPORT', installmentNo: null, amount: TRANSPORT_FEE }],
+          allocations: [
+            { kind: 'TRANSPORT', installmentNo: null, amount: TRANSPORT_FEE },
+          ],
         },
       ],
     });
@@ -348,20 +429,47 @@ describe('listPayments — transport labels and progress', () => {
     status: 'COMPLETED',
     paidAt: new Date('2026-10-02T10:00:00Z'),
     createdAt: new Date('2026-10-02T10:00:00Z'),
-    student: { id: STUDENT_ID, firstName: 'Amina', lastName: 'Khalid', educationLevel: 'SECONDARY', grade: 1 },
+    student: {
+      id: STUDENT_ID,
+      firstName: 'Amina',
+      lastName: 'Khalid',
+      educationLevel: 'SECONDARY',
+      grade: 1,
+    },
     allocations,
   });
 
   it("labels a transport-only payment 'Transport'", async () => {
     const tx = makeBillingTx({
       transportFee: TRANSPORT_FEE,
-      schedAllocs: [schedAlloc('pay-1', null, 'TRANSPORT', TRANSPORT_FEE, '2026-10-02T10:00:00Z')],
-      payments: [payRow('pay-1', TRANSPORT_FEE, [{ kind: 'TRANSPORT', installmentNo: null, amount: TRANSPORT_FEE, createdAt: new Date('2026-10-02T10:00:00Z') }])],
+      schedAllocs: [
+        schedAlloc(
+          'pay-1',
+          null,
+          'TRANSPORT',
+          TRANSPORT_FEE,
+          '2026-10-02T10:00:00Z',
+        ),
+      ],
+      payments: [
+        payRow('pay-1', TRANSPORT_FEE, [
+          {
+            kind: 'TRANSPORT',
+            installmentNo: null,
+            amount: TRANSPORT_FEE,
+            createdAt: new Date('2026-10-02T10:00:00Z'),
+          },
+        ]),
+      ],
     });
     const svc = makeReadService(tx);
     const rows: any[] = await svc.listPayments(TENANT);
     expect(rows[0].allocationTarget).toBe('Transport');
-    expect(rows[0].installmentProgress).toMatchObject({ invoiceAmount: TRANSPORT_FEE, amountPaidToDate: TRANSPORT_FEE, percent: 100 });
+    expect(rows[0].installmentProgress).toMatchObject({
+      invoiceAmount: TRANSPORT_FEE,
+      amountPaidToDate: TRANSPORT_FEE,
+      percent: 100,
+    });
   });
 });
 
@@ -369,7 +477,11 @@ describe('setStudentTransportFee / getTransportFeeStatus', () => {
   it('sets the transport fee on the student link and echoes it', async () => {
     const tx = makePayTx();
     const svc = makeService(tx);
-    const res: any = await svc.setStudentTransportFee(TENANT, STUDENT_ID, 250000);
+    const res: any = await svc.setStudentTransportFee(
+      TENANT,
+      STUDENT_ID,
+      250000,
+    );
     expect(res).toEqual({ studentId: STUDENT_ID, transportFee: 250000 });
     expect(tx.studentFeeStructure.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -381,7 +493,9 @@ describe('setStudentTransportFee / getTransportFeeStatus', () => {
 
   it('rejects a negative amount', async () => {
     const svc = makeService(makePayTx());
-    await expect(svc.setStudentTransportFee(TENANT, STUDENT_ID, -1)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      svc.setStudentTransportFee(TENANT, STUDENT_ID, -1),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects when the student has no linked fee structure', async () => {
@@ -391,14 +505,22 @@ describe('setStudentTransportFee / getTransportFeeStatus', () => {
     tx.studentFeeStructure.findFirst = jest.fn(async () => null);
     tx.feeStructure = { findMany: jest.fn(async () => []) };
     const svc = makeService(tx);
-    await expect(svc.setStudentTransportFee(TENANT, STUDENT_ID, 250000)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      svc.setStudentTransportFee(TENANT, STUDENT_ID, 250000),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns PAID / PARTIAL / PENDING from allocations', async () => {
     const tx = makeBillingTx({
       transportFee: TRANSPORT_FEE,
       schedAllocs: [
-        schedAlloc('pay-1', null, 'TRANSPORT', TRANSPORT_FEE, '2026-10-02T10:00:00Z'),
+        schedAlloc(
+          'pay-1',
+          null,
+          'TRANSPORT',
+          TRANSPORT_FEE,
+          '2026-10-02T10:00:00Z',
+        ),
       ],
     });
     const svc = makeReadService(tx);

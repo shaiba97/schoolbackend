@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { TeachersService } from './teachers.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { StorageService } from '../storage/storage.service';
@@ -10,8 +14,14 @@ const stagedKey = `staging/${tenantId}/${draftId}/CREDENTIAL/abc-passport.pdf`;
 
 function mockPrisma(tx: Record<string, unknown>) {
   return {
-    withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenant: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
 }
 
@@ -41,7 +51,11 @@ function upload(overrides: Record<string, unknown> = {}) {
 describe('TeachersService credential documents', () => {
   describe('addCredential', () => {
     it('stores a named document and defaults the source to academic affairs', async () => {
-      const create = jest.fn().mockResolvedValue({ id: 'cred-1', title: 'Passport', source: 'ACADEMIC_AFFAIRS' });
+      const create = jest.fn().mockResolvedValue({
+        id: 'cred-1',
+        title: 'Passport',
+        source: 'ACADEMIC_AFFAIRS',
+      });
       const tx = {
         teacher: { findFirst: jest.fn().mockResolvedValue({ id: teacherId }) },
         teacherCredential: { create },
@@ -71,7 +85,11 @@ describe('TeachersService credential documents', () => {
       };
       const service = new TeachersService(mockPrisma(tx), mockStorage());
 
-      await service.addCredential(tenantId, teacherId, upload({ source: 'TEACHER' }));
+      await service.addCredential(
+        tenantId,
+        teacherId,
+        upload({ source: 'TEACHER' }),
+      );
 
       expect(create.mock.calls[0][0].data.source).toBe('TEACHER');
     });
@@ -84,7 +102,11 @@ describe('TeachersService credential documents', () => {
       };
       const service = new TeachersService(mockPrisma(tx), mockStorage());
 
-      await service.addCredential(tenantId, teacherId, upload({ title: '  Passport  ' }));
+      await service.addCredential(
+        tenantId,
+        teacherId,
+        upload({ title: '  Passport  ' }),
+      );
 
       expect(create.mock.calls[0][0].data.title).toBe('Passport');
     });
@@ -97,7 +119,9 @@ describe('TeachersService credential documents', () => {
         service.addCredential(
           tenantId,
           teacherId,
-          upload({ objectKey: `teachers/${tenantId}/${teacherId}/CREDENTIAL/somebody-elses.pdf` }),
+          upload({
+            objectKey: `teachers/${tenantId}/${teacherId}/CREDENTIAL/somebody-elses.pdf`,
+          }),
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
@@ -110,7 +134,11 @@ describe('TeachersService credential documents', () => {
       const foreignKey = `staging/99999999-9999-4999-8999-999999999999/${draftId}/CREDENTIAL/x.pdf`;
 
       await expect(
-        service.addCredential(tenantId, teacherId, upload({ objectKey: foreignKey })),
+        service.addCredential(
+          tenantId,
+          teacherId,
+          upload({ objectKey: foreignKey }),
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(storage.moveToTeacher).not.toHaveBeenCalled();
@@ -121,7 +149,11 @@ describe('TeachersService credential documents', () => {
       const service = new TeachersService(mockPrisma({}), storage);
 
       await expect(
-        service.addCredential(tenantId, teacherId, upload({ contentType: 'text/html' })),
+        service.addCredential(
+          tenantId,
+          teacherId,
+          upload({ contentType: 'text/html' }),
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(storage.moveToTeacher).not.toHaveBeenCalled();
@@ -131,25 +163,33 @@ describe('TeachersService credential documents', () => {
       const tx = {
         teacher: { findFirst: jest.fn().mockResolvedValue({ id: teacherId }) },
         teacherCredential: {
-          create: jest.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
+          create: jest
+            .fn()
+            .mockRejectedValue(
+              Object.assign(new Error('unique'), { code: 'P2002' }),
+            ),
         },
       };
       const service = new TeachersService(mockPrisma(tx), mockStorage());
 
-      await expect(service.addCredential(tenantId, teacherId, upload())).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(
+        service.addCredential(tenantId, teacherId, upload()),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
 
     it('deletes the moved file when the row cannot be written', async () => {
       const tx = {
         teacher: { findFirst: jest.fn().mockResolvedValue({ id: teacherId }) },
-        teacherCredential: { create: jest.fn().mockRejectedValue(new Error('db down')) },
+        teacherCredential: {
+          create: jest.fn().mockRejectedValue(new Error('db down')),
+        },
       };
       const storage = mockStorage();
       const service = new TeachersService(mockPrisma(tx), storage);
 
-      await expect(service.addCredential(tenantId, teacherId, upload())).rejects.toThrow('db down');
+      await expect(
+        service.addCredential(tenantId, teacherId, upload()),
+      ).rejects.toThrow('db down');
 
       expect(storage.deleteObject).toHaveBeenCalledWith(
         `teachers/${tenantId}/${teacherId}/CREDENTIAL/moved-passport.pdf`,
@@ -174,15 +214,17 @@ describe('TeachersService credential documents', () => {
       };
       const service = new TeachersService(mockPrisma(tx), mockStorage());
 
-      await expect(service.addCredential(tenantId, teacherId, upload())).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.addCredential(tenantId, teacherId, upload()),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
   describe('updateCredential', () => {
     it('renames a document without touching storage', async () => {
-      const update = jest.fn().mockResolvedValue({ id: 'cred-1', title: 'National ID' });
+      const update = jest
+        .fn()
+        .mockResolvedValue({ id: 'cred-1', title: 'National ID' });
       const tx = {
         teacherCredential: {
           findFirst: jest.fn().mockResolvedValue({
@@ -195,7 +237,9 @@ describe('TeachersService credential documents', () => {
       const storage = mockStorage();
       const service = new TeachersService(mockPrisma(tx), storage);
 
-      await service.updateCredential(tenantId, teacherId, 'cred-1', { title: 'National ID' });
+      await service.updateCredential(tenantId, teacherId, 'cred-1', {
+        title: 'National ID',
+      });
 
       expect(update).toHaveBeenCalledWith({
         where: { id_tenantId: { id: 'cred-1', tenantId } },
@@ -211,7 +255,9 @@ describe('TeachersService credential documents', () => {
       const update = jest.fn().mockResolvedValue({ id: 'cred-1' });
       const tx = {
         teacherCredential: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'cred-1', objectKey: oldKey }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'cred-1', objectKey: oldKey }),
           update,
         },
       };
@@ -233,15 +279,23 @@ describe('TeachersService credential documents', () => {
       const oldKey = `teachers/${tenantId}/${teacherId}/CREDENTIAL/old.pdf`;
       const tx = {
         teacherCredential: {
-          findFirst: jest.fn().mockResolvedValue({ id: 'cred-1', objectKey: oldKey }),
-          update: jest.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ id: 'cred-1', objectKey: oldKey }),
+          update: jest
+            .fn()
+            .mockRejectedValue(
+              Object.assign(new Error('unique'), { code: 'P2002' }),
+            ),
         },
       };
       const storage = mockStorage();
       const service = new TeachersService(mockPrisma(tx), storage);
 
       await expect(
-        service.updateCredential(tenantId, teacherId, 'cred-1', { title: 'Passport' }),
+        service.updateCredential(tenantId, teacherId, 'cred-1', {
+          title: 'Passport',
+        }),
       ).rejects.toBeInstanceOf(ConflictException);
 
       expect(storage.deleteObject).not.toHaveBeenCalled();
@@ -259,12 +313,16 @@ describe('TeachersService credential documents', () => {
       const service = new TeachersService(mockPrisma({}), mockStorage());
 
       await expect(
-        service.updateCredential(tenantId, teacherId, 'cred-1', { objectKey: stagedKey }),
+        service.updateCredential(tenantId, teacherId, 'cred-1', {
+          objectKey: stagedKey,
+        }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it('404s for a document belonging to another teacher', async () => {
-      const tx = { teacherCredential: { findFirst: jest.fn().mockResolvedValue(null) } };
+      const tx = {
+        teacherCredential: { findFirst: jest.fn().mockResolvedValue(null) },
+      };
       const service = new TeachersService(mockPrisma(tx), mockStorage());
 
       await expect(
@@ -286,23 +344,29 @@ describe('TeachersService credential documents', () => {
       const storage = mockStorage();
       const service = new TeachersService(mockPrisma(tx), storage);
 
-      await expect(service.deleteCredential(tenantId, teacherId, 'cred-1')).resolves.toEqual({
+      await expect(
+        service.deleteCredential(tenantId, teacherId, 'cred-1'),
+      ).resolves.toEqual({
         deleted: true,
         id: 'cred-1',
       });
 
-      expect(remove).toHaveBeenCalledWith({ where: { id_tenantId: { id: 'cred-1', tenantId } } });
+      expect(remove).toHaveBeenCalledWith({
+        where: { id_tenantId: { id: 'cred-1', tenantId } },
+      });
       expect(storage.deleteObject).toHaveBeenCalledWith(objectKey);
     });
 
     it('404s without deleting anything when the row is missing', async () => {
-      const tx = { teacherCredential: { findFirst: jest.fn().mockResolvedValue(null) } };
+      const tx = {
+        teacherCredential: { findFirst: jest.fn().mockResolvedValue(null) },
+      };
       const storage = mockStorage();
       const service = new TeachersService(mockPrisma(tx), storage);
 
-      await expect(service.deleteCredential(tenantId, teacherId, 'nope')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.deleteCredential(tenantId, teacherId, 'nope'),
+      ).rejects.toBeInstanceOf(NotFoundException);
 
       expect(storage.deleteObject).not.toHaveBeenCalled();
     });
@@ -327,12 +391,14 @@ describe('TeachersService credential documents', () => {
       );
 
       const missing = new TeachersService(
-        mockPrisma({ teacher: { findFirst: jest.fn().mockResolvedValue(null) } }),
+        mockPrisma({
+          teacher: { findFirst: jest.fn().mockResolvedValue(null) },
+        }),
         mockStorage(),
       );
-      await expect(missing.listCredentials(tenantId, 'ghost')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        missing.listCredentials(tenantId, 'ghost'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

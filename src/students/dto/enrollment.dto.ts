@@ -18,13 +18,16 @@ export class EnrollStudentDto {
   @IsUUID()
   classId: string;
 
-  @ApiPropertyOptional({ enum: ['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'] })
+  @ApiPropertyOptional({
+    enum: ['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'],
+  })
   @IsOptional()
   @IsEnum(['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'] as const)
   status?: string;
 
   @ApiPropertyOptional({
-    description: '2nd/3rd grade Secondary field of study; required there, forbidden elsewhere',
+    description:
+      '2nd/3rd grade Secondary field of study; required there, forbidden elsewhere',
     enum: STUDENT_FIELD_VALUES,
   })
   @IsOptional()
@@ -33,7 +36,9 @@ export class EnrollStudentDto {
 }
 
 export class UpdateEnrollmentDto {
-  @ApiPropertyOptional({ enum: ['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'] })
+  @ApiPropertyOptional({
+    enum: ['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'],
+  })
   @IsOptional()
   @IsEnum(['ACTIVE', 'COMPLETED', 'TRANSFERRED', 'WITHDRAWN'] as const)
   status?: string;

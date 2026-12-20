@@ -55,11 +55,21 @@ describe('onboarding payload validation', () => {
   });
 
   it('rejects an unsupported level', () => {
-    expect(validate({ levels: ['PRIMARY', 'MARTIAL_ARTS'] }).levels).toBeTruthy();
+    expect(
+      validate({ levels: ['PRIMARY', 'MARTIAL_ARTS'] }).levels,
+    ).toBeTruthy();
   });
 
   it('requires at least one level', () => {
-    expect(validate({ levels: [], secondaryTypes: [], tracks: [], gradeCounts: {}, trackStartGrade: undefined }).levels).toBeTruthy();
+    expect(
+      validate({
+        levels: [],
+        secondaryTypes: [],
+        tracks: [],
+        gradeCounts: {},
+        trackStartGrade: undefined,
+      }).levels,
+    ).toBeTruthy();
   });
 
   it('requires secondary types only when secondary is selected', () => {
@@ -84,7 +94,9 @@ describe('onboarding payload validation', () => {
 
   it('rejects grade counts outside 1..12 and counts for unselected levels', () => {
     expect(
-      validate({ gradeCounts: { PRIMARY: 0, SECONDARY: 3 } })['gradeCounts.PRIMARY'],
+      validate({ gradeCounts: { PRIMARY: 0, SECONDARY: 3 } })[
+        'gradeCounts.PRIMARY'
+      ],
     ).toBeTruthy();
     expect(
       validate({
@@ -169,11 +181,41 @@ describe('buildGrades', () => {
     });
 
     expect(grades).toEqual([
-      { level: 'PRIMARY', gradeNumber: 1, nameEn: 'Grade 1', nameAr: 'الصف الأول', sortOrder: 0 },
-      { level: 'PRIMARY', gradeNumber: 2, nameEn: 'Grade 2', nameAr: 'الصف الثاني', sortOrder: 1 },
-      { level: 'SECONDARY', gradeNumber: 1, nameEn: 'Grade 1', nameAr: 'الصف الأول', sortOrder: 2 },
-      { level: 'SECONDARY', gradeNumber: 2, nameEn: 'Grade 2', nameAr: 'الصف الثاني', sortOrder: 3 },
-      { level: 'SECONDARY', gradeNumber: 3, nameEn: 'Grade 3', nameAr: 'الصف الثالث', sortOrder: 4 },
+      {
+        level: 'PRIMARY',
+        gradeNumber: 1,
+        nameEn: 'Grade 1',
+        nameAr: 'الصف الأول',
+        sortOrder: 0,
+      },
+      {
+        level: 'PRIMARY',
+        gradeNumber: 2,
+        nameEn: 'Grade 2',
+        nameAr: 'الصف الثاني',
+        sortOrder: 1,
+      },
+      {
+        level: 'SECONDARY',
+        gradeNumber: 1,
+        nameEn: 'Grade 1',
+        nameAr: 'الصف الأول',
+        sortOrder: 2,
+      },
+      {
+        level: 'SECONDARY',
+        gradeNumber: 2,
+        nameEn: 'Grade 2',
+        nameAr: 'الصف الثاني',
+        sortOrder: 3,
+      },
+      {
+        level: 'SECONDARY',
+        gradeNumber: 3,
+        nameEn: 'Grade 3',
+        nameAr: 'الصف الثالث',
+        sortOrder: 4,
+      },
     ]);
   });
 

@@ -1,8 +1,25 @@
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export const EDUCATION_LEVEL_VALUES = ['SECONDARY', 'INTERMEDIATE'] as const;
-export const SCHOOL_GRADE_VALUES = ['FIRST', 'SECOND', 'THIRD', 'SIXTH', 'SEVENTH', 'EIGHTH', 'NINTH'] as const;
+export const SCHOOL_GRADE_VALUES = [
+  'FIRST',
+  'SECOND',
+  'THIRD',
+  'SIXTH',
+  'SEVENTH',
+  'EIGHTH',
+  'NINTH',
+] as const;
 export const CLASS_TRACK_VALUES = ['ART', 'SCIENCE'] as const;
 export const CLASS_GENDER_VALUES = ['BOYS', 'GIRLS', 'MIXED'] as const;
 

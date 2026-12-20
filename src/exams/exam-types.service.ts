@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateExamTypeDto, UpdateExamTypeDto } from './dto/exam-type.dto';
 
@@ -30,7 +34,9 @@ export class ExamTypesService {
         select: { id: true },
       });
       if (existing) {
-        throw new ConflictException('An exam type with this name already exists');
+        throw new ConflictException(
+          'An exam type with this name already exists',
+        );
       }
       try {
         return await tx.examType.create({
@@ -42,7 +48,9 @@ export class ExamTypesService {
         });
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('An exam type with this name already exists');
+          throw new ConflictException(
+            'An exam type with this name already exists',
+          );
         }
         throw error;
       }
@@ -60,7 +68,9 @@ export class ExamTypesService {
           select: { id: true },
         });
         if (dup) {
-          throw new ConflictException('An exam type with this name already exists');
+          throw new ConflictException(
+            'An exam type with this name already exists',
+          );
         }
       }
 
@@ -74,7 +84,9 @@ export class ExamTypesService {
         });
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('An exam type with this name already exists');
+          throw new ConflictException(
+            'An exam type with this name already exists',
+          );
         }
         throw error;
       }

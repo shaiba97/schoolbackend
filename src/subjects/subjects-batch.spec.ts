@@ -17,7 +17,9 @@ function mockTx() {
 
 function mockPrisma(tx: Record<string, any>) {
   return {
-    withTenant: jest.fn(async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx)),
+    withTenant: jest.fn(
+      async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
+    ),
     withTenantRead: jest.fn(),
   } as unknown as PrismaService;
 }
@@ -25,13 +27,11 @@ function mockPrisma(tx: Record<string, any>) {
 describe('SubjectsService.batchCreateSubjects', () => {
   it('writes the whole batch in one roundtrip and returns rows in input order', async () => {
     const tx = mockTx();
-    tx.subject.findMany
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        { id: 's-2', name: 'Beta', department: { id: deptId, name: 'Science' } },
-        { id: 's-1', name: 'Alpha', department: { id: deptId, name: 'Science' } },
-      ]);
-    const service = new SubjectsService(mockPrisma(tx) as any);
+    tx.subject.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      { id: 's-2', name: 'Beta', department: { id: deptId, name: 'Science' } },
+      { id: 's-1', name: 'Alpha', department: { id: deptId, name: 'Science' } },
+    ]);
+    const service = new SubjectsService(mockPrisma(tx));
 
     const result: any = await service.batchCreateSubjects(tenantId, {
       items: [
@@ -41,13 +41,16 @@ describe('SubjectsService.batchCreateSubjects', () => {
     });
 
     expect(tx.subject.createMany).toHaveBeenCalledTimes(1);
-    expect(result.created.map((row: any) => row.name)).toEqual(['Alpha', 'Beta']);
+    expect(result.created.map((row: any) => row.name)).toEqual([
+      'Alpha',
+      'Beta',
+    ]);
     expect(result.created[0].department).toBeDefined();
   });
 
   it('rejects duplicate names within one request without touching the database writes', async () => {
     const tx = mockTx();
-    const service = new SubjectsService(mockPrisma(tx) as any);
+    const service = new SubjectsService(mockPrisma(tx));
 
     await expect(
       service.batchCreateSubjects(tenantId, {

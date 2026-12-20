@@ -39,7 +39,10 @@ export class AttendanceController {
     @CurrentUser('userId') userId: string,
     @Body() dto: CreateAttendanceSessionDto,
   ) {
-    return this.service.createSession(tenantId, dto, { userId, roles: tenant?.roles });
+    return this.service.createSession(tenantId, dto, {
+      userId,
+      roles: tenant?.roles,
+    });
   }
 
   @Get('sessions/today')
@@ -83,7 +86,10 @@ export class AttendanceController {
     @Param('id') id: string,
     @Body() dto: BulkMarkAttendanceDto,
   ) {
-    return this.service.markBulk(tenantId, id, dto, { userId, roles: tenant?.roles });
+    return this.service.markBulk(tenantId, id, dto, {
+      userId,
+      roles: tenant?.roles,
+    });
   }
 
   @Get('students/:studentId')

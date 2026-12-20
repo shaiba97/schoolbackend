@@ -9,7 +9,10 @@ import {
   CreateSubjectDto,
   UpdateSubjectDto,
 } from './dto/subject.dto';
-import { CreateClassSubjectDto, UpdateClassSubjectDto } from './dto/class-subject.dto';
+import {
+  CreateClassSubjectDto,
+  UpdateClassSubjectDto,
+} from './dto/class-subject.dto';
 import { PaginatedResult } from '../common/pagination/pagination.dto';
 import { safeUserSelect } from '../common/safe-user.select';
 
@@ -17,13 +20,19 @@ import { safeUserSelect } from '../common/safe-user.select';
 export class SubjectsService {
   constructor(private prisma: PrismaService) {}
 
-  private async assertDepartmentsExist(tx: any, tenantId: string, departmentIds: string[]): Promise<void> {
+  private async assertDepartmentsExist(
+    tx: any,
+    tenantId: string,
+    departmentIds: string[],
+  ): Promise<void> {
     const unique = [...new Set(departmentIds)];
     const found = await tx.department.findMany({
       where: { tenantId, id: { in: unique } },
       select: { id: true },
     });
-    const known = new Set(found.map((department: { id: string }) => department.id));
+    const known = new Set(
+      found.map((department: { id: string }) => department.id),
+    );
     const missing = unique.filter((id) => !known.has(id));
     if (missing.length) throw new NotFoundException('Department not found');
   }
@@ -52,12 +61,18 @@ export class SubjectsService {
    */
   async batchCreateSubjects(tenantId: string, dto: BatchCreateSubjectsDto) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      await this.assertDepartmentsExist(tx, tenantId, dto.items.map((item) => item.departmentId));
+      await this.assertDepartmentsExist(
+        tx,
+        tenantId,
+        dto.items.map((item) => item.departmentId),
+      );
 
       const names = dto.items.map((item) => item.name.trim());
       const lowered = names.map((name) => name.toLowerCase());
       if (new Set(lowered).size !== lowered.length) {
-        throw new ConflictException('The same subject name appears more than once in this request');
+        throw new ConflictException(
+          'The same subject name appears more than once in this request',
+        );
       }
 
       const existing = await tx.subject.findMany({
@@ -65,7 +80,9 @@ export class SubjectsService {
         select: { name: true },
       });
       if (existing.length > 0) {
-        throw new ConflictException(`Subject already exists: ${existing[0].name}`);
+        throw new ConflictException(
+          `Subject already exists: ${existing[0].name}`,
+        );
       }
 
       // One roundtrip for the whole batch: per-row creates inside an
@@ -106,21 +123,34 @@ export class SubjectsService {
       where: { tenantId, id: { in: classIds } },
       select: { id: true, className: true },
     });
-    const known = new Set(classes.map((schoolClass: { id: string }) => schoolClass.id));
+    const known = new Set(
+      classes.map((schoolClass: { id: string }) => schoolClass.id),
+    );
     const missingClasses = classIds.filter((id) => !known.has(id));
     if (missingClasses.length) throw new NotFoundException('Class not found');
 
     const existing = await tx.classSubject.findMany({
-      where: { tenantId, classId: { in: classIds }, subjectId: { in: subjectIds } },
+      where: {
+        tenantId,
+        classId: { in: classIds },
+        subjectId: { in: subjectIds },
+      },
       select: { classId: true, subjectId: true },
     });
-    const present = new Set(existing.map((row: { classId: string; subjectId: string }) => `${row.classId}:${row.subjectId}`));
+    const present = new Set(
+      existing.map(
+        (row: { classId: string; subjectId: string }) =>
+          `${row.classId}:${row.subjectId}`,
+      ),
+    );
 
     let assigned = 0;
     for (const classId of classIds) {
       for (const subjectId of subjectIds) {
         if (present.has(`${classId}:${subjectId}`)) continue;
-        await tx.classSubject.create({ data: { tenantId, classId, subjectId } });
+        await tx.classSubject.create({
+          data: { tenantId, classId, subjectId },
+        });
         assigned += 1;
       }
     }
@@ -128,22 +158,35 @@ export class SubjectsService {
     return { assigned, skippedClasses: [] };
   }
 
-  async assignSubjectsToClasses(tenantId: string, subjectId: string, classIds: string[]) {
+  async assignSubjectsToClasses(
+    tenantId: string,
+    subjectId: string,
+    classIds: string[],
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const subject = await tx.subject.findFirst({ where: { id: subjectId, tenantId } });
+      const subject = await tx.subject.findFirst({
+        where: { id: subjectId, tenantId },
+      });
       if (!subject) throw new NotFoundException('Subject not found');
       return this.assignToClasses(tx, tenantId, [subjectId], classIds);
     });
   }
 
-  async findAllSubjects(tenantId: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAllSubjects(
+    tenantId: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const [data, total] = await Promise.all([
         tx.subject.findMany({
           where: { tenantId },
           orderBy: { name: 'asc' },
-          include: { department: true, _count: { select: { classSubjects: true } } },
+          include: {
+            department: true,
+            _count: { select: { classSubjects: true } },
+          },
           skip,
           take: limit,
         }),
@@ -152,12 +195,16 @@ export class SubjectsService {
 
       // "# Classes Assigned" counts distinct classes, one row each by construction.
       const assignments = await tx.classSubject.findMany({
-        where: { tenantId, subjectId: { in: data.map((subject: { id: string }) => subject.id) } },
+        where: {
+          tenantId,
+          subjectId: { in: data.map((subject: { id: string }) => subject.id) },
+        },
         select: { subjectId: true, classId: true },
       });
       const classesBySubject = new Map<string, Set<string>>();
       for (const assignment of assignments) {
-        const bucket = classesBySubject.get(assignment.subjectId) ?? new Set<string>();
+        const bucket =
+          classesBySubject.get(assignment.subjectId) ?? new Set<string>();
         bucket.add(assignment.classId);
         classesBySubject.set(assignment.subjectId, bucket);
       }
@@ -196,9 +243,14 @@ export class SubjectsService {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.subject.findFirst({ where: { id, tenantId } });
       if (!existing) throw new NotFoundException('Subject not found');
-      if (dto.departmentId) await this.assertDepartmentsExist(tx, tenantId, [dto.departmentId]);
+      if (dto.departmentId)
+        await this.assertDepartmentsExist(tx, tenantId, [dto.departmentId]);
 
-      return tx.subject.update({ where: { id }, data: dto, include: { department: true } });
+      return tx.subject.update({
+        where: { id },
+        data: dto,
+        include: { department: true },
+      });
     });
   }
 
@@ -219,7 +271,9 @@ export class SubjectsService {
         );
       }
       if (timetableSlots > 0) {
-        throw new ConflictException('Subject is used by timetable entries; clear those slots first');
+        throw new ConflictException(
+          'Subject is used by timetable entries; clear those slots first',
+        );
       }
 
       await tx.subject.delete({ where: { id } });
@@ -286,12 +340,16 @@ export class SubjectsService {
       const existing = await tx.classSubject.findFirst({
         where: { id: classSubjectId, tenantId },
       });
-      if (!existing) throw new NotFoundException('Class-subject assignment not found');
+      if (!existing)
+        throw new NotFoundException('Class-subject assignment not found');
 
       return tx.classSubject.update({
         where: { id: classSubjectId },
         data: { teacherId: dto.teacherId },
-        include: { subject: true, teacher: { include: { user: { select: safeUserSelect } } } },
+        include: {
+          subject: true,
+          teacher: { include: { user: { select: safeUserSelect } } },
+        },
       });
     });
   }
@@ -301,7 +359,8 @@ export class SubjectsService {
       const existing = await tx.classSubject.findFirst({
         where: { id: classSubjectId, tenantId },
       });
-      if (!existing) throw new NotFoundException('Class-subject assignment not found');
+      if (!existing)
+        throw new NotFoundException('Class-subject assignment not found');
 
       await tx.classSubject.delete({ where: { id: classSubjectId } });
       return { deleted: true };

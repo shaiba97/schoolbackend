@@ -38,11 +38,16 @@ export async function generateGuardianNumber(
   // Walk forward from 1: gaps left by deletions are reused, keeping the
   // yearly sequence dense. No counter row to lock or desync.
   let seq = 1;
-  while (seq <= GUARDIAN_NUMBER_MAX_SEQ && taken.has(formatGuardianNumber(year, seq))) {
+  while (
+    seq <= GUARDIAN_NUMBER_MAX_SEQ &&
+    taken.has(formatGuardianNumber(year, seq))
+  ) {
     seq += 1;
   }
   if (seq > GUARDIAN_NUMBER_MAX_SEQ) {
-    throw new Error(`Guardian numbers for ${year} are exhausted (max ${GUARDIAN_NUMBER_MAX_SEQ})`);
+    throw new Error(
+      `Guardian numbers for ${year} are exhausted (max ${GUARDIAN_NUMBER_MAX_SEQ})`,
+    );
   }
   return formatGuardianNumber(year, seq);
 }

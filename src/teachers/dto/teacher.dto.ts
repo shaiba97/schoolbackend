@@ -60,7 +60,10 @@ export class CreateTeacherDto {
   @MaxLength(100)
   lastName?: string;
 
-  @ApiProperty({ description: 'Sudanese mobile — the teacher\'s contact number and sign-in id' })
+  @ApiProperty({
+    description:
+      "Sudanese mobile — the teacher's contact number and sign-in id",
+  })
   @IsString()
   @Matches(/^(?:\+249|0)?9\d{8}$/, {
     message: 'phone must be a Sudanese mobile number, e.g. +249 91 234 5678',
@@ -125,7 +128,9 @@ export class UpdateTeacherDto {
   @MaxLength(100)
   lastName?: string;
 
-  @ApiPropertyOptional({ description: 'Sudanese mobile; unique within the school' })
+  @ApiPropertyOptional({
+    description: 'Sudanese mobile; unique within the school',
+  })
   @IsOptional()
   @IsString()
   @Matches(/^(?:\+249|0)?9\d{8}$/, {
@@ -191,7 +196,10 @@ export class UpdateTeacherStatusDto {
 }
 
 export class CreateTeacherCredentialDto {
-  @ApiProperty({ description: 'Display name, unique per teacher', maxLength: 150 })
+  @ApiProperty({
+    description: 'Display name, unique per teacher',
+    maxLength: 150,
+  })
   @IsString()
   @Matches(/\S/, { message: 'title must not be blank' })
   @MaxLength(150)
@@ -227,7 +235,10 @@ export class CreateTeacherCredentialDto {
 }
 
 export class UpdateTeacherCredentialDto {
-  @ApiPropertyOptional({ description: 'Display name, unique per teacher', maxLength: 150 })
+  @ApiPropertyOptional({
+    description: 'Display name, unique per teacher',
+    maxLength: 150,
+  })
   @IsOptional()
   @IsString()
   @Matches(/\S/, { message: 'title must not be blank' })

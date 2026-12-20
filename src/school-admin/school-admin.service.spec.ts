@@ -51,7 +51,9 @@ function build(overrides: Record<string, unknown> = {}) {
         status: 'ACTIVE',
         createdAt: new Date('2026-01-01'),
       }),
-      update: jest.fn().mockResolvedValue({ id: TENANT_ID, name: 'Springfield Academy' }),
+      update: jest
+        .fn()
+        .mockResolvedValue({ id: TENANT_ID, name: 'Springfield Academy' }),
     },
     tenantLicense: {
       findFirst: jest.fn().mockResolvedValue({
@@ -93,14 +95,18 @@ function build(overrides: Record<string, unknown> = {}) {
         },
       ]),
       findFirst: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockImplementation(async ({ data }: { data: Record<string, unknown> }) => ({
-        id: 'role-new',
-        name: data.name,
-        slug: data.slug,
-        description: data.description,
-        portal: data.portal,
-        isSystemRole: false,
-      })),
+      create: jest
+        .fn()
+        .mockImplementation(
+          async ({ data }: { data: Record<string, unknown> }) => ({
+            id: 'role-new',
+            name: data.name,
+            slug: data.slug,
+            description: data.description,
+            portal: data.portal,
+            isSystemRole: false,
+          }),
+        ),
       delete: jest.fn().mockResolvedValue({ id: 'role-new' }),
     },
     platformPlan: {
@@ -149,7 +155,10 @@ describe('SchoolAdminService.overview', () => {
 
     const result = await service.overview(TENANT_ID, USER_ID);
 
-    expect(result.admin).toMatchObject({ email: 'ada@school.edu', role: 'SCHOOL_ADMIN' });
+    expect(result.admin).toMatchObject({
+      email: 'ada@school.edu',
+      role: 'SCHOOL_ADMIN',
+    });
     expect(result.tenant.name).toBe('Springfield Academy');
     expect(result.subscription).toMatchObject({
       tier: 'PRIMARY',
@@ -204,12 +213,18 @@ describe('SchoolAdminService.updateProfile', () => {
   it('saves the admin personal details', async () => {
     const { service, prisma } = build();
 
-    await service.updateProfile(USER_ID, { firstName: 'Ada L.', phone: '+249900000001' });
+    await service.updateProfile(USER_ID, {
+      firstName: 'Ada L.',
+      phone: '+249900000001',
+    });
 
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: USER_ID },
-        data: expect.objectContaining({ firstName: 'Ada L.', phone: '+249900000001' }),
+        data: expect.objectContaining({
+          firstName: 'Ada L.',
+          phone: '+249900000001',
+        }),
       }),
     );
   });
@@ -219,12 +234,18 @@ describe('SchoolAdminService.updateTenant', () => {
   it('saves the school details', async () => {
     const { service, prisma } = build();
 
-    await service.updateTenant(TENANT_ID, { name: 'Springfield Academy', countryCode: 'SA' });
+    await service.updateTenant(TENANT_ID, {
+      name: 'Springfield Academy',
+      countryCode: 'SA',
+    });
 
     expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: TENANT_ID },
-        data: expect.objectContaining({ name: 'Springfield Academy', countryCode: 'SA' }),
+        data: expect.objectContaining({
+          name: 'Springfield Academy',
+          countryCode: 'SA',
+        }),
       }),
     );
   });
@@ -282,9 +303,9 @@ describe('SchoolAdminService.deletePosition', () => {
       _count: { memberships: 3 },
     });
 
-    await expect(service.deletePosition(TENANT_ID, 'role-1')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.deletePosition(TENANT_ID, 'role-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('deletes an empty position', async () => {
@@ -304,9 +325,9 @@ describe('SchoolAdminService.deletePosition', () => {
     const { service, prisma } = build();
     (prisma.role.findFirst as jest.Mock).mockResolvedValue(null);
 
-    await expect(service.deletePosition(TENANT_ID, 'role-9')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.deletePosition(TENANT_ID, 'role-9'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

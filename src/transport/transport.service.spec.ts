@@ -167,10 +167,7 @@ function makeTx(o: any = {}) {
         if (w?.studentId?.in) {
           rows = rows.filter((a: any) => w.studentId.in.includes(a.studentId));
         }
-        if (
-          w?.studentId !== undefined &&
-          typeof w.studentId === 'string'
-        ) {
+        if (w?.studentId !== undefined && typeof w.studentId === 'string') {
           rows = rows.filter((a: any) => a.studentId === w.studentId);
         }
         if (w?.tenantId !== undefined) {
@@ -219,16 +216,36 @@ function makeTx(o: any = {}) {
     },
     transportTrip: {
       findMany: jest.fn(async () => o.trips ?? []),
-      findFirst: jest.fn(async (args: any) => tripsOf(o).find((t: any) => matchWhere(t, args.where)) ?? null),
-      create: jest.fn(async ({ data }: any) => ({ id: 'trip-new', tenantId: TENANT, tripDate: new Date(), ...data })),
-      update: jest.fn(async ({ where, data }: any) => ({ ...tripsOf(o).find((t: any) => t.id === where.id), id: where.id, ...data })),
+      findFirst: jest.fn(
+        async (args: any) =>
+          tripsOf(o).find((t: any) => matchWhere(t, args.where)) ?? null,
+      ),
+      create: jest.fn(async ({ data }: any) => ({
+        id: 'trip-new',
+        tenantId: TENANT,
+        tripDate: new Date(),
+        ...data,
+      })),
+      update: jest.fn(async ({ where, data }: any) => ({
+        ...tripsOf(o).find((t: any) => t.id === where.id),
+        id: where.id,
+        ...data,
+      })),
       count: jest.fn(async () => (o.trips ?? []).length),
       deleteMany: jest.fn(async () => null),
     },
     transportTripEvent: {
       findMany: jest.fn(async () => o.events ?? []),
-      findFirst: jest.fn(async (args: any) => (o.events ?? []).find((e: any) => matchWhere(e, args.where)) ?? null),
-      create: jest.fn(async ({ data }: any) => ({ id: 'event-new', tenantId: TENANT, at: new Date(), ...data })),
+      findFirst: jest.fn(
+        async (args: any) =>
+          (o.events ?? []).find((e: any) => matchWhere(e, args.where)) ?? null,
+      ),
+      create: jest.fn(async ({ data }: any) => ({
+        id: 'event-new',
+        tenantId: TENANT,
+        at: new Date(),
+        ...data,
+      })),
       count: jest.fn(async () => (o.events ?? []).length),
       deleteMany: jest.fn(async () => null),
     },
@@ -245,7 +262,9 @@ function makeTx(o: any = {}) {
           .filter((s: any) => studentMatches(s, args.where))
           .sort(
             (a: any, b: any) =>
-              String(a.firstName ?? '').localeCompare(String(b.firstName ?? '')) ||
+              String(a.firstName ?? '').localeCompare(
+                String(b.firstName ?? ''),
+              ) ||
               String(a.lastName ?? '').localeCompare(String(b.lastName ?? '')),
           );
         const skip = args.skip ?? 0;
@@ -284,7 +303,11 @@ function makeService(
     withTenant: async (_t: string, cb: any) => cb(tx),
     withTenantRead: async (_t: string, cb: any) => cb(tx),
   };
-  return { svc: new TransportService(prisma, finance, realtime), finance, realtime };
+  return {
+    svc: new TransportService(prisma, finance, realtime),
+    finance,
+    realtime,
+  };
 }
 
 describe('vehicles', () => {
@@ -729,7 +752,15 @@ describe('trips', () => {
     makeTx({
       routes: [{ id: 'route-1', name: 'El Omda North', shift: 'BOTH' }],
       stops: [{ id: 'stop-1', routeId: 'route-1', name: 'Gate', sequence: 1 }],
-      assignments: [{ id: 'assign-1', studentId: 'student-1', routeId: 'route-1', student: rider, route: { id: 'route-1', name: 'El Omda North' } }],
+      assignments: [
+        {
+          id: 'assign-1',
+          studentId: 'student-1',
+          routeId: 'route-1',
+          student: rider,
+          route: { id: 'route-1', name: 'El Omda North' },
+        },
+      ],
       ...extra,
     });
 
@@ -759,15 +790,21 @@ describe('trips', () => {
   });
 
   it('rejects a second in-progress trip on the same route', async () => {
-    const tx = tripFixture({ trips: [{ id: 't1', routeId: 'route-1', status: 'IN_PROGRESS' }] });
+    const tx = tripFixture({
+      trips: [{ id: 't1', routeId: 'route-1', status: 'IN_PROGRESS' }],
+    });
     const { svc } = makeService(tx);
-    await expect(svc.startTrip(TENANT, 'route-1')).rejects.toBeInstanceOf(ConflictException);
+    await expect(svc.startTrip(TENANT, 'route-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
     expect(tx.transportTrip.create).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown route when reporting the trip', async () => {
     const { svc } = makeService(makeTx());
-    await expect(svc.startTrip(TENANT, 'ghost-route')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.startTrip(TENANT, 'ghost-route')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('records an arrival with an event, notifications and a bus_arrived_stop emit', async () => {
@@ -794,34 +831,49 @@ describe('trips', () => {
       expect.objectContaining({
         kind: 'bus_arrived_stop',
         rooms: ['user:guardian-user-1'],
-        payload: expect.objectContaining({ stopId: 'stop-1', routeId: 'route-1' }),
+        payload: expect.objectContaining({
+          stopId: 'stop-1',
+          routeId: 'route-1',
+        }),
       }),
     );
   });
 
   it('rejects an arrival when the trip is already completed', async () => {
-    const tx = tripFixture({ trips: [{ id: 't1', routeId: 'route-1', status: 'COMPLETED' }] });
+    const tx = tripFixture({
+      trips: [{ id: 't1', routeId: 'route-1', status: 'COMPLETED' }],
+    });
     const { svc } = makeService(tx);
-    await expect(svc.recordArrival(TENANT, 't1', 'stop-1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      svc.recordArrival(TENANT, 't1', 'stop-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(tx.transportTripEvent.create).not.toHaveBeenCalled();
   });
 
   it('rejects an arrival at a stop that is not on the trip route', async () => {
     const tx = tripFixture({
       trips: [{ id: 't1', routeId: 'route-1' }],
-      stops: [{ id: 'stop-9', routeId: 'route-9', name: 'Elsewhere', sequence: 1 }],
+      stops: [
+        { id: 'stop-9', routeId: 'route-9', name: 'Elsewhere', sequence: 1 },
+      ],
     });
     const { svc } = makeService(tx);
-    await expect(svc.recordArrival(TENANT, 't1', 'stop-9')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      svc.recordArrival(TENANT, 't1', 'stop-9'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects a duplicate arrival at the same stop', async () => {
     const tx = tripFixture({
       trips: [{ id: 't1', routeId: 'route-1' }],
-      events: [{ id: 'e1', tripId: 't1', stopId: 'stop-1', type: 'ARRIVED_STOP' }],
+      events: [
+        { id: 'e1', tripId: 't1', stopId: 'stop-1', type: 'ARRIVED_STOP' },
+      ],
     });
     const { svc } = makeService(tx);
-    await expect(svc.recordArrival(TENANT, 't1', 'stop-1')).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      svc.recordArrival(TENANT, 't1', 'stop-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('completes a trip without emitting an event', async () => {
@@ -837,7 +889,18 @@ describe('trips', () => {
   });
 
   it('gets trip detail with events and route', async () => {
-    const tx = tripFixture({ trips: [{ id: 't1', routeId: 'route-1' }], events: [{ id: 'e1', tripId: 't1', stopId: 'stop-1', type: 'ARRIVED_STOP', stop: { name: 'Gate' } }] });
+    const tx = tripFixture({
+      trips: [{ id: 't1', routeId: 'route-1' }],
+      events: [
+        {
+          id: 'e1',
+          tripId: 't1',
+          stopId: 'stop-1',
+          type: 'ARRIVED_STOP',
+          stop: { name: 'Gate' },
+        },
+      ],
+    });
     const { svc } = makeService(tx);
     const res: any = await svc.getTrip(TENANT, 't1');
     expect(res.route.name).toBe('El Omda North');
@@ -846,14 +909,24 @@ describe('trips', () => {
 
   it('rejects an unknown trip on getTrip', async () => {
     const { svc } = makeService(makeTx());
-    await expect(svc.getTrip(TENANT, 'ghost')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(svc.getTrip(TENANT, 'ghost')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 
   it('lists trip history for a route (newest first)', async () => {
     const tx = tripFixture({
       trips: [
-        { id: 't2', routeId: 'route-1', startedAt: new Date('2026-01-02T06:00:00Z') },
-        { id: 't1', routeId: 'route-1', startedAt: new Date('2026-01-01T06:00:00Z') },
+        {
+          id: 't2',
+          routeId: 'route-1',
+          startedAt: new Date('2026-01-02T06:00:00Z'),
+        },
+        {
+          id: 't1',
+          routeId: 'route-1',
+          startedAt: new Date('2026-01-01T06:00:00Z'),
+        },
       ],
     });
     const { svc } = makeService(tx);
@@ -865,7 +938,9 @@ describe('trips', () => {
 describe('vehicle details', () => {
   it('returns a bus with its routes plus per-route stop/assignment counts', async () => {
     const tx = makeTx({
-      buses: [{ id: 'bus-1', plateNumber: 'PL-1', status: 'ACTIVE', capacity: 20 }],
+      buses: [
+        { id: 'bus-1', plateNumber: 'PL-1', status: 'ACTIVE', capacity: 20 },
+      ],
       routes: [
         { id: 'route-3', busId: 'bus-9', name: 'Other' },
         { id: 'route-2', busId: 'bus-1', name: 'South', shift: 'EVENING' },
@@ -875,9 +950,7 @@ describe('vehicle details', () => {
         { id: 's1', routeId: 'route-1', name: 'A', sequence: 1 },
         { id: 's2', routeId: 'route-1', name: 'B', sequence: 2 },
       ],
-      assignments: [
-        { id: 'a1', studentId: 'student-1', routeId: 'route-2' },
-      ],
+      assignments: [{ id: 'a1', studentId: 'student-1', routeId: 'route-2' }],
     });
     const { svc } = makeService(tx);
     const res: any = await svc.getVehicle(TENANT, 'bus-1');
@@ -930,7 +1003,13 @@ describe('assignable student candidates', () => {
       routes: [{ id: 'route-1', name: 'El Omda North', shift: 'BOTH' }],
       stops: [{ id: 'stop-1', routeId: 'route-1', name: 'Gate', sequence: 1 }],
       assignments: [
-        { id: 'a1', tenantId: TENANT, studentId: 'student-2', routeId: 'route-1', stopId: 'stop-1' },
+        {
+          id: 'a1',
+          tenantId: TENANT,
+          studentId: 'student-2',
+          routeId: 'route-1',
+          stopId: 'stop-1',
+        },
       ],
     });
     const { svc } = makeService(tx);
@@ -1021,8 +1100,18 @@ describe('manifest bus filter', () => {
 
 describe('batch assignments', () => {
   const students = [
-    { id: 'student-1', firstName: 'Amina', lastName: 'Khalid', roleNumber: '2026-001' },
-    { id: 'student-2', firstName: 'Bilal', lastName: 'Osman', roleNumber: '2026-002' },
+    {
+      id: 'student-1',
+      firstName: 'Amina',
+      lastName: 'Khalid',
+      roleNumber: '2026-001',
+    },
+    {
+      id: 'student-2',
+      firstName: 'Bilal',
+      lastName: 'Osman',
+      roleNumber: '2026-002',
+    },
   ];
   const route = { id: 'route-1', name: 'North', shift: 'BOTH' };
 
@@ -1058,7 +1147,12 @@ describe('batch assignments', () => {
       routes: [route],
       students,
       assignments: [
-        { id: 'assign-1', tenantId: TENANT, studentId: 'student-1', routeId: 'route-1' },
+        {
+          id: 'assign-1',
+          tenantId: TENANT,
+          studentId: 'student-1',
+          routeId: 'route-1',
+        },
       ],
     });
     const { svc } = makeService(tx);

@@ -14,9 +14,7 @@ function buildPrisma(includedModules: PortalModule[] | null) {
       findFirst: jest
         .fn()
         .mockResolvedValue(
-          includedModules
-            ? { plan: { includedModules } }
-            : null,
+          includedModules ? { plan: { includedModules } } : null,
         ),
     },
   } as unknown as PrismaService;

@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeGateway, roomsForTarget } from '../realtime/realtime.gateway';
 import {
@@ -21,7 +27,11 @@ export interface AttendanceActor {
 function isTeacherOnly(actor?: AttendanceActor): boolean {
   if (!actor) return false;
   const roles = actor.roles ?? [];
-  return roles.includes('TEACHER') && !roles.includes('ADMIN') && !roles.includes('ACADEMIC_ADMIN');
+  return (
+    roles.includes('TEACHER') &&
+    !roles.includes('ADMIN') &&
+    !roles.includes('ACADEMIC_ADMIN')
+  );
 }
 
 @Injectable()
@@ -53,7 +63,9 @@ export class AttendanceService {
     const todayKey = localDateKey(new Date());
     const dateKey = storedDateKey(attendanceDate);
     if (dateKey > todayKey) {
-      throw new BadRequestException('Attendance cannot be recorded for a future date');
+      throw new BadRequestException(
+        'Attendance cannot be recorded for a future date',
+      );
     }
     if (!canEditAttendance(dateKey, todayKey)) {
       throw new ForbiddenException(
@@ -62,7 +74,11 @@ export class AttendanceService {
     }
   }
 
-  async createSession(tenantId: string, dto: CreateAttendanceSessionDto, actor?: AttendanceActor) {
+  async createSession(
+    tenantId: string,
+    dto: CreateAttendanceSessionDto,
+    actor?: AttendanceActor,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const schoolClass = await tx.schoolClass.findFirst({
         where: { id: dto.classId, tenantId },
@@ -70,7 +86,13 @@ export class AttendanceService {
       if (!schoolClass) throw new NotFoundException('Class not found');
 
       if (isTeacherOnly(actor)) {
-        await this.assertTeacherOwnsClass(tx, tenantId, actor!.userId, dto.classId, 'class');
+        await this.assertTeacherOwnsClass(
+          tx,
+          tenantId,
+          actor!.userId,
+          dto.classId,
+          'class',
+        );
         this.assertEditWindow(new Date(dto.date));
       }
 
@@ -82,7 +104,9 @@ export class AttendanceService {
         },
       });
       if (existing) {
-        throw new ConflictException('Attendance session already exists for this class and date');
+        throw new ConflictException(
+          'Attendance session already exists for this class and date',
+        );
       }
 
       let teacherId: string | undefined;
@@ -142,7 +166,12 @@ export class AttendanceService {
     );
   }
 
-  async markBulk(tenantId: string, sessionId: string, dto: BulkMarkAttendanceDto, actor?: AttendanceActor) {
+  async markBulk(
+    tenantId: string,
+    sessionId: string,
+    dto: BulkMarkAttendanceDto,
+    actor?: AttendanceActor,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const session = await tx.attendanceSession.findFirst({
         where: { id: sessionId, tenantId },
@@ -150,7 +179,13 @@ export class AttendanceService {
       if (!session) throw new NotFoundException('Attendance session not found');
 
       if (isTeacherOnly(actor)) {
-        await this.assertTeacherOwnsClass(tx, tenantId, actor!.userId, session.classId, "session's class");
+        await this.assertTeacherOwnsClass(
+          tx,
+          tenantId,
+          actor!.userId,
+          session.classId,
+          "session's class",
+        );
         this.assertEditWindow(session.attendanceDate);
       }
 
@@ -177,7 +212,9 @@ export class AttendanceService {
           select: { studentId: true },
         });
         const rosterIds = new Set(roster.map((row) => row.studentId));
-        const invalid = dto.records.filter((record) => !rosterIds.has(record.studentId));
+        const invalid = dto.records.filter(
+          (record) => !rosterIds.has(record.studentId),
+        );
         if (invalid.length > 0) {
           throw new BadRequestException(
             `These students are not enrolled in this class: ${invalid.map((r) => r.studentId).join(', ')}`,
@@ -211,12 +248,18 @@ export class AttendanceService {
 
       await this.realtime.emitDomainEvent({
         kind: 'attendance.marked',
-        rooms: [...roomsForTarget('CLASS', session.classId), ...roomsForTarget('SCHOOL_WIDE', null)],
+        rooms: [
+          ...roomsForTarget('CLASS', session.classId),
+          ...roomsForTarget('SCHOOL_WIDE', null),
+        ],
         payload: { sessionId: session.id },
       });
       await this.realtime.emitDomainEvent({
         kind: 'attendance_updated',
-        rooms: [...roomsForTarget('CLASS', session.classId), ...roomsForTarget('SCHOOL_WIDE', null)],
+        rooms: [
+          ...roomsForTarget('CLASS', session.classId),
+          ...roomsForTarget('SCHOOL_WIDE', null),
+        ],
         payload: {
           entityType: 'student',
           sessionId: session.id,
@@ -229,7 +272,11 @@ export class AttendanceService {
     });
   }
 
-  async getStudentAttendance(tenantId: string, studentId: string, yearId: string) {
+  async getStudentAttendance(
+    tenantId: string,
+    studentId: string,
+    yearId: string,
+  ) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const year = await tx.academicYear.findFirst({
         where: { id: yearId, tenantId },
@@ -319,7 +366,11 @@ export class AttendanceService {
   ) {
     const from = new Date(query.from);
     const to = new Date(`${query.to}T23:59:59.999Z`);
-    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) {
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      from > to
+    ) {
       throw new BadRequestException('date range must satisfy from <= to');
     }
     return this.prisma.withTenantRead(tenantId, async (tx) => {
@@ -334,7 +385,12 @@ export class AttendanceService {
         },
         include: {
           student: {
-            select: { id: true, firstName: true, lastName: true, roleNumber: true },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              roleNumber: true,
+            },
           },
           attendanceSession: {
             select: {
@@ -351,7 +407,8 @@ export class AttendanceService {
         classId: record.attendanceSession.classId,
         className: record.attendanceSession.schoolClass?.className ?? '',
         studentId: record.student.id,
-        studentName: `${record.student.firstName} ${record.student.lastName}`.trim(),
+        studentName:
+          `${record.student.firstName} ${record.student.lastName}`.trim(),
         rollNumber: record.student.roleNumber,
         status: record.status,
         remarks: record.remarks,

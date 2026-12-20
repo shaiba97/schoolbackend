@@ -29,16 +29,17 @@ export const POSITION_PORTALS: Record<
 };
 
 /** Human label for a position, used by the console and the admin portal. */
-export const POSITION_LABELS: Record<(typeof STAFF_POSITIONS)[number], string> = {
-  FINANCIAL_AFFAIRS: 'Financial Affairs',
-  ACADEMIC_AFFAIRS: 'Academic Affairs',
-  RECEPTIONIST: 'Receptionist',
-  TRANSPORT_COORDINATOR: 'Transport Coordinator',
-  PRINCIPAL: 'Principal',
-  JANITOR: 'Janitor',
-  LIBRARIAN: 'Librarian',
-  CUSTOM: 'Custom',
-};
+export const POSITION_LABELS: Record<(typeof STAFF_POSITIONS)[number], string> =
+  {
+    FINANCIAL_AFFAIRS: 'Financial Affairs',
+    ACADEMIC_AFFAIRS: 'Academic Affairs',
+    RECEPTIONIST: 'Receptionist',
+    TRANSPORT_COORDINATOR: 'Transport Coordinator',
+    PRINCIPAL: 'Principal',
+    JANITOR: 'Janitor',
+    LIBRARIAN: 'Librarian',
+    CUSTOM: 'Custom',
+  };
 
 /**
  * The positions a school may create, given the portals its tier grants.

@@ -5,7 +5,8 @@
 // The bridge is idempotent (keyed by sourceRefId) and never copies the
 // sensitive family-condition `reason` onto the eligibility row.
 
-export type DiscountSourceType = 'SIBLING' | 'TOPPER' | 'FAMILY_CONDITION' | 'MANUAL';
+export type DiscountSourceType =
+  'SIBLING' | 'TOPPER' | 'FAMILY_CONDITION' | 'MANUAL';
 export type DeductionValueType = 'PERCENTAGE' | 'FIXED_AMOUNT';
 
 const num = (v: unknown): number => Number(v ?? 0);
@@ -24,7 +25,9 @@ export function classifyStudentDiscountSource(row: {
  * sync). Unknown kinds have no computable semantics — the bridge skips them
  * instead of inventing a meaning.
  */
-export function discountValueTypeFromKind(kind: unknown): DeductionValueType | null {
+export function discountValueTypeFromKind(
+  kind: unknown,
+): DeductionValueType | null {
   const k = String(kind ?? '').toLowerCase();
   if (k === 'percentage') return 'PERCENTAGE';
   if (k === 'fixed' || k === 'fixed_amount') return 'FIXED_AMOUNT';
@@ -61,7 +64,11 @@ export interface FamilyConditionApprovalInput {
   reason?: string;
 }
 
-async function insertIfAbsent(tx: any, tenantId: string, data: Record<string, unknown>) {
+async function insertIfAbsent(
+  tx: any,
+  tenantId: string,
+  data: Record<string, unknown>,
+) {
   const existing = await tx.discountEligibility.findFirst({
     where: { tenantId, sourceRefId: data.sourceRefId },
   });
@@ -84,7 +91,12 @@ export async function bridgeStudentDiscountApproval(
     sourceRefId: row.id,
     valueType,
     value,
-    label: formatDiscountLabel(sourceType, valueType, value, row.discountTypeName),
+    label: formatDiscountLabel(
+      sourceType,
+      valueType,
+      value,
+      row.discountTypeName,
+    ),
     academicYearId: null,
     expiresAt: null,
   });

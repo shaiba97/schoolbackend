@@ -1,7 +1,20 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  IsString, IsOptional, IsNotEmpty, IsNumber, IsEnum, IsDateString, IsBoolean,
-  Min, Max, IsInt, IsArray, ArrayMinSize, ArrayMaxSize, MaxLength, IsIn,
+  IsString,
+  IsOptional,
+  IsNotEmpty,
+  IsNumber,
+  IsEnum,
+  IsDateString,
+  IsBoolean,
+  Min,
+  Max,
+  IsInt,
+  IsArray,
+  ArrayMinSize,
+  ArrayMaxSize,
+  MaxLength,
+  IsIn,
 } from 'class-validator';
 import { MAX_INSTALLMENTS } from '../installment-math';
 

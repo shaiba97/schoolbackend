@@ -37,20 +37,27 @@ export class AdmissionStudentDto extends CreateStudentDto {}
 
 export class AdmissionGuardianDto extends CreateGuardianDto {
   @ApiPropertyOptional({
-    description: 'Link an existing guardian instead of creating one; name/password creation fields are skipped then',
+    description:
+      'Link an existing guardian instead of creating one; name/password creation fields are skipped then',
     format: 'uuid',
   })
   @IsOptional()
   @IsUUID()
   guardianId?: string;
 
-  @ApiPropertyOptional({ description: 'Required when creating a guardian; ignored when guardianId links an existing one' })
+  @ApiPropertyOptional({
+    description:
+      'Required when creating a guardian; ignored when guardianId links an existing one',
+  })
   @ValidateIf((o) => !o.guardianId)
   @IsString()
   @MaxLength(100)
   firstName: string = undefined as unknown as string;
 
-  @ApiPropertyOptional({ description: 'Required when creating a guardian; ignored when guardianId links an existing one' })
+  @ApiPropertyOptional({
+    description:
+      'Required when creating a guardian; ignored when guardianId links an existing one',
+  })
   @IsString()
   @MinLength(8)
   @MaxLength(128)

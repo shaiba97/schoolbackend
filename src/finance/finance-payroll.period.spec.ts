@@ -7,7 +7,6 @@ type Parser = {
 
 // Exercises the private helpers through the prototype without booting Nest.
 const svc = Object.create(
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   require('./finance-payroll.service').FinancePayrollService.prototype,
 ) as Parser;
 
@@ -26,10 +25,16 @@ describe('payroll period parsing', () => {
   });
 
   it('rejects unparseable values with a 400', () => {
-    expect(() => svc.parseDay('not-a-date', 'periodStart')).toThrow(BadRequestException);
-    expect(() => svc.parseDay(undefined, 'periodStart')).toThrow(BadRequestException);
+    expect(() => svc.parseDay('not-a-date', 'periodStart')).toThrow(
+      BadRequestException,
+    );
+    expect(() => svc.parseDay(undefined, 'periodStart')).toThrow(
+      BadRequestException,
+    );
     expect(() => svc.parseDay('', 'periodEnd')).toThrow(BadRequestException);
-    expect(() => svc.parsePeriod(undefined, undefined)).toThrow(BadRequestException);
+    expect(() => svc.parsePeriod(undefined, undefined)).toThrow(
+      BadRequestException,
+    );
   });
 
   it('names the offending field', () => {
@@ -37,7 +42,9 @@ describe('payroll period parsing', () => {
   });
 
   it('rejects an inverted range', () => {
-    expect(() => svc.parsePeriod('2026-03-31', '2026-03-01')).toThrow(/periodStart/);
+    expect(() => svc.parsePeriod('2026-03-31', '2026-03-01')).toThrow(
+      /periodStart/,
+    );
   });
 
   it('allows a single-day range', () => {

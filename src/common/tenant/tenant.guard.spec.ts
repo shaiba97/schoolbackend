@@ -36,7 +36,10 @@ function buildScenario(overrides: ScenarioOverrides = {}) {
 }
 
 function makeRequest(user: unknown, headers: Record<string, string> = {}) {
-  return { user, headers, tenant: undefined } as unknown as Record<string, unknown>;
+  return { user, headers, tenant: undefined } as unknown as Record<
+    string,
+    unknown
+  >;
 }
 
 function makeContext(request: Record<string, unknown>) {
@@ -62,7 +65,9 @@ describe('TenantGuard tenant status', () => {
     const ok = await guard.canActivate(makeContext(request));
 
     expect(ok).toBe(true);
-    expect((request as { tenant?: { roles: string[] } }).tenant?.roles).toEqual(['ADMIN']);
+    expect((request as { tenant?: { roles: string[] } }).tenant?.roles).toEqual(
+      ['ADMIN'],
+    );
   });
 
   it.each(['SUSPENDED', 'ARCHIVED', 'PENDING'])(
@@ -90,7 +95,9 @@ describe('TenantGuard tenant status', () => {
       .canActivate(makeContext(request))
       .catch((caught: unknown) => caught);
 
-    const body = (error as { getResponse: () => Record<string, unknown> }).getResponse();
+    const body = (
+      error as { getResponse: () => Record<string, unknown> }
+    ).getResponse();
     expect(body).toMatchObject({
       statusCode: 403,
       code: 'TENANT_LOCKED',
@@ -111,7 +118,8 @@ describe('TenantGuard tenant status', () => {
     );
   });
 
-  it('lets a platform-scoped token through without a membership', async () => {    const { guard, prisma } = buildScenario({ tenantStatus: 'SUSPENDED' });
+  it('lets a platform-scoped token through without a membership', async () => {
+    const { guard, prisma } = buildScenario({ tenantStatus: 'SUSPENDED' });
     const request = makeRequest(
       { userId: 'platform-user', scope: 'platform', roles: [] },
       { 'x-tenant-id': tenantId },
@@ -120,12 +128,15 @@ describe('TenantGuard tenant status', () => {
     const ok = await guard.canActivate(makeContext(request));
 
     expect(ok).toBe(true);
-    expect((request as { tenant?: { roles: string[]; membershipId: string } }).tenant?.membershipId).toBe(
-      'platform',
-    );
-    const findFirst = (prisma as unknown as {
-      tenantMembership: { findFirst: jest.Mock };
-    }).tenantMembership.findFirst;
+    expect(
+      (request as { tenant?: { roles: string[]; membershipId: string } }).tenant
+        ?.membershipId,
+    ).toBe('platform');
+    const findFirst = (
+      prisma as unknown as {
+        tenantMembership: { findFirst: jest.Mock };
+      }
+    ).tenantMembership.findFirst;
     expect(findFirst).not.toHaveBeenCalled();
   });
 

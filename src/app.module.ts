@@ -35,6 +35,7 @@ import { SchoolAdminModule } from './school-admin/school-admin.module';
 import { PublicInquiriesModule } from './public-inquiries/public-inquiries.module';
 import { PublicOnboardingModule } from './public-onboarding/public-onboarding.module';
 import { SupportContactsModule } from './support-contacts/support-contacts.module';
+import { DocumentsModule } from './documents/documents.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { SupportContactsModule } from './support-contacts/support-contacts.modul
     PublicInquiriesModule,
     PublicOnboardingModule,
     SupportContactsModule,
+    DocumentsModule,
   ],
   controllers: [AppController],
   providers: [

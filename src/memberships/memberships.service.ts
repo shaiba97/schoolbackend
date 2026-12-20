@@ -28,7 +28,9 @@ export class MembershipsService {
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.user.findUnique({ where: { email: dto.email } });
+      const existing = await tx.user.findUnique({
+        where: { email: dto.email },
+      });
       if (existing) throw new ConflictException('Email already registered');
 
       const user = await tx.user.create({
@@ -51,11 +53,18 @@ export class MembershipsService {
       });
       if (!role) {
         role = await tx.role.create({
-          data: { tenantId, name: 'Academic Affairs', slug: 'ACADEMIC_ADMIN', scope: 'TENANT' },
+          data: {
+            tenantId,
+            name: 'Academic Affairs',
+            slug: 'ACADEMIC_ADMIN',
+            scope: 'TENANT',
+          },
           select: { id: true, name: true, slug: true },
         });
       }
-      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+      await tx.membershipRole.create({
+        data: { membershipId: membership.id, roleId: role.id },
+      });
 
       return {
         user,
@@ -101,7 +110,11 @@ export class MembershipsService {
     });
   }
 
-  async findAll(tenantId: string, page = 1, limit = 50): Promise<PaginatedResult<any>> {
+  async findAll(
+    tenantId: string,
+    page = 1,
+    limit = 50,
+  ): Promise<PaginatedResult<any>> {
     const skip = (page - 1) * limit;
     const where = { tenantId };
     const [data, total] = await Promise.all([
@@ -143,7 +156,9 @@ export class MembershipsService {
       dto.status !== 'ACTIVE' &&
       membership.userId === currentUserId
     ) {
-      throw new ForbiddenException('You cannot change your own membership status');
+      throw new ForbiddenException(
+        'You cannot change your own membership status',
+      );
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -170,7 +185,14 @@ export class MembershipsService {
 
   async provisionTeacher(
     tenantId: string,
-    data: { firstName: string; lastName?: string; email?: string; phone?: string; employeeNumber?: string; password?: string },
+    data: {
+      firstName: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+      employeeNumber?: string;
+      password?: string;
+    },
   ) {
     const email = data.email || `teacher-${Date.now()}@school.local`;
     const password = data.password || this.generatePassword();
@@ -212,14 +234,19 @@ export class MembershipsService {
           where: { tenantId, employeeNumber: explicitNumber },
           select: { id: true },
         });
-        if (existingTeacher) throw new ConflictException('Employee number already exists');
+        if (existingTeacher)
+          throw new ConflictException('Employee number already exists');
       }
 
       let employeeNumber = explicitNumber;
       if (!employeeNumber) {
         // Auto-design the employee ID when none is provided (e.g. `26CPM001`).
         // Provisioned teachers carry no department, so the GEN fallback applies.
-        employeeNumber = await generateTeacherEmployeeNumber(tx, tenantId, null);
+        employeeNumber = await generateTeacherEmployeeNumber(
+          tx,
+          tenantId,
+          null,
+        );
       }
 
       try {
@@ -252,14 +279,21 @@ export class MembershipsService {
 
   async provisionStudent(
     tenantId: string,
-    data: { firstName: string; lastName?: string; email?: string; roleNumber: string },
+    data: {
+      firstName: string;
+      lastName?: string;
+      email?: string;
+      roleNumber: string;
+    },
   ) {
     const password = this.generatePassword();
     const passwordHash = await bcrypt.hash(password, 10);
 
     return this.prisma.$transaction(async (tx) => {
       if (data.email) {
-        const existing = await tx.user.findUnique({ where: { email: data.email } });
+        const existing = await tx.user.findUnique({
+          where: { email: data.email },
+        });
         if (existing) throw new ConflictException('Email already registered');
       }
       const user = await tx.user.create({
@@ -297,13 +331,22 @@ export class MembershipsService {
         },
       });
 
-      return { user: { id: user.id, email: data.email, password }, student, membership };
+      return {
+        user: { id: user.id, email: data.email, password },
+        student,
+        membership,
+      };
     });
   }
 
   async provisionGuardian(
     tenantId: string,
-    data: { firstName: string; lastName?: string; email?: string; phone?: string },
+    data: {
+      firstName: string;
+      lastName?: string;
+      email?: string;
+      phone?: string;
+    },
   ) {
     const email = data.email || `parent-${Date.now()}@school.local`;
     const password = this.generatePassword();

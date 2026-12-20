@@ -25,7 +25,11 @@ export type PayslipData = {
 const MARGIN = 48;
 
 const fmtDate = (d: Date) =>
-  d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
 /** Renders a one-page payslip. Deliberately plain: no assets, no embedded fonts. */
 export function renderPayslip(data: PayslipData): Promise<Buffer> {
@@ -44,7 +48,9 @@ export function renderPayslip(data: PayslipData): Promise<Buffer> {
   doc.moveDown();
   doc.fillColor('#000000').fontSize(11);
   doc.text(`Payslip no: ${data.payslipNo}`);
-  doc.text(`Staff: ${data.staffName}${data.staffNumber ? ` (${data.staffNumber})` : ''}`);
+  doc.text(
+    `Staff: ${data.staffName}${data.staffNumber ? ` (${data.staffNumber})` : ''}`,
+  );
   doc.text(`Position: ${data.positionTitle}`);
   doc.text(`Period: ${fmtDate(data.periodStart)} - ${fmtDate(data.periodEnd)}`);
   doc.moveDown();
@@ -54,7 +60,12 @@ export function renderPayslip(data: PayslipData): Promise<Buffer> {
   const colAmount = 440;
 
   const rule = (at: number) =>
-    doc.strokeColor('#cccccc').lineWidth(1).moveTo(MARGIN, at).lineTo(595 - MARGIN, at).stroke();
+    doc
+      .strokeColor('#cccccc')
+      .lineWidth(1)
+      .moveTo(MARGIN, at)
+      .lineTo(595 - MARGIN, at)
+      .stroke();
 
   let y = doc.y;
   doc.fontSize(11).fillColor('#555555');
@@ -67,14 +78,21 @@ export function renderPayslip(data: PayslipData): Promise<Buffer> {
   doc.fillColor('#000000').fontSize(11);
   doc.text('Gross salary', colLabel, y, { width: 240 });
   doc.text('-', colDetail, y, { width: 120, align: 'right' });
-  doc.text(money(data.grossAmount), colAmount, y, { width: 100, align: 'right' });
+  doc.text(money(data.grossAmount), colAmount, y, {
+    width: 100,
+    align: 'right',
+  });
   y += 18;
 
   for (const line of data.deductions) {
-    const basis = line.valueType === 'PERCENTAGE' ? `${line.value}%` : money(line.value);
+    const basis =
+      line.valueType === 'PERCENTAGE' ? `${line.value}%` : money(line.value);
     doc.text(line.label, colLabel, y, { width: 240 });
     doc.text(basis, colDetail, y, { width: 120, align: 'right' });
-    doc.text(`-${money(line.amount)}`, colAmount, y, { width: 100, align: 'right' });
+    doc.text(`-${money(line.amount)}`, colAmount, y, {
+      width: 100,
+      align: 'right',
+    });
     y += 18;
   }
 
@@ -82,7 +100,10 @@ export function renderPayslip(data: PayslipData): Promise<Buffer> {
   y += 6;
   doc.fontSize(12);
   doc.text('Total deductions', colLabel, y, { width: 240 });
-  doc.text(`-${money(data.totalDeductions)}`, colAmount, y, { width: 100, align: 'right' });
+  doc.text(`-${money(data.totalDeductions)}`, colAmount, y, {
+    width: 100,
+    align: 'right',
+  });
   y += 22;
   doc.fontSize(13);
   doc.text('Net pay', colLabel, y, { width: 240 });
@@ -90,7 +111,9 @@ export function renderPayslip(data: PayslipData): Promise<Buffer> {
 
   doc.moveDown(3);
   doc.fontSize(9).fillColor('#777777');
-  doc.text(`Generated ${new Date().toLocaleString('en-GB')} · System-generated payslip.`);
+  doc.text(
+    `Generated ${new Date().toLocaleString('en-GB')} · System-generated payslip.`,
+  );
   doc.end();
   return done;
 }

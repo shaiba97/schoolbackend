@@ -5,8 +5,14 @@ const tenantId = '11111111-1111-4111-8111-111111111111';
 
 function mockPrisma(tx: Record<string, unknown>) {
   return {
-    withTenant: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenant: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
 }
 
@@ -15,7 +21,14 @@ describe('ExamTypesService', () => {
     const tx = {
       examType: {
         findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({ id: 'type-1', ...data })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: 'type-1',
+              ...data,
+            }),
+          ),
       },
     };
     const service = new ExamTypesService(mockPrisma(tx));
@@ -45,7 +58,9 @@ describe('ExamTypesService', () => {
   it('refuses to delete a type used by exams', async () => {
     const tx = {
       examType: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'type-1', _count: { exams: 2 } }),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'type-1', _count: { exams: 2 } }),
         delete: jest.fn(),
       },
     };

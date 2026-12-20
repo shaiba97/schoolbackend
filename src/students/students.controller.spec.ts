@@ -62,6 +62,10 @@ describe('AttendanceController authorization lock', () => {
   });
 
   it('allows staff and teachers', () => {
-    expect(classRoles(AttendanceController)).toEqual(['ADMIN', 'ACADEMIC_ADMIN', 'TEACHER']);
+    expect(classRoles(AttendanceController)).toEqual([
+      'ADMIN',
+      'ACADEMIC_ADMIN',
+      'TEACHER',
+    ]);
   });
 });

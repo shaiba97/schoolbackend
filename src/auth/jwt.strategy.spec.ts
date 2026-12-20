@@ -15,7 +15,9 @@ const lockedEpoch = Math.floor(lockedAt.getTime() / 1000);
 function build(tenant: unknown) {
   const findUnique = jest.fn().mockResolvedValue(tenant);
   const prisma = { tenant: { findUnique } } as unknown as PrismaService;
-  const config = { get: (key: string) => (key === 'JWT_SECRET' ? 'test-secret' : undefined) };
+  const config = {
+    get: (key: string) => (key === 'JWT_SECRET' ? 'test-secret' : undefined),
+  };
   return { strategy: new JwtStrategy(config as never, prisma), findUnique };
 }
 
@@ -32,7 +34,10 @@ function payloadWith(extra: Partial<JwtPayload> = {}): JwtPayload {
 
 describe('JwtStrategy session invalidation for suspended or locked schools', () => {
   it('rejects a session while the school is suspended', async () => {
-    const { strategy, findUnique } = build({ status: 'SUSPENDED', lockedAt: null });
+    const { strategy, findUnique } = build({
+      status: 'SUSPENDED',
+      lockedAt: null,
+    });
 
     await expect(strategy.validate(payloadWith())).rejects.toThrow(
       new UnauthorizedException(
@@ -48,9 +53,7 @@ describe('JwtStrategy session invalidation for suspended or locked schools', () 
   it('rejects sessions issued at or before the lock moment (fail-closed equality)', async () => {
     for (const iat of [lockedEpoch - 1, lockedEpoch]) {
       const { strategy } = build({ status: 'ACTIVE', lockedAt });
-      await expect(
-        strategy.validate(payloadWith({ iat })),
-      ).rejects.toThrow(
+      await expect(strategy.validate(payloadWith({ iat }))).rejects.toThrow(
         'This session was issued before the school was locked. Sign in again.',
       );
     }
@@ -59,7 +62,9 @@ describe('JwtStrategy session invalidation for suspended or locked schools', () 
   it('accepts sessions issued after the lock moment', async () => {
     const { strategy } = build({ status: 'ACTIVE', lockedAt });
 
-    const result = await strategy.validate(payloadWith({ iat: lockedEpoch + 1 }));
+    const result = await strategy.validate(
+      payloadWith({ iat: lockedEpoch + 1 }),
+    );
 
     expect(result).toEqual({
       userId: 'user-1',
@@ -103,7 +108,9 @@ describe('JwtStrategy session invalidation for suspended or locked schools', () 
   it('skips the tenant check for tenant-less tokens', async () => {
     const { strategy, findUnique } = build({ status: 'SUSPENDED', lockedAt });
 
-    await expect(strategy.validate(payloadWith({ tenantId: undefined }))).resolves.toMatchObject({
+    await expect(
+      strategy.validate(payloadWith({ tenantId: undefined })),
+    ).resolves.toMatchObject({
       userId: 'user-1',
     });
     expect(findUnique).not.toHaveBeenCalled();
@@ -112,8 +119,8 @@ describe('JwtStrategy session invalidation for suspended or locked schools', () 
   it('rejects tokens missing the subject', async () => {
     const { strategy } = build({ status: 'ACTIVE', lockedAt: null });
 
-    await expect(strategy.validate({ iat: lockedEpoch } as JwtPayload)).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    await expect(
+      strategy.validate({ iat: lockedEpoch } as JwtPayload),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

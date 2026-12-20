@@ -11,16 +11,28 @@ function makeDb() {
     notification: {
       findFirst: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
-      update: jest.fn().mockImplementation(({ where }: any) => Promise.resolve({ id: where.id })),
+      update: jest
+        .fn()
+        .mockImplementation(({ where }: any) =>
+          Promise.resolve({ id: where.id }),
+        ),
       create: jest.fn(),
     },
   };
   const prisma = {
-    withTenant: jest.fn(async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db)),
-    withTenantRead: jest.fn(async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db)),
+    withTenant: jest.fn(
+      async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db),
+    ),
+    withTenantRead: jest.fn(
+      async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db),
+    ),
   } as unknown as PrismaService;
-  const targeting = { resolveTargetUserIds: jest.fn().mockResolvedValue([]) } as any;
-  const realtime = { emitNotification: jest.fn().mockResolvedValue(undefined) } as any;
+  const targeting = {
+    resolveTargetUserIds: jest.fn().mockResolvedValue([]),
+  } as any;
+  const realtime = {
+    emitNotification: jest.fn().mockResolvedValue(undefined),
+  } as any;
   return { db, service: new NotificationsService(prisma, targeting, realtime) };
 }
 
@@ -32,7 +44,13 @@ describe('NotificationsService markAsRead', () => {
     await service.markAsRead(TENANT, 'n1', USER_A);
 
     expect(db.notification.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ id: 'n1', tenantId: TENANT, userId: USER_A }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'n1',
+          tenantId: TENANT,
+          userId: USER_A,
+        }),
+      }),
     );
   });
 
@@ -41,7 +59,9 @@ describe('NotificationsService markAsRead', () => {
     // Simulates the ownership filter rejecting the row.
     db.notification.findFirst.mockResolvedValue(null);
 
-    await expect(service.markAsRead(TENANT, 'n1', USER_B)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.markAsRead(TENANT, 'n1', USER_B),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(db.notification.update).not.toHaveBeenCalled();
   });
 
@@ -49,7 +69,9 @@ describe('NotificationsService markAsRead', () => {
     const { db, service } = makeDb();
     db.notification.findFirst.mockResolvedValue(null);
 
-    await expect(service.markAsRead(TENANT, 'missing', USER_A)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.markAsRead(TENANT, 'missing', USER_A),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(db.notification.update).not.toHaveBeenCalled();
   });
 });
@@ -74,7 +96,9 @@ describe('NotificationsService markAllRead', () => {
     const result = await service.markAllRead(TENANT, USER_A);
 
     expect(db.notification.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { tenantId: TENANT, userId: USER_A, readAt: null } }),
+      expect.objectContaining({
+        where: { tenantId: TENANT, userId: USER_A, readAt: null },
+      }),
     );
     expect(result).toEqual({ marked: 3 });
   });

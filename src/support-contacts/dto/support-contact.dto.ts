@@ -1,4 +1,11 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsBoolean, Length } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsBoolean,
+  Length,
+} from 'class-validator';
 import { ContactType, InquiryRegion } from '@prisma/client';
 
 export class CreateSupportContactDto {

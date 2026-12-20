@@ -11,9 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { FeesService } from './fees.service';
-import {
-  CreateFeeTypeDto, UpdateFeeTypeDto,
-} from './dto/fee.dto';
+import { CreateFeeTypeDto, UpdateFeeTypeDto } from './dto/fee.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';

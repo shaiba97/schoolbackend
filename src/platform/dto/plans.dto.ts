@@ -77,7 +77,9 @@ export class CreateTierDto {
   @IsEnum(PortalModule, { each: true })
   includedModules?: PortalModule[];
 
-  @ApiPropertyOptional({ description: 'Feature entitlements, e.g. { "slaHours": 8 }' })
+  @ApiPropertyOptional({
+    description: 'Feature entitlements, e.g. { "slaHours": 8 }',
+  })
   @IsOptional()
   @IsObject()
   features?: Record<string, boolean | number | string>;

@@ -33,7 +33,9 @@ export class DashboardService {
         }
       }
 
-      const totalAttendance = await tx.attendanceRecord.count({ where: { tenantId } });
+      const totalAttendance = await tx.attendanceRecord.count({
+        where: { tenantId },
+      });
       const presentCount = await tx.attendanceRecord.count({
         where: { tenantId, status: { in: ['PRESENT', 'LATE'] } },
       });
@@ -42,9 +44,10 @@ export class DashboardService {
         students,
         teachers,
         todayClasses: attendanceSessions.length,
-        attendancePercentage: totalAttendance > 0
-          ? Math.round((presentCount / totalAttendance) * 100)
-          : 0,
+        attendancePercentage:
+          totalAttendance > 0
+            ? Math.round((presentCount / totalAttendance) * 100)
+            : 0,
       };
     });
   }

@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Param,
-  Patch,
   Post,
   Put,
   Query,
@@ -14,8 +13,17 @@ import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { ExamsService, ExamActor } from './exams.service';
 import { ExamSchedulingService } from './exam-scheduling.service';
 import { ExamRoomsService } from './exam-rooms.service';
-import { CreateExamDto, CreateExamSubjectDto, CreateRoomAssignmentDto, ReorderRoomStudentsDto, UpdateExamDto, BulkEnterMarksDto, UpdateRoomAssignmentDto } from './dto/exam.dto';
+import {
+  CreateExamDto,
+  CreateExamSubjectDto,
+  CreateRoomAssignmentDto,
+  ReorderRoomStudentsDto,
+  UpdateExamDto,
+  BulkEnterMarksDto,
+  UpdateRoomAssignmentDto,
+} from './dto/exam.dto';
 import { CreateSlotDto } from './dto/scheduling.dto';
+import { GenerateSeatingDto } from './dto/seating.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -57,7 +65,12 @@ export class ExamsController {
     @CurrentTenant('tenantId') tenantId: string,
     @Query() query: PaginatedYearQueryDto,
   ) {
-    return this.service.findAll(tenantId, query.yearId, query.page, query.limit);
+    return this.service.findAll(
+      tenantId,
+      query.yearId,
+      query.page,
+      query.limit,
+    );
   }
 
   // Static path declared before ':id' so it is never eaten by the parameter route.
@@ -99,13 +112,19 @@ export class ExamsController {
     @Param('examSubjectId') examSubjectId: string,
     @Body() dto: BulkEnterMarksDto,
   ) {
-    return this.service.enterMarks(tenantId, examSubjectId, dto, this.actor(userId, tenant));
+    return this.service.enterMarks(
+      tenantId,
+      examSubjectId,
+      dto,
+      this.actor(userId, tenant),
+    );
   }
 
   @Post(':id/subjects')
   @UseGuards(RolesGuard)
   @Roles('ADMIN', 'ACADEMIC_ADMIN')
-  addSubject(    @CurrentTenant('tenantId') tenantId: string,
+  addSubject(
+    @CurrentTenant('tenantId') tenantId: string,
     @Param('id') id: string,
     @Body() dto: CreateExamSubjectDto,
   ) {
@@ -192,7 +211,13 @@ export class ExamsController {
     @Param('roomId') roomId: string,
     @Body() dto: UpdateRoomAssignmentDto,
   ) {
-    return this.rooms.updateInvigilators(tenantId, id, roomId, dto, this.actor(userId, tenant));
+    return this.rooms.updateInvigilators(
+      tenantId,
+      id,
+      roomId,
+      dto,
+      this.actor(userId, tenant),
+    );
   }
 
   @Put(':id/rooms/:roomId/students/order')
@@ -206,7 +231,25 @@ export class ExamsController {
     @Param('roomId') roomId: string,
     @Body() dto: ReorderRoomStudentsDto,
   ) {
-    return this.rooms.reorderStudents(tenantId, id, roomId, dto, this.actor(userId, tenant));
+    return this.rooms.reorderStudents(
+      tenantId,
+      id,
+      roomId,
+      dto,
+      this.actor(userId, tenant),
+    );
+  }
+
+  @Post(':id/rooms/:roomId/seating')
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN', 'ACADEMIC_ADMIN')
+  generateSeating(
+    @CurrentTenant('tenantId') tenantId: string,
+    @Param('id') id: string,
+    @Param('roomId') roomId: string,
+    @Body() dto: GenerateSeatingDto,
+  ) {
+    return this.rooms.generateSeating(tenantId, id, roomId, dto);
   }
 
   @Delete(':id/rooms/:roomId')
@@ -219,6 +262,11 @@ export class ExamsController {
     @Param('id') id: string,
     @Param('roomId') roomId: string,
   ) {
-    return this.rooms.removeRoom(tenantId, id, roomId, this.actor(userId, tenant));
+    return this.rooms.removeRoom(
+      tenantId,
+      id,
+      roomId,
+      this.actor(userId, tenant),
+    );
   }
 }

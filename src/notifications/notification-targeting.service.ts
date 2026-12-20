@@ -120,7 +120,11 @@ export class NotificationTargetingService {
     targetType: string,
     targetId: string | null,
   ): Promise<string[]> {
-    const userIds = await this.resolveTargetUserIds(tenantId, targetType, targetId);
+    const userIds = await this.resolveTargetUserIds(
+      tenantId,
+      targetType,
+      targetId,
+    );
     const rooms: string[] = [];
 
     // Map userIds to user rooms

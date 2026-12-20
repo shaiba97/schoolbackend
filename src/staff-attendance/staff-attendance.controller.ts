@@ -1,5 +1,10 @@
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiHeader, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiHeader,
+  ApiSecurity,
+  ApiTags,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -7,7 +12,12 @@ import { Roles } from '../auth/roles.decorator';
 import { CurrentTenant } from '../common/tenant/current-tenant.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { StaffAttendanceService } from './staff-attendance.service';
-import { StaffAttendanceQueryDto, StaffMemberAttendanceQueryDto, UpsertStaffAttendanceDto, UpsertStaffMemberAttendanceDto } from './dto/staff-attendance.dto';
+import {
+  StaffAttendanceQueryDto,
+  StaffMemberAttendanceQueryDto,
+  UpsertStaffAttendanceDto,
+  UpsertStaffMemberAttendanceDto,
+} from './dto/staff-attendance.dto';
 
 @ApiTags('Staff Attendance')
 @ApiBearerAuth()

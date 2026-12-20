@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { NotificationChannel } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateNotificationDto } from './dto/notification.dto';
@@ -15,7 +19,8 @@ export class NotificationsService {
 
   async create(tenantId: string, dto: CreateNotificationDto) {
     const channel =
-      (dto.channel as NotificationChannel | undefined) ?? NotificationChannel.IN_APP;
+      (dto.channel as NotificationChannel | undefined) ??
+      NotificationChannel.IN_APP;
     return this.prisma.withTenant(tenantId, async (tx) => {
       if (dto.recipientStudentIds && dto.recipientStudentIds.length > 0) {
         const students = await tx.student.findMany({
@@ -23,7 +28,12 @@ export class NotificationsService {
           include: { guardians: { include: { guardian: true } } },
         });
 
-        const notifications: Array<{ id: string; title: string; body: string; userId: string }> = [];
+        const notifications: Array<{
+          id: string;
+          title: string;
+          body: string;
+          userId: string;
+        }> = [];
         for (const student of students) {
           for (const sg of student.guardians) {
             if (sg.guardian.userId) {
@@ -37,7 +47,12 @@ export class NotificationsService {
                   channel,
                 },
               });
-              notifications.push({ id: n.id, title: n.title, body: n.body, userId: n.userId });
+              notifications.push({
+                id: n.id,
+                title: n.title,
+                body: n.body,
+                userId: n.userId,
+              });
             }
           }
         }
@@ -68,13 +83,15 @@ export class NotificationsService {
         dto.targetId,
       );
 
-      const notifications: Array<{ id: string; title: string; body: string }> = [];
+      const notifications: Array<{ id: string; title: string; body: string }> =
+        [];
       for (const userId of userIds) {
         const n = await tx.notification.create({
           data: {
             tenantId,
             userId,
-            type: dto.targetType === 'STUDENT' ? 'STUDENT_MESSAGE' : dto.targetType,
+            type:
+              dto.targetType === 'STUDENT' ? 'STUDENT_MESSAGE' : dto.targetType,
             title: dto.title,
             body: dto.message,
             channel,

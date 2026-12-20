@@ -23,7 +23,15 @@ import { CurrentTenant } from '../common/tenant/current-tenant.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { FinancePayrollService } from './finance-payroll.service';
 import { FINANCE_PORTAL_READ } from './finance-portal.roles';
-import { AssignStaffSalaryDto, CreateFamilyConditionDto, CreateSiblingRuleDto, PaySalaryDto, SetSalaryOverrideDto, SetShortageRatesDto, UpsertPositionSalaryDto } from './dto/finance.dto';
+import {
+  AssignStaffSalaryDto,
+  CreateFamilyConditionDto,
+  CreateSiblingRuleDto,
+  PaySalaryDto,
+  SetSalaryOverrideDto,
+  SetShortageRatesDto,
+  UpsertPositionSalaryDto,
+} from './dto/finance.dto';
 
 export const READ = FINANCE_PORTAL_READ;
 export const WRITE = ['ACCOUNTANT'];
@@ -42,7 +50,10 @@ export class FinancePayrollController {
   // teacher positions only. Writes stay ACCOUNTANT-only below.
   @Get('finance/positions')
   @Roles('ACCOUNTANT', 'TEACHER', 'ACADEMIC_AFFAIRS')
-  positions(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string) {
+  positions(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+  ) {
     return this.service.listPositions(t, u);
   }
 
@@ -60,13 +71,20 @@ export class FinancePayrollController {
 
   @Put('finance/positions/:id')
   @Roles(...WRITE)
-  updatePosition(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  updatePosition(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.updatePosition(t, id, dto);
   }
 
   @Delete('finance/positions/:id')
   @Roles(...WRITE)
-  deletePosition(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deletePosition(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deletePosition(t, id);
   }
 
@@ -85,13 +103,20 @@ export class FinancePayrollController {
 
   @Put('finance/deduction-rules/:id')
   @Roles(...WRITE)
-  updateDeductionRule(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  updateDeductionRule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.updateDeductionRule(t, id, dto);
   }
 
   @Delete('finance/deduction-rules/:id')
   @Roles(...WRITE)
-  deleteDeductionRule(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteDeductionRule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteDeductionRule(t, id);
   }
 
@@ -116,7 +141,11 @@ export class FinancePayrollController {
 
   @Post('finance/staff-position-assignments/:id/end')
   @Roles(...WRITE)
-  endAssignment(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  endAssignment(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.endAssignment(t, id, dto?.endDate);
   }
 
@@ -128,24 +157,40 @@ export class FinancePayrollController {
     @Query('status') status?: string,
     @Query('limit') limit?: string,
   ) {
-    return this.service.listPayouts(t, status, limit ? Number(limit) : undefined);
+    return this.service.listPayouts(
+      t,
+      status,
+      limit ? Number(limit) : undefined,
+    );
   }
 
   @Post('finance/salary-payouts')
   @Roles(...WRITE)
-  createPayout(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: any) {
+  createPayout(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: any,
+  ) {
     return this.service.createPayout(t, u, dto);
   }
 
   @Post('finance/salary-payouts/generate-batch')
   @Roles(...WRITE)
-  generateBatch(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: any) {
+  generateBatch(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: any,
+  ) {
     return this.service.generateBatch(t, u, dto);
   }
 
   @Post('finance/salary-payouts/:id/deductions')
   @Roles(...WRITE)
-  addDeduction(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  addDeduction(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.addPayoutDeduction(t, id, dto);
   }
 
@@ -161,19 +206,32 @@ export class FinancePayrollController {
 
   @Post('finance/salary-payouts/:id/approve')
   @Roles(...APPROVER)
-  approvePayout(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  approvePayout(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.approvePayout(t, u, id);
   }
 
   @Post('finance/salary-payouts/:id/pay')
   @Roles(...APPROVER)
-  payPayout(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string, @Body() dto: any) {
+  payPayout(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.payPayout(t, u, id, dto ?? {});
   }
 
   @Post('finance/salary-payouts/:id/cancel')
   @Roles(...APPROVER)
-  cancelPayout(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  cancelPayout(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.cancelPayout(t, u, id);
   }
 
@@ -202,19 +260,30 @@ export class FinancePayrollController {
 
   @Post('finance/sibling-groups/:id/members')
   @Roles(...WRITE)
-  addSiblingMember(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  addSiblingMember(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.addSiblingMember(t, id, dto.studentId);
   }
 
   @Delete('finance/sibling-groups/:id/members/:studentId')
   @Roles(...WRITE)
-  removeSiblingMember(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Param('studentId') studentId: string) {
+  removeSiblingMember(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Param('studentId') studentId: string,
+  ) {
     return this.service.removeSiblingMember(t, id, studentId);
   }
 
   @Delete('finance/sibling-groups/:id')
   @Roles(...WRITE)
-  deleteSiblingGroup(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteSiblingGroup(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteSiblingGroup(t, id);
   }
 
@@ -226,25 +295,38 @@ export class FinancePayrollController {
 
   @Post('finance/sibling-discount-rules')
   @Roles(...WRITE)
-  createSiblingRule(@CurrentTenant('tenantId') t: string, @Body() dto: CreateSiblingRuleDto) {
+  createSiblingRule(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: CreateSiblingRuleDto,
+  ) {
     return this.service.createSiblingRule(t, dto);
   }
 
   @Put('finance/sibling-discount-rules/:id')
   @Roles(...WRITE)
-  updateSiblingRule(@CurrentTenant('tenantId') t: string, @Param('id') id: string, @Body() dto: any) {
+  updateSiblingRule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+    @Body() dto: any,
+  ) {
     return this.service.updateSiblingRule(t, id, dto);
   }
 
   @Delete('finance/sibling-discount-rules/:id')
   @Roles(...WRITE)
-  deleteSiblingRule(@CurrentTenant('tenantId') t: string, @Param('id') id: string) {
+  deleteSiblingRule(
+    @CurrentTenant('tenantId') t: string,
+    @Param('id') id: string,
+  ) {
     return this.service.deleteSiblingRule(t, id);
   }
 
   @Post('finance/sibling-discounts/sync')
   @Roles(...WRITE)
-  syncSiblingDiscounts(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string) {
+  syncSiblingDiscounts(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+  ) {
     return this.service.syncSiblingDiscounts(t, u);
   }
 
@@ -263,37 +345,56 @@ export class FinancePayrollController {
 
   @Put('finance/payroll/shortage-rates')
   @Roles(...WRITE)
-  setShortageRates(@CurrentTenant('tenantId') t: string, @Body() dto: SetShortageRatesDto) {
+  setShortageRates(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: SetShortageRatesDto,
+  ) {
     return this.service.setShortageRates(t, dto);
   }
 
   @Put('finance/payroll/salary')
   @Roles(...WRITE)
-  setSalary(@CurrentTenant('tenantId') t: string, @Body() dto: SetSalaryOverrideDto) {
+  setSalary(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: SetSalaryOverrideDto,
+  ) {
     return this.service.setSalaryOverride(t, dto);
   }
 
   @Post('finance/payroll/pay')
   @Roles(...APPROVER)
-  paySalary(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: PaySalaryDto) {
+  paySalary(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: PaySalaryDto,
+  ) {
     return this.service.paySalary(t, u, dto);
   }
 
   @Get('finance/payroll/staff-options')
   @Roles('ACCOUNTANT', 'TEACHER', 'ACADEMIC_AFFAIRS')
-  staffOptions(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string) {
+  staffOptions(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+  ) {
     return this.service.listPayrollStaffOptions(t, u);
   }
 
   @Post('finance/payroll/assign-salary')
   @Roles(...WRITE)
-  assignStaffSalary(@CurrentTenant('tenantId') t: string, @Body() dto: AssignStaffSalaryDto) {
+  assignStaffSalary(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: AssignStaffSalaryDto,
+  ) {
     return this.service.assignStaffSalary(t, dto);
   }
 
   @Post('finance/payroll/positions')
   @Roles(...WRITE)
-  upsertPositionSalary(@CurrentTenant('tenantId') t: string, @Body() dto: UpsertPositionSalaryDto) {
+  upsertPositionSalary(
+    @CurrentTenant('tenantId') t: string,
+    @Body() dto: UpsertPositionSalaryDto,
+  ) {
     return this.service.upsertPositionSalary(t, dto);
   }
 }
@@ -314,7 +415,11 @@ export class FinanceFamilyController {
   }
 
   @Get('finance/family-condition-discounts')
-  familyConditions(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Req() req: any) {
+  familyConditions(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Req() req: any,
+  ) {
     const canView = this.canViewReason(req);
     if (canView) {
       void this.service.recordFamilyConditionView(t, u);
@@ -324,19 +429,31 @@ export class FinanceFamilyController {
 
   @Post('finance/family-condition-discounts')
   @RequirePermission(PERMISSIONS.FAMILY_CONDITION_MANAGE)
-  create(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Body() dto: CreateFamilyConditionDto) {
+  create(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Body() dto: CreateFamilyConditionDto,
+  ) {
     return this.service.createFamilyCondition(t, u, dto);
   }
 
   @Post('finance/family-condition-discounts/:id/approve')
   @RequirePermission(PERMISSIONS.FAMILY_CONDITION_MANAGE)
-  approve(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  approve(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.approveFamilyCondition(t, u, id);
   }
 
   @Post('finance/family-condition-discounts/:id/reject')
   @RequirePermission(PERMISSIONS.FAMILY_CONDITION_MANAGE)
-  reject(@CurrentTenant('tenantId') t: string, @CurrentUser('userId') u: string, @Param('id') id: string) {
+  reject(
+    @CurrentTenant('tenantId') t: string,
+    @CurrentUser('userId') u: string,
+    @Param('id') id: string,
+  ) {
     return this.service.rejectFamilyCondition(t, u, id);
   }
 }

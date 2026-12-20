@@ -100,7 +100,9 @@ export class StudentsMeService {
       select: { id: true, userId: true, roleNumber: true, status: true },
     });
     if (!student) {
-      throw new ForbiddenException('No student profile exists for this account in this school');
+      throw new ForbiddenException(
+        'No student profile exists for this account in this school',
+      );
     }
     if (student.status !== 'ACTIVE') {
       throw new ForbiddenException('This student account is not active');
@@ -120,12 +122,18 @@ export class StudentsMeService {
       orderBy: { startsOn: 'desc' },
       select: { id: true, name: true, startsOn: true, endsOn: true },
     });
-    if (!latest) throw new NotFoundException('No academic year exists for this school');
+    if (!latest)
+      throw new NotFoundException('No academic year exists for this school');
     return latest;
   }
 
   /** The student's ACTIVE enrollment for `yearId`, which names their class. */
-  private async activeEnrollment(db: Db, tenantId: string, studentId: string, yearId: string) {
+  private async activeEnrollment(
+    db: Db,
+    tenantId: string,
+    studentId: string,
+    yearId: string,
+  ) {
     const enrollment = await db.studentEnrollment.findFirst({
       where: { tenantId, studentId, academicYearId: yearId, status: 'ACTIVE' },
       select: {
@@ -137,7 +145,9 @@ export class StudentsMeService {
       },
     });
     if (!enrollment) {
-      throw new NotFoundException('You are not enrolled in a class for this academic year');
+      throw new NotFoundException(
+        'You are not enrolled in a class for this academic year',
+      );
     }
     return enrollment;
   }
@@ -163,7 +173,12 @@ export class StudentsMeService {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const student = await this.resolveStudent(db, tenantId, userId);
       const year = await this.currentYear(db, tenantId);
-      const enrollment = await this.activeEnrollment(db, tenantId, student.id, year.id);
+      const enrollment = await this.activeEnrollment(
+        db,
+        tenantId,
+        student.id,
+        year.id,
+      );
 
       const [record, guardians] = await Promise.all([
         db.student.findFirstOrThrow({
@@ -250,7 +265,12 @@ export class StudentsMeService {
    */
   async timetableForStudent(db: Db, tenantId: string, studentId: string) {
     const year = await this.currentYear(db, tenantId);
-    const enrollment = await this.activeEnrollment(db, tenantId, studentId, year.id);
+    const enrollment = await this.activeEnrollment(
+      db,
+      tenantId,
+      studentId,
+      year.id,
+    );
 
     const entries = await db.timetableEntry.findMany({
       where: {
@@ -265,7 +285,11 @@ export class StudentsMeService {
           select: { user: { select: { firstName: true, lastName: true } } },
         },
       },
-      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }, { periodNo: 'asc' }],
+      orderBy: [
+        { dayOfWeek: 'asc' },
+        { startTime: 'asc' },
+        { periodNo: 'asc' },
+      ],
     });
 
     // Distinct subjects assigned to the class with their teachers, so the
@@ -276,7 +300,9 @@ export class StudentsMeService {
       where: { tenantId, classId: enrollment.classId },
       select: {
         subject: { select: { id: true, name: true } },
-        teacher: { select: { user: { select: { firstName: true, lastName: true } } } },
+        teacher: {
+          select: { user: { select: { firstName: true, lastName: true } } },
+        },
       },
       orderBy: { subject: { name: 'asc' } },
     });
@@ -291,7 +317,10 @@ export class StudentsMeService {
         subjectId: assignment.subject.id,
         subjectName: assignment.subject.name,
         teacherName: assignment.teacher
-          ? [assignment.teacher.user.firstName, assignment.teacher.user.lastName]
+          ? [
+              assignment.teacher.user.firstName,
+              assignment.teacher.user.lastName,
+            ]
               .filter(Boolean)
               .join(' ')
           : null,
@@ -355,7 +384,13 @@ export class StudentsMeService {
             id: true,
             maxMarks: true,
             examDate: true,
-            exam: { select: { id: true, name: true, examType: { select: { name: true } } } },
+            exam: {
+              select: {
+                id: true,
+                name: true,
+                examType: { select: { name: true } },
+              },
+            },
             classSubject: {
               select: {
                 subject: { select: { id: true, name: true } },
@@ -383,7 +418,8 @@ export class StudentsMeService {
         className: result.examSubject.classSubject.schoolClass.className,
         marks,
         maxMarks: max,
-        percentage: marks !== null && max > 0 ? round1((marks / max) * 100) : null,
+        percentage:
+          marks !== null && max > 0 ? round1((marks / max) * 100) : null,
         grade: result.grade,
         status: result.status,
       };
@@ -391,7 +427,10 @@ export class StudentsMeService {
 
     const scored = rows.filter((row) => row.percentage !== null);
     const average = scored.length
-      ? round1(scored.reduce((sum, row) => sum + (row.percentage as number), 0) / scored.length)
+      ? round1(
+          scored.reduce((sum, row) => sum + (row.percentage as number), 0) /
+            scored.length,
+        )
       : null;
 
     return { results: rows, averagePercentage: average, count: rows.length };
@@ -441,11 +480,15 @@ export class StudentsMeService {
             examSubject: {
               select: {
                 maxMarks: true,
-                classSubject: { select: { subject: { select: { name: true } } } },
+                classSubject: {
+                  select: { subject: { select: { name: true } } },
+                },
               },
             },
           },
-          orderBy: { examSubject: { classSubject: { subject: { name: 'asc' } } } },
+          orderBy: {
+            examSubject: { classSubject: { subject: { name: 'asc' } } },
+          },
         }),
       ]);
 
@@ -462,7 +505,12 @@ export class StudentsMeService {
       const scored = rows.filter((row) => row.marks !== null);
       const average =
         scored.length > 0
-          ? round1(scored.reduce((sum, row) => sum + ((row.marks as number) / row.max) * 100, 0) / scored.length)
+          ? round1(
+              scored.reduce(
+                (sum, row) => sum + ((row.marks as number) / row.max) * 100,
+                0,
+              ) / scored.length,
+            )
           : null;
 
       const fullName = [profile.firstName, profile.middleName, profile.lastName]
@@ -534,33 +582,33 @@ export class StudentsMeService {
    * ward view. Filtered by the resolved student id — never from the request.
    */
   async attendanceForStudent(db: Db, tenantId: string, studentId: string) {
-      const records = await db.attendanceRecord.findMany({
-        where: { tenantId, studentId },
-        select: {
-          id: true,
-          status: true,
-          markedAt: true,
-          attendanceSession: {
-            select: {
-              attendanceDate: true,
-              subject: { select: { name: true } },
-              schoolClass: { select: { className: true } },
-            },
+    const records = await db.attendanceRecord.findMany({
+      where: { tenantId, studentId },
+      select: {
+        id: true,
+        status: true,
+        markedAt: true,
+        attendanceSession: {
+          select: {
+            attendanceDate: true,
+            subject: { select: { name: true } },
+            schoolClass: { select: { className: true } },
           },
         },
-        orderBy: { attendanceSession: { attendanceDate: 'desc' } },
-        take: 1000,
-      });
+      },
+      orderBy: { attendanceSession: { attendanceDate: 'desc' } },
+      take: 1000,
+    });
 
-      const rows = records.map((record) => ({
-        id: record.id,
-        date: dayKey(record.attendanceSession.attendanceDate),
-        status: record.status,
-        subjectName: record.attendanceSession.subject?.name ?? null,
-        className: record.attendanceSession.schoolClass?.className ?? null,
-      }));
+    const rows = records.map((record) => ({
+      id: record.id,
+      date: dayKey(record.attendanceSession.attendanceDate),
+      status: record.status,
+      subjectName: record.attendanceSession.subject?.name ?? null,
+      className: record.attendanceSession.schoolClass?.className ?? null,
+    }));
 
-      return { summary: this.summarise(records), records: rows };
+    return { summary: this.summarise(records), records: rows };
   }
 
   // -------------------------------------------------------------------------
@@ -585,36 +633,38 @@ export class StudentsMeService {
    * is not hidden from them.
    */
   async casesForStudent(db: Db, tenantId: string, studentId: string) {
-      const cases = await db.studentCase.findMany({
-        where: { tenantId, studentId },
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          severity: true,
-          status: true,
-          filedAt: true,
-          resolvedAt: true,
-          resolutionNote: true,
-          filedBy: { select: { firstName: true, lastName: true } },
-        },
-        orderBy: { filedAt: 'desc' },
-        take: 100,
-      });
+    const cases = await db.studentCase.findMany({
+      where: { tenantId, studentId },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        severity: true,
+        status: true,
+        filedAt: true,
+        resolvedAt: true,
+        resolutionNote: true,
+        filedBy: { select: { firstName: true, lastName: true } },
+      },
+      orderBy: { filedAt: 'desc' },
+      take: 100,
+    });
 
-      return {
-        cases: cases.map((c) => ({
-          id: c.id,
-          title: c.title,
-          description: c.description,
-          severity: c.severity,
-          status: c.status,
-          filedAt: c.filedAt,
-          resolvedAt: c.resolvedAt,
-          resolutionNote: c.resolutionNote,
-          filedByName: [c.filedBy.firstName, c.filedBy.lastName].filter(Boolean).join(' '),
-        })),
-      };
+    return {
+      cases: cases.map((c) => ({
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        severity: c.severity,
+        status: c.status,
+        filedAt: c.filedAt,
+        resolvedAt: c.resolvedAt,
+        resolutionNote: c.resolutionNote,
+        filedByName: [c.filedBy.firstName, c.filedBy.lastName]
+          .filter(Boolean)
+          .join(' '),
+      })),
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -626,7 +676,11 @@ export class StudentsMeService {
    * preceding equal-length window. The client never receives the raw history
    * to average itself, so this stays cheap as years of results accumulate.
    */
-  async getPerformanceTrend(tenantId: string, userId: string, query: PerformanceTrendQueryDto) {
+  async getPerformanceTrend(
+    tenantId: string,
+    userId: string,
+    query: PerformanceTrendQueryDto,
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const student = await this.resolveStudent(db, tenantId, userId);
       return this.trendForStudent(db, tenantId, student.id, query);
@@ -643,81 +697,95 @@ export class StudentsMeService {
     studentId: string,
     query: PerformanceTrendQueryDto,
   ) {
-      const days = WINDOW_DAYS[query.window];
-      const now = new Date();
-      const currentStart = subtractDays(now, days);
-      const priorStart = subtractDays(now, days * 2);
+    const days = WINDOW_DAYS[query.window];
+    const now = new Date();
+    const currentStart = subtractDays(now, days);
+    const priorStart = subtractDays(now, days * 2);
 
-      if (query.metric === 'results') {
-        const rows = await db.examResult.findMany({
-          where: {
-            tenantId,
-            studentId,
-            examSubject: { exam: { status: 'PUBLISHED' } },
-          },
-          select: {
-            createdAt: true,
-            marks: true,
-            examSubject: {
-              select: {
-                maxMarks: true,
-                exam: { select: { examType: { select: { name: true } } } },
-                classSubject: { select: { subject: { select: { name: true } } } },
-              },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 1000,
-        });
-
-        const points = rows
-          .map((row) => {
-            const max = Number(row.examSubject.maxMarks);
-            const marks = row.marks === null ? null : Number(row.marks);
-            if (marks === null || max <= 0) return null;
-            const examTypeName = row.examSubject.exam?.examType?.name;
-            const group: string =
-              examTypeName?.trim().toLowerCase() === 'test' ? 'test' : 'exam';
-            return {
-              at: dayKey(row.createdAt),
-              value: round1((marks / max) * 100),
-              label: row.examSubject.classSubject.subject.name,
-              group,
-            };
-          })
-          .filter(
-            (
-              row,
-            ): row is {
-              at: string;
-              value: number;
-              label: string;
-              group: string;
-            } => row !== null,
-          );
-
-        return this.trendResponse(query, points, days, now, currentStart, priorStart);
-      }
-
-      const records = await db.attendanceRecord.findMany({
+    if (query.metric === 'results') {
+      const rows = await db.examResult.findMany({
         where: {
           tenantId,
           studentId,
-          attendanceSession: { attendanceDate: { gte: priorStart } },
+          examSubject: { exam: { status: 'PUBLISHED' } },
         },
         select: {
-          status: true,
-          attendanceSession: { select: { attendanceDate: true } },
+          createdAt: true,
+          marks: true,
+          examSubject: {
+            select: {
+              maxMarks: true,
+              exam: { select: { examType: { select: { name: true } } } },
+              classSubject: { select: { subject: { select: { name: true } } } },
+            },
+          },
         },
-        take: 2000,
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
       });
 
-      const points = records.map((record) => ({
-        at: dayKey(record.attendanceSession.attendanceDate),
-        attended: record.status === 'PRESENT' || record.status === 'LATE' ? 1 : 0,
-      }));
+      const points = rows
+        .map((row) => {
+          const max = Number(row.examSubject.maxMarks);
+          const marks = row.marks === null ? null : Number(row.marks);
+          if (marks === null || max <= 0) return null;
+          const examTypeName = row.examSubject.exam?.examType?.name;
+          const group: string =
+            examTypeName?.trim().toLowerCase() === 'test' ? 'test' : 'exam';
+          return {
+            at: dayKey(row.createdAt),
+            value: round1((marks / max) * 100),
+            label: row.examSubject.classSubject.subject.name,
+            group,
+          };
+        })
+        .filter(
+          (
+            row,
+          ): row is {
+            at: string;
+            value: number;
+            label: string;
+            group: string;
+          } => row !== null,
+        );
 
-      return this.trendResponse(query, points, days, now, currentStart, priorStart);
+      return this.trendResponse(
+        query,
+        points,
+        days,
+        now,
+        currentStart,
+        priorStart,
+      );
+    }
+
+    const records = await db.attendanceRecord.findMany({
+      where: {
+        tenantId,
+        studentId,
+        attendanceSession: { attendanceDate: { gte: priorStart } },
+      },
+      select: {
+        status: true,
+        attendanceSession: { select: { attendanceDate: true } },
+      },
+      take: 2000,
+    });
+
+    const points = records.map((record) => ({
+      at: dayKey(record.attendanceSession.attendanceDate),
+      attended: record.status === 'PRESENT' || record.status === 'LATE' ? 1 : 0,
+    }));
+
+    return this.trendResponse(
+      query,
+      points,
+      days,
+      now,
+      currentStart,
+      priorStart,
+    );
   }
 
   /**
@@ -743,13 +811,19 @@ export class StudentsMeService {
     };
 
     const valueOf = (point: { value?: number; attended?: number }) =>
-      query.metric === 'results' ? (point.value as number) : (point.attended as number);
+      query.metric === 'results'
+        ? (point.value as number)
+        : (point.attended as number);
 
     const current = points.filter((p) => inWindow(p.at, currentStart, now));
-    const prior = points.filter((p) => inWindow(p.at, priorStart, currentStart));
+    const prior = points.filter((p) =>
+      inWindow(p.at, priorStart, currentStart),
+    );
 
     const averageOf = (list: typeof points) =>
-      list.length ? list.reduce((sum, p) => sum + valueOf(p), 0) / list.length : null;
+      list.length
+        ? list.reduce((sum, p) => sum + valueOf(p), 0) / list.length
+        : null;
 
     // Attendance averages a 0/1 attendance ratio per session, so scale to a
     // percentage to keep both metrics in the same 0-100 units.
@@ -757,10 +831,13 @@ export class StudentsMeService {
     const currentAvg = averageOf(current);
     const priorAvg = averageOf(prior);
 
-    const currentValue = currentAvg === null ? null : round1(currentAvg * scale);
+    const currentValue =
+      currentAvg === null ? null : round1(currentAvg * scale);
     const priorValue = priorAvg === null ? null : round1(priorAvg * scale);
     const delta =
-      currentValue === null || priorValue === null ? null : round1(currentValue - priorValue);
+      currentValue === null || priorValue === null
+        ? null
+        : round1(currentValue - priorValue);
 
     // Test/Exam split of the current window only: the headline trend above
     // compares windows, while this answers "tests vs exams right now".

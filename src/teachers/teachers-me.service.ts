@@ -50,7 +50,10 @@ function dayKey(date: Date): (typeof DAY_KEYS)[number] {
   return DAY_KEYS[date.getDay()];
 }
 
-function fullName(person: { firstName: string; lastName?: string | null }): string {
+function fullName(person: {
+  firstName: string;
+  lastName?: string | null;
+}): string {
   return [person.firstName, person.lastName].filter(Boolean).join(' ');
 }
 
@@ -90,7 +93,9 @@ export class TeachersMeService {
       select: { id: true, userId: true, employeeNumber: true, status: true },
     });
     if (!teacher) {
-      throw new ForbiddenException('No teacher profile exists for this account in this school');
+      throw new ForbiddenException(
+        'No teacher profile exists for this account in this school',
+      );
     }
     if (teacher.status !== 'ACTIVE') {
       throw new ForbiddenException('This teacher account is not active');
@@ -129,12 +134,18 @@ export class TeachersMeService {
       orderBy: { startsOn: 'desc' },
       select: { id: true, name: true, startsOn: true, endsOn: true },
     });
-    if (!latest) throw new NotFoundException('No academic year exists for this school');
+    if (!latest)
+      throw new NotFoundException('No academic year exists for this school');
     return latest;
   }
 
   /** The class this teacher teaches in, via their ClassSubject assignments. */
-  private async assertTeacherClass(db: Db, tenantId: string, teacherId: string, classId: string) {
+  private async assertTeacherClass(
+    db: Db,
+    tenantId: string,
+    teacherId: string,
+    classId: string,
+  ) {
     const assignment = await db.classSubject.findFirst({
       where: { tenantId, teacherId, classId },
       select: { id: true },
@@ -144,7 +155,11 @@ export class TeachersMeService {
     }
   }
 
-  private async myClassSubjectIds(db: Db, tenantId: string, teacherId: string): Promise<string[]> {
+  private async myClassSubjectIds(
+    db: Db,
+    tenantId: string,
+    teacherId: string,
+  ): Promise<string[]> {
     const rows = await db.classSubject.findMany({
       where: { tenantId, teacherId },
       select: { classId: true },
@@ -152,7 +167,12 @@ export class TeachersMeService {
     return [...new Set(rows.map((row) => row.classId))];
   }
 
-  private async myTimetableEntries(db: Db, tenantId: string, teacherId: string, yearId: string) {
+  private async myTimetableEntries(
+    db: Db,
+    tenantId: string,
+    teacherId: string,
+    yearId: string,
+  ) {
     return db.timetableEntry.findMany({
       where: {
         tenantId,
@@ -178,7 +198,12 @@ export class TeachersMeService {
     if (classIds.length === 0) return new Map();
     const grouped = await db.studentEnrollment.groupBy({
       by: ['classId'],
-      where: { tenantId, status: 'ACTIVE', academicYearId: yearId, classId: { in: classIds } },
+      where: {
+        tenantId,
+        status: 'ACTIVE',
+        academicYearId: yearId,
+        classId: { in: classIds },
+      },
       _count: { _all: true },
     });
     return new Map(grouped.map((row) => [row.classId, row._count._all]));
@@ -196,7 +221,9 @@ export class TeachersMeService {
 
   private assertWithinEditWindow(attendanceKey: string, todayKey: string) {
     if (attendanceKey > todayKey) {
-      throw new BadRequestException('Attendance cannot be recorded for a future date');
+      throw new BadRequestException(
+        'Attendance cannot be recorded for a future date',
+      );
     }
     if (!canEditOn(attendanceKey, todayKey)) {
       throw new ForbiddenException(
@@ -245,10 +272,17 @@ export class TeachersMeService {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       const year = await this.currentYear(db, tenantId);
 
-      const entries = await this.myTimetableEntries(db, tenantId, teacher.id, year.id);
+      const entries = await this.myTimetableEntries(
+        db,
+        tenantId,
+        teacher.id,
+        year.id,
+      );
       const today = dayKey(new Date());
       const todayEntries = entries.filter((entry) => entry.dayOfWeek === today);
-      const todayClassIds = [...new Set(todayEntries.map((entry) => entry.classId))];
+      const todayClassIds = [
+        ...new Set(todayEntries.map((entry) => entry.classId)),
+      ];
 
       // Pending attendance: scheduled classes today without any recorded mark.
       const todaySessions = todayClassIds.length
@@ -256,15 +290,21 @@ export class TeachersMeService {
             where: {
               tenantId,
               classId: { in: todayClassIds },
-              attendanceDate: new Date(`${localDateKey(new Date())}T00:00:00.000Z`),
+              attendanceDate: new Date(
+                `${localDateKey(new Date())}T00:00:00.000Z`,
+              ),
             },
             select: { classId: true, _count: { select: { records: true } } },
           })
         : [];
       const recordedClassIds = new Set(
-        todaySessions.filter((session) => session._count.records > 0).map((s) => s.classId),
+        todaySessions
+          .filter((session) => session._count.records > 0)
+          .map((s) => s.classId),
       );
-      const pendingAttendance = todayClassIds.filter((id) => !recordedClassIds.has(id)).length;
+      const pendingAttendance = todayClassIds.filter(
+        (id) => !recordedClassIds.has(id),
+      ).length;
 
       const todaySchedule = todayEntries.map((entry) => ({
         periodNo: entry.periodNo,
@@ -282,10 +322,16 @@ export class TeachersMeService {
       // Next session: the first one whose end time has not passed yet.
       const nowKey = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
       const nextSession =
-        todaySchedule.find((entry) => !entry.isBreak && entry.endTime > nowKey) ?? null;
+        todaySchedule.find(
+          (entry) => !entry.isBreak && entry.endTime > nowKey,
+        ) ?? null;
 
       // Pending marks: my exam subjects where entered results trail the roster.
-      const pendingMarksQueue = await this.pendingMarksRows(db, tenantId, teacher.id);
+      const pendingMarksQueue = await this.pendingMarksRows(
+        db,
+        tenantId,
+        teacher.id,
+      );
 
       const recentAnnouncements = await db.notification.findMany({
         where: { tenantId, userId },
@@ -307,7 +353,10 @@ export class TeachersMeService {
         year: { id: year.id, name: year.name },
         classesToday: todayClassIds.length,
         pendingAttendance,
-        pendingMarks: pendingMarksQueue.reduce((sum, exam) => sum + exam.pendingCount, 0),
+        pendingMarks: pendingMarksQueue.reduce(
+          (sum, exam) => sum + exam.pendingCount,
+          0,
+        ),
         nextSession,
         todaySchedule,
         pendingMarksQueue: pendingMarksQueue.slice(0, 5),
@@ -336,14 +385,27 @@ export class TeachersMeService {
       const assignments = await db.classSubject.findMany({
         where: { tenantId, teacherId: teacher.id },
         include: {
-          schoolClass: { select: { id: true, className: true, educationLevel: true, grade: true, track: true } },
+          schoolClass: {
+            select: {
+              id: true,
+              className: true,
+              educationLevel: true,
+              grade: true,
+              track: true,
+            },
+          },
           subject: { select: { id: true, name: true } },
         },
         orderBy: { schoolClass: { className: 'asc' } },
       });
 
       const classIds = [...new Set(assignments.map((a) => a.schoolClass.id))];
-      const enrolled = await this.enrolledCounts(db, tenantId, year.id, classIds);
+      const enrolled = await this.enrolledCounts(
+        db,
+        tenantId,
+        year.id,
+        classIds,
+      );
 
       const grouped = new Map<
         string,
@@ -354,7 +416,11 @@ export class TeachersMeService {
           grade: string;
           track: string | null;
           studentCount: number;
-          subjects: { classSubjectId: string; subjectId: string; subjectName: string }[];
+          subjects: {
+            classSubjectId: string;
+            subjectId: string;
+            subjectName: string;
+          }[];
         }
       >();
       for (const assignment of assignments) {
@@ -379,7 +445,10 @@ export class TeachersMeService {
         }
       }
 
-      return { year: { id: year.id, name: year.name }, classes: [...grouped.values()] };
+      return {
+        year: { id: year.id, name: year.name },
+        classes: [...grouped.values()],
+      };
     });
   }
 
@@ -409,7 +478,12 @@ export class TeachersMeService {
           orderBy: { subject: { name: 'asc' } },
         }),
         db.studentEnrollment.findMany({
-          where: { tenantId, classId, academicYearId: year.id, status: 'ACTIVE' },
+          where: {
+            tenantId,
+            classId,
+            academicYearId: year.id,
+            status: 'ACTIVE',
+          },
           include: {
             student: {
               select: {
@@ -427,10 +501,17 @@ export class TeachersMeService {
           orderBy: { student: { firstName: 'asc' } },
         }),
         db.timetableEntry.findMany({
-          where: { tenantId, classId, academicYearId: year.id, timetableType: 'REGULAR' },
+          where: {
+            tenantId,
+            classId,
+            academicYearId: year.id,
+            timetableType: 'REGULAR',
+          },
           include: {
             subject: { select: { id: true, name: true } },
-            teacher: { select: { user: { select: { firstName: true, lastName: true } } } },
+            teacher: {
+              select: { user: { select: { firstName: true, lastName: true } } },
+            },
           },
           orderBy: [{ startTime: 'asc' }, { periodNo: 'asc' }],
         }),
@@ -472,7 +553,12 @@ export class TeachersMeService {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       const year = await this.currentYear(db, tenantId);
-      const entries = await this.myTimetableEntries(db, tenantId, teacher.id, year.id);
+      const entries = await this.myTimetableEntries(
+        db,
+        tenantId,
+        teacher.id,
+        year.id,
+      );
 
       return {
         teacherName: await this.teacherName(db, tenantId, teacher.id),
@@ -511,15 +597,21 @@ export class TeachersMeService {
       const dateObj = new Date(date);
       const weekday = dayKey(dateObj);
 
-      const entries = (await this.myTimetableEntries(db, tenantId, teacher.id, year.id)).filter(
-        (entry) => entry.dayOfWeek === weekday && entry.subjectId,
-      );
+      const entries = (
+        await this.myTimetableEntries(db, tenantId, teacher.id, year.id)
+      ).filter((entry) => entry.dayOfWeek === weekday && entry.subjectId);
 
       const classIds = [...new Set(entries.map((entry) => entry.classId))];
-      const className = new Map(entries.map((entry) => [entry.classId, entry.schoolClass.className]));
+      const className = new Map(
+        entries.map((entry) => [entry.classId, entry.schoolClass.className]),
+      );
       const sessions = classIds.length
         ? await db.attendanceSession.findMany({
-            where: { tenantId, classId: { in: classIds }, attendanceDate: dateObj },
+            where: {
+              tenantId,
+              classId: { in: classIds },
+              attendanceDate: dateObj,
+            },
             include: {
               _count: { select: { records: true } },
               schoolClass: { select: { id: true, className: true } },
@@ -529,16 +621,27 @@ export class TeachersMeService {
       const sessionByPeriod = new Map(
         sessions
           .filter((session) => session.subjectId)
-          .map((session) => [`${session.classId}|${session.subjectId}|${session.sessionNumber}`, session]),
+          .map((session) => [
+            `${session.classId}|${session.subjectId}|${session.sessionNumber}`,
+            session,
+          ]),
       );
       const legacySessions = sessions.filter((session) => !session.subjectId);
-      const enrolled = await this.enrolledCounts(db, tenantId, year.id, classIds);
+      const enrolled = await this.enrolledCounts(
+        db,
+        tenantId,
+        year.id,
+        classIds,
+      );
 
       const todayKey = localDateKey(new Date());
       const dateKey = storedDateKey(dateObj);
       const editable = canEditOn(dateKey, todayKey);
 
-      const toSession = (session: (typeof sessions)[number] | null, classId: string) => {
+      const toSession = (
+        session: (typeof sessions)[number] | null,
+        classId: string,
+      ) => {
         if (!session) return null;
         const recordCount = session._count.records;
         return {
@@ -570,7 +673,9 @@ export class TeachersMeService {
         subjectId: entry.subjectId,
         subjectName: entry.subject?.name ?? null,
         session: toSession(
-          sessionByPeriod.get(`${entry.classId}|${entry.subjectId}|${entry.periodNo}`) ?? null,
+          sessionByPeriod.get(
+            `${entry.classId}|${entry.subjectId}|${entry.periodNo}`,
+          ) ?? null,
           entry.classId,
         ),
         editable,
@@ -578,7 +683,10 @@ export class TeachersMeService {
       for (const session of legacySessions) {
         rows.push({
           classId: session.classId,
-          className: session.schoolClass?.className ?? className.get(session.classId) ?? null,
+          className:
+            session.schoolClass?.className ??
+            className.get(session.classId) ??
+            null,
           periodNo: null,
           startTime: null,
           endTime: null,
@@ -600,7 +708,11 @@ export class TeachersMeService {
    * subjectId is accepted but ignored so a session can never be filed under
    * a subject the teacher does not teach in that period.
    */
-  async createAttendanceSession(tenantId: string, userId: string, dto: CreateTeacherSessionDto) {
+  async createAttendanceSession(
+    tenantId: string,
+    userId: string,
+    dto: CreateTeacherSessionDto,
+  ) {
     return this.prisma.withTenant(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       await this.assertTeacherClass(db, tenantId, teacher.id, dto.classId);
@@ -611,7 +723,12 @@ export class TeachersMeService {
 
       const year = await this.currentYear(db, tenantId);
       const weekday = dayKey(new Date(dto.date));
-      const entries = await this.myTimetableEntries(db, tenantId, teacher.id, year.id);
+      const entries = await this.myTimetableEntries(
+        db,
+        tenantId,
+        teacher.id,
+        year.id,
+      );
       const period = entries.find(
         (entry) =>
           entry.classId === dto.classId &&
@@ -659,7 +776,11 @@ export class TeachersMeService {
    * The take-attendance grid payload: the class roster with any already-saved
    * status merged in, plus an `editable` flag for the locked state.
    */
-  async getAttendanceSession(tenantId: string, userId: string, sessionId: string) {
+  async getAttendanceSession(
+    tenantId: string,
+    userId: string,
+    sessionId: string,
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       const session = await db.attendanceSession.findFirst({
@@ -675,15 +796,29 @@ export class TeachersMeService {
 
       const year = await this.yearForDate(db, tenantId, session.attendanceDate);
       const roster = await db.studentEnrollment.findMany({
-        where: { tenantId, classId: session.classId, academicYearId: year.id, status: 'ACTIVE' },
+        where: {
+          tenantId,
+          classId: session.classId,
+          academicYearId: year.id,
+          status: 'ACTIVE',
+        },
         include: {
           student: {
-            select: { id: true, roleNumber: true, firstName: true, middleName: true, lastName: true, photoUrl: true },
+            select: {
+              id: true,
+              roleNumber: true,
+              firstName: true,
+              middleName: true,
+              lastName: true,
+              photoUrl: true,
+            },
           },
         },
         orderBy: { student: { firstName: 'asc' } },
       });
-      const recordByStudent = new Map(session.records.map((record) => [record.studentId, record]));
+      const recordByStudent = new Map(
+        session.records.map((record) => [record.studentId, record]),
+      );
 
       const todayKey = localDateKey(new Date());
       const dateKey = storedDateKey(session.attendanceDate);
@@ -729,17 +864,27 @@ export class TeachersMeService {
       await this.assertTeacherClass(db, tenantId, teacher.id, session.classId);
 
       const todayKey = localDateKey(new Date());
-      this.assertWithinEditWindow(storedDateKey(session.attendanceDate), todayKey);
+      this.assertWithinEditWindow(
+        storedDateKey(session.attendanceDate),
+        todayKey,
+      );
 
       // Only students enrolled in the session's class may be marked: a
       // spoofed studentId must not create attendance history elsewhere.
       const year = await this.yearForDate(db, tenantId, session.attendanceDate);
       const roster = await db.studentEnrollment.findMany({
-        where: { tenantId, classId: session.classId, academicYearId: year.id, status: 'ACTIVE' },
+        where: {
+          tenantId,
+          classId: session.classId,
+          academicYearId: year.id,
+          status: 'ACTIVE',
+        },
         select: { studentId: true },
       });
       const rosterIds = new Set(roster.map((row) => row.studentId));
-      const invalid = records.filter((record) => !rosterIds.has(record.studentId));
+      const invalid = records.filter(
+        (record) => !rosterIds.has(record.studentId),
+      );
       if (invalid.length > 0) {
         throw new BadRequestException(
           `These students are not enrolled in this class: ${invalid.map((r) => r.studentId).join(', ')}`,
@@ -773,12 +918,18 @@ export class TeachersMeService {
 
       await this.realtime.emitDomainEvent({
         kind: 'attendance.marked',
-        rooms: [...roomsForTarget('CLASS', session.classId), ...roomsForTarget('SCHOOL_WIDE', null)],
+        rooms: [
+          ...roomsForTarget('CLASS', session.classId),
+          ...roomsForTarget('SCHOOL_WIDE', null),
+        ],
         payload: { sessionId: session.id },
       });
       await this.realtime.emitDomainEvent({
         kind: 'attendance_updated',
-        rooms: [...roomsForTarget('CLASS', session.classId), ...roomsForTarget('SCHOOL_WIDE', null)],
+        rooms: [
+          ...roomsForTarget('CLASS', session.classId),
+          ...roomsForTarget('SCHOOL_WIDE', null),
+        ],
         payload: {
           entityType: 'student',
           sessionId: session.id,
@@ -829,12 +980,30 @@ export class TeachersMeService {
     if (subjects.length === 0) return [];
 
     const exams = await db.exam.findMany({
-      where: { tenantId, id: { in: [...new Set(subjects.map((s) => s.examId))] } },
-      select: { id: true, name: true, status: true, startsOn: true, endsOn: true, createdAt: true, academicYearId: true },
+      where: {
+        tenantId,
+        id: { in: [...new Set(subjects.map((s) => s.examId))] },
+      },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        startsOn: true,
+        endsOn: true,
+        createdAt: true,
+        academicYearId: true,
+      },
     });
     const examById = new Map(exams.map((exam) => [exam.id, exam]));
 
-    const classYearPairs = [...new Set(subjects.map((s) => `${s.classSubject.classId}:${examById.get(s.examId)?.academicYearId ?? year.id}`))];
+    const classYearPairs = [
+      ...new Set(
+        subjects.map(
+          (s) =>
+            `${s.classSubject.classId}:${examById.get(s.examId)?.academicYearId ?? year.id}`,
+        ),
+      ),
+    ];
     const countPairs = await db.studentEnrollment.groupBy({
       by: ['classId', 'academicYearId'],
       where: {
@@ -848,7 +1017,10 @@ export class TeachersMeService {
       _count: { _all: true },
     });
     const enrolledByKey = new Map(
-      countPairs.map((row) => [`${row.classId}:${row.academicYearId}`, row._count._all]),
+      countPairs.map((row) => [
+        `${row.classId}:${row.academicYearId}`,
+        row._count._all,
+      ]),
     );
 
     const grouped = new Map<
@@ -875,7 +1047,9 @@ export class TeachersMeService {
       const exam = examById.get(subject.examId);
       if (!exam) continue;
       const total =
-        enrolledByKey.get(`${subject.classSubject.classId}:${exam.academicYearId}`) ?? 0;
+        enrolledByKey.get(
+          `${subject.classSubject.classId}:${exam.academicYearId}`,
+        ) ?? 0;
       const entered = subject._count.results;
       const entry = {
         examSubjectId: subject.id,
@@ -907,7 +1081,9 @@ export class TeachersMeService {
 
     return [...grouped.values()]
       .map((row) => ({ ...row, pending: row.pendingCount > 0 }))
-      .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+      .sort(
+        (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+      );
   }
 
   async listPendingMarks(tenantId: string, userId: string) {
@@ -918,12 +1094,18 @@ export class TeachersMeService {
     });
   }
 
-  async listExams(tenantId: string, userId: string, scope: 'authored' | 'assigned' | 'all' = 'all') {
+  async listExams(
+    tenantId: string,
+    userId: string,
+    scope: 'authored' | 'assigned' | 'all' = 'all',
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
 
       const authored = { authorId: userId };
-      const assigned = { examSubjects: { some: { classSubject: { teacherId: teacher.id } } } };
+      const assigned = {
+        examSubjects: { some: { classSubject: { teacherId: teacher.id } } },
+      };
       const where: Record<string, unknown> = { tenantId };
       if (scope === 'authored') where.AND = [authored];
       else if (scope === 'assigned') where.AND = [assigned];
@@ -977,7 +1159,10 @@ export class TeachersMeService {
           })
         : [];
       const enrolledByKey = new Map(
-        countPairs.map((row) => [`${row.classId}:${row.academicYearId}`, row._count._all]),
+        countPairs.map((row) => [
+          `${row.classId}:${row.academicYearId}`,
+          row._count._all,
+        ]),
       );
 
       return {
@@ -985,9 +1170,15 @@ export class TeachersMeService {
           const isAuthor = exam.authorId === userId;
           const roomLocked = exam._count.examRoomAssignments > 0;
           const mySubjects = exam.examSubjects
-            .filter((subject) => isAuthor || subject.classSubject.teacherId === teacher.id)
+            .filter(
+              (subject) =>
+                isAuthor || subject.classSubject.teacherId === teacher.id,
+            )
             .map((subject) => {
-              const total = enrolledByKey.get(`${subject.classSubject.classId}:${exam.academicYearId}`) ?? 0;
+              const total =
+                enrolledByKey.get(
+                  `${subject.classSubject.classId}:${exam.academicYearId}`,
+                ) ?? 0;
               return {
                 examSubjectId: subject.id,
                 subjectName: subject.classSubject.subject.name,
@@ -1006,13 +1197,16 @@ export class TeachersMeService {
             endsOn: exam.endsOn,
             createdAt: exam.createdAt,
             examType: exam.examType,
-            author: exam.author ? { id: exam.author.id, name: fullName(exam.author) } : null,
+            author: exam.author
+              ? { id: exam.author.id, name: fullName(exam.author) }
+              : null,
             isAuthor,
             roomLocked,
             canEdit: isAuthor && !roomLocked,
             subjectsTotal: exam._count.examSubjects,
             mySubjects,
-            pendingSubjects: mySubjects.filter((subject) => subject.pending).length,
+            pendingSubjects: mySubjects.filter((subject) => subject.pending)
+              .length,
           };
         }),
       };
@@ -1046,7 +1240,13 @@ export class TeachersMeService {
               },
               gradingScale: { select: { id: true, name: true } },
               results: {
-                select: { studentId: true, marks: true, grade: true, remarks: true, status: true },
+                select: {
+                  studentId: true,
+                  marks: true,
+                  grade: true,
+                  remarks: true,
+                  status: true,
+                },
               },
             },
             orderBy: { classSubject: { subject: { name: 'asc' } } },
@@ -1072,17 +1272,36 @@ export class TeachersMeService {
               supervisedClassIds.includes(subject.classSubject.classId),
           );
       if (!isAuthor && visibleSubjects.length === 0) {
-        throw new ForbiddenException('You are not assigned to any subject in this exam');
+        throw new ForbiddenException(
+          'You are not assigned to any subject in this exam',
+        );
       }
 
       // Rosters per class, one query per distinct class of the visible subjects.
-      const rosterByClass = new Map<string, { studentId: string; roleNumber: string; fullName: string }[]>();
-      const distinctClasses = [...new Set(visibleSubjects.map((s) => s.classSubject.classId))];
+      const rosterByClass = new Map<
+        string,
+        { studentId: string; roleNumber: string; fullName: string }[]
+      >();
+      const distinctClasses = [
+        ...new Set(visibleSubjects.map((s) => s.classSubject.classId)),
+      ];
       for (const classId of distinctClasses) {
         const roster = await db.studentEnrollment.findMany({
-          where: { tenantId, classId, academicYearId: exam.academicYearId, status: 'ACTIVE' },
+          where: {
+            tenantId,
+            classId,
+            academicYearId: exam.academicYearId,
+            status: 'ACTIVE',
+          },
           include: {
-            student: { select: { id: true, roleNumber: true, firstName: true, lastName: true } },
+            student: {
+              select: {
+                id: true,
+                roleNumber: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
           },
           orderBy: { student: { firstName: 'asc' } },
         });
@@ -1107,13 +1326,17 @@ export class TeachersMeService {
         examType: exam.examType,
         year: exam.academicYear,
         term: exam.term,
-        author: exam.author ? { id: exam.author.id, name: fullName(exam.author) } : null,
+        author: exam.author
+          ? { id: exam.author.id, name: fullName(exam.author) }
+          : null,
         isAuthor,
         roomLocked,
         canEdit: isAuthor && !roomLocked,
         sampleObjectKey: exam.sampleObjectKey,
         subjects: visibleSubjects.map((subject) => {
-          const resultByStudent = new Map(subject.results.map((row) => [row.studentId, row]));
+          const resultByStudent = new Map(
+            subject.results.map((row) => [row.studentId, row]),
+          );
           const roster = rosterByClass.get(subject.classSubject.classId) ?? [];
           return {
             examSubjectId: subject.id,
@@ -1122,7 +1345,9 @@ export class TeachersMeService {
             className: subject.classSubject.schoolClass.className,
             examDate: subject.examDate,
             maxMarks: Number(subject.maxMarks),
-            passingMarks: subject.passingMarks ? Number(subject.passingMarks) : null,
+            passingMarks: subject.passingMarks
+              ? Number(subject.passingMarks)
+              : null,
             gradingScale: subject.gradingScale,
             rows: roster.map((student) => {
               const result = resultByStudent.get(student.studentId);
@@ -1173,7 +1398,9 @@ export class TeachersMeService {
               examType: { select: { name: true } },
             },
           },
-          classSubject: { select: { id: true, teacherId: true, classId: true } },
+          classSubject: {
+            select: { id: true, teacherId: true, classId: true },
+          },
           gradingScale: { include: { bands: true } },
         },
       });
@@ -1182,7 +1409,9 @@ export class TeachersMeService {
       const isAuthor = examSubject.exam.authorId === userId;
       const isAssigned = examSubject.classSubject.teacherId === teacher.id;
       if (!isAuthor && !isAssigned) {
-        throw new ForbiddenException('You can only enter marks for subjects you teach');
+        throw new ForbiddenException(
+          'You can only enter marks for subjects you teach',
+        );
       }
 
       // Submitted marks are locked: only a supervisor return (back to
@@ -1210,7 +1439,9 @@ export class TeachersMeService {
         select: { studentId: true },
       });
       const rosterIds = new Set(roster.map((row) => row.studentId));
-      const invalid = records.filter((record) => !rosterIds.has(record.studentId));
+      const invalid = records.filter(
+        (record) => !rosterIds.has(record.studentId),
+      );
       if (invalid.length > 0) {
         throw new BadRequestException(
           `These students are not enrolled in this class: ${invalid.map((r) => r.studentId).join(', ')}`,
@@ -1232,7 +1463,8 @@ export class TeachersMeService {
           const percentage = (marks / maxMarks) * 100;
           const band = examSubject.gradingScale.bands.find(
             (candidate) =>
-              percentage >= candidate.minPercent.toNumber() && percentage <= candidate.maxPercent.toNumber(),
+              percentage >= candidate.minPercent.toNumber() &&
+              percentage <= candidate.maxPercent.toNumber(),
           );
           if (band) grade = band.grade;
         }
@@ -1285,21 +1517,36 @@ export class TeachersMeService {
    * supervisor. Requires every ACTIVE roster student to be marked — no
    * partial handoffs. Idempotent: resubmitting flips zero rows.
    */
-  async submitSubjectMarks(tenantId: string, userId: string, examId: string, examSubjectId: string) {
+  async submitSubjectMarks(
+    tenantId: string,
+    userId: string,
+    examId: string,
+    examSubjectId: string,
+  ) {
     return this.prisma.withTenant(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
 
       const examSubject = await db.examSubject.findFirst({
         where: { id: examSubjectId, examId, tenantId },
         include: {
-          exam: { select: { id: true, name: true, authorId: true, academicYearId: true, status: true } },
+          exam: {
+            select: {
+              id: true,
+              name: true,
+              authorId: true,
+              academicYearId: true,
+              status: true,
+            },
+          },
           classSubject: {
             select: {
               id: true,
               teacherId: true,
               classId: true,
               subject: { select: { name: true } },
-              schoolClass: { select: { id: true, className: true, classTeacherId: true } },
+              schoolClass: {
+                select: { id: true, className: true, classTeacherId: true },
+              },
             },
           },
         },
@@ -1309,10 +1556,17 @@ export class TeachersMeService {
       const isAuthor = examSubject.exam.authorId === userId;
       const isAssigned = examSubject.classSubject.teacherId === teacher.id;
       if (!isAuthor && !isAssigned) {
-        throw new ForbiddenException('You can only submit marks for subjects you teach');
+        throw new ForbiddenException(
+          'You can only submit marks for subjects you teach',
+        );
       }
-      if (examSubject.exam.status === 'PUBLISHED' || examSubject.exam.status === 'CLOSED') {
-        throw new ConflictException('This exam is already released and no longer accepts submissions');
+      if (
+        examSubject.exam.status === 'PUBLISHED' ||
+        examSubject.exam.status === 'CLOSED'
+      ) {
+        throw new ConflictException(
+          'This exam is already released and no longer accepts submissions',
+        );
       }
 
       const roster = await db.studentEnrollment.findMany({
@@ -1392,7 +1646,10 @@ export class TeachersMeService {
   }
 
   /** Active userIds holding a staff-admin role in this tenant. */
-  private async academicStaffUserIds(db: Db, tenantId: string): Promise<string[]> {
+  private async academicStaffUserIds(
+    db: Db,
+    tenantId: string,
+  ): Promise<string[]> {
     const links = await db.membershipRole.findMany({
       where: {
         membership: { tenantId, status: 'ACTIVE' },
@@ -1410,10 +1667,20 @@ export class TeachersMeService {
    * affairs, so approval never mutates it; idempotent re-approval re-verifies
    * completeness and returns success without re-notifying.
    */
-  async approveClassExam(tenantId: string, userId: string, examId: string, classId: string) {
+  async approveClassExam(
+    tenantId: string,
+    userId: string,
+    examId: string,
+    classId: string,
+  ) {
     return this.prisma.withTenant(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
-      const schoolClass = await this.requireSupervisor(db, tenantId, teacher, classId);
+      const schoolClass = await this.requireSupervisor(
+        db,
+        tenantId,
+        teacher,
+        classId,
+      );
 
       const exam = await db.exam.findFirst({
         where: { id: examId, tenantId },
@@ -1435,14 +1702,23 @@ export class TeachersMeService {
         throw new ConflictException('This exam has no subjects in this class');
       }
       const roster = await db.studentEnrollment.findMany({
-        where: { tenantId, classId, academicYearId: exam.academicYearId, status: 'ACTIVE' },
+        where: {
+          tenantId,
+          classId,
+          academicYearId: exam.academicYearId,
+          status: 'ACTIVE',
+        },
         select: { studentId: true },
       });
       for (const subject of subjects) {
         const markedIds = new Set(
-          subject.results.filter((row) => row.marks != null).map((row) => row.studentId),
+          subject.results
+            .filter((row) => row.marks != null)
+            .map((row) => row.studentId),
         );
-        const unmarked = roster.filter((entry) => !markedIds.has(entry.studentId));
+        const unmarked = roster.filter(
+          (entry) => !markedIds.has(entry.studentId),
+        );
         const draft = subject.results.filter((row) => row.status === 'DRAFT');
         if (unmarked.length > 0 || draft.length > 0) {
           throw new ConflictException(
@@ -1484,7 +1760,9 @@ export class TeachersMeService {
       const examSubject = await db.examSubject.findFirst({
         where: { id: examSubjectId, tenantId },
         include: {
-          exam: { select: { id: true, name: true, authorId: true, status: true } },
+          exam: {
+            select: { id: true, name: true, authorId: true, status: true },
+          },
           classSubject: {
             select: {
               id: true,
@@ -1505,12 +1783,18 @@ export class TeachersMeService {
       });
       const supervisorUser = supervisorProfile?.user;
       const supervisorName = supervisorUser
-        ? [supervisorUser.firstName, supervisorUser.lastName].filter(Boolean).join(' ')
+        ? [supervisorUser.firstName, supervisorUser.lastName]
+            .filter(Boolean)
+            .join(' ')
         : null;
 
       const returned = await db.examResult.updateMany({
         where: { examSubjectId, tenantId, status: 'SUBMITTED' },
-        data: { status: 'DRAFT', moderationNote: reason, moderatedByName: supervisorName },
+        data: {
+          status: 'DRAFT',
+          moderationNote: reason,
+          moderatedByName: supervisorName,
+        },
       });
 
       const recipients = new Set<string>();
@@ -1569,9 +1853,15 @@ export class TeachersMeService {
           },
         });
 
-        const byExam = new Map<string, { exam: (typeof subjects)[number]['exam']; subjects: typeof subjects }>();
+        const byExam = new Map<
+          string,
+          { exam: (typeof subjects)[number]['exam']; subjects: typeof subjects }
+        >();
         for (const subject of subjects) {
-          const entry = byExam.get(subject.exam.id) ?? { exam: subject.exam, subjects: [] };
+          const entry = byExam.get(subject.exam.id) ?? {
+            exam: subject.exam,
+            subjects: [],
+          };
           entry.subjects.push(subject);
           byExam.set(subject.exam.id, entry);
         }
@@ -1579,7 +1869,8 @@ export class TeachersMeService {
         const exams: QueueExam[] = [];
         for (const { exam, subjects: examSubjects } of byExam.values()) {
           if (exam.status === 'PUBLISHED' || exam.status === 'CLOSED') continue;
-          if (!examSubjects.some((subject) => subject.results.length > 0)) continue;
+          if (!examSubjects.some((subject) => subject.results.length > 0))
+            continue;
           const roster = await db.studentEnrollment.findMany({
             where: {
               tenantId,
@@ -1592,10 +1883,13 @@ export class TeachersMeService {
           const rosterIds = new Set(roster.map((entry) => entry.studentId));
           const subjectRows = examSubjects.map((subject) => {
             const submittedIds = new Set(
-              subject.results.filter((row) => row.status === 'SUBMITTED').map((row) => row.studentId),
+              subject.results
+                .filter((row) => row.status === 'SUBMITTED')
+                .map((row) => row.studentId),
             );
             const allSubmitted =
-              roster.length > 0 && [...rosterIds].every((id) => submittedIds.has(id));
+              roster.length > 0 &&
+              [...rosterIds].every((id) => submittedIds.has(id));
             return {
               examSubjectId: subject.id,
               subjectName: subject.classSubject.subject.name,
@@ -1610,10 +1904,16 @@ export class TeachersMeService {
             status: exam.status,
             examType: exam.examType?.name ?? null,
             subjects: subjectRows,
-            readyToApprove: subjectRows.length > 0 && subjectRows.every((row) => row.allSubmitted),
+            readyToApprove:
+              subjectRows.length > 0 &&
+              subjectRows.every((row) => row.allSubmitted),
           });
         }
-        classes.push({ classId: schoolClass.id, className: schoolClass.className, exams });
+        classes.push({
+          classId: schoolClass.id,
+          className: schoolClass.className,
+          exams,
+        });
       }
       return { classes };
     });
@@ -1623,7 +1923,12 @@ export class TeachersMeService {
   // Students
   // -------------------------------------------------------------------------
 
-  async searchStudents(tenantId: string, userId: string, search?: string, classId?: string) {
+  async searchStudents(
+    tenantId: string,
+    userId: string,
+    search?: string,
+    classId?: string,
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       const year = await this.currentYear(db, tenantId);
@@ -1684,7 +1989,9 @@ export class TeachersMeService {
           grade: student.grade,
           photoUrl: student.photoUrl,
           status: student.status,
-          classes: student.enrollments.map((enrollment) => enrollment.schoolClass),
+          classes: student.enrollments.map(
+            (enrollment) => enrollment.schoolClass,
+          ),
         })),
       };
     });
@@ -1706,7 +2013,15 @@ export class TeachersMeService {
           classId: { in: myClasses },
         },
         include: {
-          schoolClass: { select: { id: true, className: true, educationLevel: true, grade: true, track: true } },
+          schoolClass: {
+            select: {
+              id: true,
+              className: true,
+              educationLevel: true,
+              grade: true,
+              track: true,
+            },
+          },
           student: {
             select: {
               id: true,
@@ -1727,7 +2042,8 @@ export class TeachersMeService {
       });
       // 404, not 403: a student outside this teacher's classes must not be
       // distinguishable from one that does not exist.
-      if (!enrollment) throw new NotFoundException('Student not found in your classes');
+      if (!enrollment)
+        throw new NotFoundException('Student not found in your classes');
 
       const [attendanceRecords, results] = await Promise.all([
         db.attendanceRecord.findMany({
@@ -1763,7 +2079,14 @@ export class TeachersMeService {
               select: {
                 id: true,
                 maxMarks: true,
-                exam: { select: { id: true, name: true, status: true, publishedAt: true } },
+                exam: {
+                  select: {
+                    id: true,
+                    name: true,
+                    status: true,
+                    publishedAt: true,
+                  },
+                },
                 classSubject: {
                   select: {
                     subject: { select: { name: true } },
@@ -1818,14 +2141,23 @@ export class TeachersMeService {
    * teacher's own classes. Reuses the admin module's Notification fan-out
    * shape: one row per recipient user, type CLASS_ANNOUNCEMENT.
    */
-  async createAnnouncement(tenantId: string, userId: string, dto: CreateTeacherAnnouncementDto) {
+  async createAnnouncement(
+    tenantId: string,
+    userId: string,
+    dto: CreateTeacherAnnouncementDto,
+  ) {
     return this.prisma.withTenant(tenantId, async (db) => {
       const teacher = await this.resolveTeacher(db, tenantId, userId);
       await this.assertTeacherClass(db, tenantId, teacher.id, dto.classId);
 
       const year = await this.currentYear(db, tenantId);
       const enrollments = await db.studentEnrollment.findMany({
-        where: { tenantId, classId: dto.classId, academicYearId: year.id, status: 'ACTIVE' },
+        where: {
+          tenantId,
+          classId: dto.classId,
+          academicYearId: year.id,
+          status: 'ACTIVE',
+        },
         select: {
           student: {
             select: {
@@ -1838,14 +2170,17 @@ export class TeachersMeService {
 
       const recipientIds = new Set<string>();
       for (const enrollment of enrollments) {
-        if (enrollment.student.userId) recipientIds.add(enrollment.student.userId);
+        if (enrollment.student.userId)
+          recipientIds.add(enrollment.student.userId);
         for (const link of enrollment.student.guardians) {
           if (link.guardian.userId) recipientIds.add(link.guardian.userId);
         }
       }
 
       if (recipientIds.size === 0) {
-        throw new ConflictException('No parents or students with accounts are enrolled in this class');
+        throw new ConflictException(
+          'No parents or students with accounts are enrolled in this class',
+        );
       }
 
       await db.notification.createMany({

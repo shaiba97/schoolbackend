@@ -41,15 +41,21 @@ function makeDb() {
     classSubject: { findMany: jest.fn().mockResolvedValue([]) },
   };
   const prisma = {
-    withTenant: jest.fn(async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db)),
-    withTenantRead: jest.fn(async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db)),
+    withTenant: jest.fn(
+      async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db),
+    ),
+    withTenantRead: jest.fn(
+      async (_t: string, cb: (tx: unknown) => Promise<unknown>) => cb(db),
+    ),
   } as unknown as PrismaService;
   const jwt = {
     signAsync: jest.fn(async () => 'test-ticket'),
     verifyAsync: jest.fn(),
   } as any;
   const financePortal: any = {
-    getStudentLedger: jest.fn(async (_t: string, studentId: string) => ({ ledger: studentId })),
+    getStudentLedger: jest.fn(async (_t: string, studentId: string) => ({
+      ledger: studentId,
+    })),
   };
   return {
     db,
@@ -63,7 +69,13 @@ function seedStudentA(db: any, overrides: Record<string, unknown> = {}) {
   db.student.findFirst.mockImplementation(({ where }: any) =>
     Promise.resolve(
       where.tenantId === TENANT && where.userId === USER_A
-        ? { id: STUDENT_A, userId: USER_A, roleNumber: '26S1', status: 'ACTIVE', ...overrides }
+        ? {
+            id: STUDENT_A,
+            userId: USER_A,
+            roleNumber: '26S1',
+            status: 'ACTIVE',
+            ...overrides,
+          }
         : null,
     ),
   );
@@ -110,7 +122,9 @@ describe('StudentsMeService identity resolution', () => {
     const { db, service } = makeDb();
     db.student.findFirst.mockResolvedValue(null);
 
-    await expect(service.getProfile(TENANT, USER_B)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getProfile(TENANT, USER_B)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('refuses when the student row belongs to a different tenant', async () => {
@@ -119,7 +133,12 @@ describe('StudentsMeService identity resolution', () => {
     db.student.findFirst.mockImplementation(({ where }: any) =>
       Promise.resolve(
         where.tenantId === OTHER_TENANT
-          ? { id: STUDENT_B, userId: USER_B, roleNumber: '26S2', status: 'ACTIVE' }
+          ? {
+              id: STUDENT_B,
+              userId: USER_B,
+              roleNumber: '26S2',
+              status: 'ACTIVE',
+            }
           : null,
       ),
     );
@@ -149,16 +168,26 @@ describe('StudentsMeService identity resolution', () => {
     });
 
     // Works in its own tenant...
-    await expect(service.getProfile(OTHER_TENANT, USER_B)).resolves.toBeDefined();
+    await expect(
+      service.getProfile(OTHER_TENANT, USER_B),
+    ).resolves.toBeDefined();
     // ...and is invisible in a different one, so tenant scoping is real.
-    await expect(service.getProfile(TENANT, USER_B)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getProfile(TENANT, USER_B)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('refuses a non-ACTIVE student (withdrawn / transferred out)', async () => {
     const { db, service } = makeDb();
-    db.student.findFirst.mockResolvedValue({ id: STUDENT_A, userId: USER_A, status: 'WITHDRAWN' });
+    db.student.findFirst.mockResolvedValue({
+      id: STUDENT_A,
+      userId: USER_A,
+      status: 'WITHDRAWN',
+    });
 
-    await expect(service.getProfile(TENANT, USER_A)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getProfile(TENANT, USER_A)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('mints a short-lived socket ticket only for a resolved student', async () => {
@@ -174,7 +203,9 @@ describe('StudentsMeService identity resolution', () => {
     const { db, service } = makeDb();
     db.student.findFirst.mockResolvedValue(null);
 
-    await expect(service.mintSocketTicket(TENANT, USER_B)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.mintSocketTicket(TENANT, USER_B),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
 
@@ -186,7 +217,9 @@ describe('StudentsMeService cross-student isolation', () => {
     await service.getResults(TENANT, USER_A);
 
     const call = db.examResult.findMany.mock.calls[0][0];
-    expect(call.where).toEqual(expect.objectContaining({ tenantId: TENANT, studentId: STUDENT_A }));
+    expect(call.where).toEqual(
+      expect.objectContaining({ tenantId: TENANT, studentId: STUDENT_A }),
+    );
     expect(call.where.studentId).not.toBe(STUDENT_B);
   });
 
@@ -197,7 +230,9 @@ describe('StudentsMeService cross-student isolation', () => {
     await service.getAttendance(TENANT, USER_A);
 
     const call = db.attendanceRecord.findMany.mock.calls[0][0];
-    expect(call.where).toEqual(expect.objectContaining({ tenantId: TENANT, studentId: STUDENT_A }));
+    expect(call.where).toEqual(
+      expect.objectContaining({ tenantId: TENANT, studentId: STUDENT_A }),
+    );
   });
 
   it('scopes the timetable to the class from the session enrollment, not a param', async () => {
@@ -208,7 +243,11 @@ describe('StudentsMeService cross-student isolation', () => {
 
     const call = db.timetableEntry.findMany.mock.calls[0][0];
     expect(call.where).toEqual(
-      expect.objectContaining({ tenantId: TENANT, classId: CLASS_A, academicYearId: YEAR_ID }),
+      expect.objectContaining({
+        tenantId: TENANT,
+        classId: CLASS_A,
+        academicYearId: YEAR_ID,
+      }),
     );
   });
 
@@ -217,7 +256,9 @@ describe('StudentsMeService cross-student isolation', () => {
     seedStudentA(db);
     db.studentEnrollment.findFirst.mockResolvedValue(null);
 
-    await expect(service.getTimetable(TENANT, USER_A)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getTimetable(TENANT, USER_A)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
     expect(db.timetableEntry.findMany).not.toHaveBeenCalled();
   });
 });
@@ -288,10 +329,46 @@ describe('StudentsMeService attendance summary', () => {
     const { db, service } = makeDb();
     seedStudentA(db);
     db.attendanceRecord.findMany.mockResolvedValue([
-      { id: 'a1', status: 'PRESENT', markedAt: new Date(), attendanceSession: { attendanceDate: new Date('2026-03-01'), subject: null, schoolClass: null } },
-      { id: 'a2', status: 'LATE', markedAt: new Date(), attendanceSession: { attendanceDate: new Date('2026-03-02'), subject: null, schoolClass: null } },
-      { id: 'a3', status: 'ABSENT', markedAt: new Date(), attendanceSession: { attendanceDate: new Date('2026-03-03'), subject: null, schoolClass: null } },
-      { id: 'a4', status: 'EXCUSED', markedAt: new Date(), attendanceSession: { attendanceDate: new Date('2026-03-04'), subject: null, schoolClass: null } },
+      {
+        id: 'a1',
+        status: 'PRESENT',
+        markedAt: new Date(),
+        attendanceSession: {
+          attendanceDate: new Date('2026-03-01'),
+          subject: null,
+          schoolClass: null,
+        },
+      },
+      {
+        id: 'a2',
+        status: 'LATE',
+        markedAt: new Date(),
+        attendanceSession: {
+          attendanceDate: new Date('2026-03-02'),
+          subject: null,
+          schoolClass: null,
+        },
+      },
+      {
+        id: 'a3',
+        status: 'ABSENT',
+        markedAt: new Date(),
+        attendanceSession: {
+          attendanceDate: new Date('2026-03-03'),
+          subject: null,
+          schoolClass: null,
+        },
+      },
+      {
+        id: 'a4',
+        status: 'EXCUSED',
+        markedAt: new Date(),
+        attendanceSession: {
+          attendanceDate: new Date('2026-03-04'),
+          subject: null,
+          schoolClass: null,
+        },
+      },
     ]);
 
     const { summary } = await service.getAttendance(TENANT, USER_A);
@@ -326,7 +403,9 @@ describe('StudentsMeService cases scoping', () => {
     await service.getCases(TENANT, USER_A);
 
     expect(db.studentCase.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { tenantId: TENANT, studentId: STUDENT_A } }),
+      expect.objectContaining({
+        where: { tenantId: TENANT, studentId: STUDENT_A },
+      }),
     );
   });
 });
@@ -363,7 +442,11 @@ describe('StudentsMeService timetable subjects', () => {
     expect(result.subjects).toEqual(
       expect.arrayContaining([
         { subjectId: 's-eng', subjectName: 'English', teacherName: null },
-        { subjectId: 's-math', subjectName: 'Mathematics', teacherName: 'Anas Elmahi' },
+        {
+          subjectId: 's-math',
+          subjectName: 'Mathematics',
+          teacherName: 'Anas Elmahi',
+        },
       ]),
     );
     expect(result.subjects).toHaveLength(2);
@@ -376,7 +459,9 @@ describe('StudentsMeService timetable subjects', () => {
 
     const result = await service.getTimetable(TENANT, USER_A);
 
-    expect(result.subjects.some((subject) => subject.teacherName === null)).toBe(true);
+    expect(
+      result.subjects.some((subject) => subject.teacherName === null),
+    ).toBe(true);
     expect(result.subjects).toHaveLength(2);
   });
 });
@@ -387,9 +472,9 @@ describe('StudentsMeService result PDF', () => {
     seedStudentA(db);
     db.exam = { findFirst: jest.fn().mockResolvedValue(null) };
 
-    await expect(service.getResultPdf(TENANT, USER_A, 'exam-1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.getResultPdf(TENANT, USER_A, 'exam-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('gates the lookup on PUBLISHED status server-side', async () => {
@@ -397,11 +482,13 @@ describe('StudentsMeService result PDF', () => {
     seedStudentA(db);
     db.exam = { findFirst: jest.fn().mockResolvedValue(null) };
 
-    await expect(service.getResultPdf(TENANT, USER_A, 'exam-1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.getResultPdf(TENANT, USER_A, 'exam-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
     expect(db.exam.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ status: 'PUBLISHED' }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({ status: 'PUBLISHED' }),
+      }),
     );
   });
 
@@ -427,14 +514,22 @@ describe('StudentsMeService result PDF', () => {
       },
     ]);
 
-    const { filename, buffer } = await service.getResultPdf(TENANT, USER_A, 'exam-1');
+    const { filename, buffer } = await service.getResultPdf(
+      TENANT,
+      USER_A,
+      'exam-1',
+    );
 
     expect(filename).toContain('26S1');
     expect(filename.endsWith('.pdf')).toBe(true);
     expect(buffer.length).toBeGreaterThan(0);
     const examCall = db.exam.findFirst.mock.calls[0][0];
     expect(examCall.where).toEqual(
-      expect.objectContaining({ id: 'exam-1', tenantId: TENANT, status: 'PUBLISHED' }),
+      expect.objectContaining({
+        id: 'exam-1',
+        tenantId: TENANT,
+        status: 'PUBLISHED',
+      }),
     );
   });
 });
@@ -447,8 +542,22 @@ describe('StudentsMeService performance trend', () => {
     const prior = new Date(now - 40 * 86400000).toISOString().slice(0, 10);
     const recent = new Date(now - 2 * 86400000).toISOString().slice(0, 10);
     db.examResult.findMany.mockResolvedValue([
-      { createdAt: new Date(`${prior}T09:00:00Z`), marks: dec(40), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
-      { createdAt: new Date(`${recent}T09:00:00Z`), marks: dec(50), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
+      {
+        createdAt: new Date(`${prior}T09:00:00Z`),
+        marks: dec(40),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
+      {
+        createdAt: new Date(`${recent}T09:00:00Z`),
+        marks: dec(50),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
     ]);
 
     const trend = await service.getPerformanceTrend(TENANT, USER_A, {
@@ -469,8 +578,22 @@ describe('StudentsMeService performance trend', () => {
     const prior = new Date(now - 40 * 86400000).toISOString().slice(0, 10);
     const recent = new Date(now - 2 * 86400000).toISOString().slice(0, 10);
     db.examResult.findMany.mockResolvedValue([
-      { createdAt: new Date(`${prior}T09:00:00Z`), marks: dec(50), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
-      { createdAt: new Date(`${recent}T09:00:00Z`), marks: dec(49.8), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
+      {
+        createdAt: new Date(`${prior}T09:00:00Z`),
+        marks: dec(50),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
+      {
+        createdAt: new Date(`${recent}T09:00:00Z`),
+        marks: dec(49.8),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
     ]);
 
     const trend = await service.getPerformanceTrend(TENANT, USER_A, {
@@ -488,8 +611,22 @@ describe('StudentsMeService performance trend', () => {
     const prior = new Date(now - 40 * 86400000).toISOString().slice(0, 10);
     const recent = new Date(now - 2 * 86400000).toISOString().slice(0, 10);
     db.examResult.findMany.mockResolvedValue([
-      { createdAt: new Date(`${prior}T09:00:00Z`), marks: dec(45), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
-      { createdAt: new Date(`${recent}T09:00:00Z`), marks: dec(35), examSubject: { maxMarks: dec(50), classSubject: { subject: { name: 'Math' } } } },
+      {
+        createdAt: new Date(`${prior}T09:00:00Z`),
+        marks: dec(45),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
+      {
+        createdAt: new Date(`${recent}T09:00:00Z`),
+        marks: dec(35),
+        examSubject: {
+          maxMarks: dec(50),
+          classSubject: { subject: { name: 'Math' } },
+        },
+      },
     ]);
 
     const trend = await service.getPerformanceTrend(TENANT, USER_A, {
@@ -582,8 +719,14 @@ describe('StudentsMeService performance trend', () => {
     const now = Date.now();
     const recent = new Date(now - 2 * 86400000).toISOString().slice(0, 10);
     db.attendanceRecord.findMany.mockResolvedValue([
-      { status: 'PRESENT', attendanceSession: { attendanceDate: new Date(`${recent}T00:00:00Z`) } },
-      { status: 'ABSENT', attendanceSession: { attendanceDate: new Date(`${recent}T00:00:00Z`) } },
+      {
+        status: 'PRESENT',
+        attendanceSession: { attendanceDate: new Date(`${recent}T00:00:00Z`) },
+      },
+      {
+        status: 'ABSENT',
+        attendanceSession: { attendanceDate: new Date(`${recent}T00:00:00Z`) },
+      },
     ]);
 
     const trend = await service.getPerformanceTrend(TENANT, USER_A, {
@@ -599,11 +742,16 @@ describe('StudentsMeService — self finance', () => {
   it("returns the ledger of the caller's own student via the finance portal", async () => {
     const { db, service, financePortal } = makeDb();
     seedStudentA(db);
-    financePortal.getStudentLedger.mockResolvedValue({ totals: { balance: 0 } });
+    financePortal.getStudentLedger.mockResolvedValue({
+      totals: { balance: 0 },
+    });
 
     const out: any = await service.getFinance(TENANT, USER_A);
 
-    expect(financePortal.getStudentLedger).toHaveBeenCalledWith(TENANT, STUDENT_A);
+    expect(financePortal.getStudentLedger).toHaveBeenCalledWith(
+      TENANT,
+      STUDENT_A,
+    );
     expect(out.totals.balance).toBe(0);
   });
 
@@ -611,7 +759,9 @@ describe('StudentsMeService — self finance', () => {
     const { db, service, financePortal } = makeDb();
     db.student.findFirst.mockResolvedValue(null);
 
-    await expect(service.getFinance(TENANT, USER_A)).rejects.toThrow(/no student profile/i);
+    await expect(service.getFinance(TENANT, USER_A)).rejects.toThrow(
+      /no student profile/i,
+    );
     expect(financePortal.getStudentLedger).not.toHaveBeenCalled();
   });
 
@@ -619,7 +769,9 @@ describe('StudentsMeService — self finance', () => {
     const { db, service, financePortal } = makeDb();
     seedStudentA(db);
 
-    await expect(service.getFinance(OTHER_TENANT, USER_A)).rejects.toThrow(/no student profile/i);
+    await expect(service.getFinance(OTHER_TENANT, USER_A)).rejects.toThrow(
+      /no student profile/i,
+    );
     expect(financePortal.getStudentLedger).not.toHaveBeenCalled();
   });
 });

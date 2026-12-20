@@ -1,5 +1,8 @@
 import { PublicInquiriesService } from './public-inquiries.service';
-import { InquiryRegion, type CreatePublicInquiryDto } from './dto/create-public-inquiry.dto';
+import {
+  InquiryRegion,
+  type CreatePublicInquiryDto,
+} from './dto/create-public-inquiry.dto';
 
 const prismaMock = {
   inquiry: { create: jest.fn() },

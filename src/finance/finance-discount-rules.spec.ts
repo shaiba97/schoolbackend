@@ -14,12 +14,26 @@ describe('listDiscountRules', () => {
     const tx: any = {
       siblingDiscountRule: {
         findMany: jest.fn(async () => [
-          { id: 'sr-1', name: 'Sisters 2+', relationType: 'SISTERS', minSiblingCount: 2, valueType: 'PERCENTAGE', value: 10, isActive: true },
+          {
+            id: 'sr-1',
+            name: 'Sisters 2+',
+            relationType: 'SISTERS',
+            minSiblingCount: 2,
+            valueType: 'PERCENTAGE',
+            value: 10,
+            isActive: true,
+          },
         ]),
       },
       topperDiscountRule: {
         findMany: jest.fn(async () => [
-          { id: 'tr-1', name: 'Topper 10%', valueType: 'PERCENTAGE', value: 10, isActive: true },
+          {
+            id: 'tr-1',
+            name: 'Topper 10%',
+            valueType: 'PERCENTAGE',
+            value: 10,
+            isActive: true,
+          },
         ]),
       },
       discountType: {
@@ -33,17 +47,31 @@ describe('listDiscountRules', () => {
 
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({
-      id: 'sr-1', source: 'SIBLING_RULE', category: 'SIBLING',
-      name: 'Sisters 2+', valueType: 'PERCENTAGE', value: 10, isActive: true,
+      id: 'sr-1',
+      source: 'SIBLING_RULE',
+      category: 'SIBLING',
+      name: 'Sisters 2+',
+      valueType: 'PERCENTAGE',
+      value: 10,
+      isActive: true,
     });
     expect(rows[0].description).toMatch(/min 2 sibling/);
     expect(rows[1]).toMatchObject({
-      id: 'tr-1', source: 'TOPPER_RULE', category: 'TOPPER',
-      valueType: 'PERCENTAGE', value: 10, isActive: true,
+      id: 'tr-1',
+      source: 'TOPPER_RULE',
+      category: 'TOPPER',
+      valueType: 'PERCENTAGE',
+      value: 10,
+      isActive: true,
     });
     expect(rows[2]).toMatchObject({
-      id: 'dt-1', source: 'DISCOUNT_TYPE', category: 'MANUAL',
-      name: 'Staff child', valueType: 'FIXED_AMOUNT', value: null, isActive: true,
+      id: 'dt-1',
+      source: 'DISCOUNT_TYPE',
+      category: 'MANUAL',
+      name: 'Staff child',
+      valueType: 'FIXED_AMOUNT',
+      value: null,
+      isActive: true,
     });
   });
 

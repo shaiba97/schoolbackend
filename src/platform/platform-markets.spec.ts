@@ -79,9 +79,7 @@ describe('MARKETS', () => {
       expect(market.country.en.length).toBeGreaterThan(0);
       expect(market.country.ar.length).toBeGreaterThan(0);
       expect(market.phoneCode).toMatch(/^\+\d{1,4}$/);
-      expect(market.timezone).toMatch(
-        /^[A-Za-z]+(?:\/[A-Za-z0-9_+\-]+)+$/,
-      );
+      expect(market.timezone).toMatch(/^[A-Za-z]+(?:\/[A-Za-z0-9_+\-]+)+$/);
       expect(market.currency.code).toMatch(/^[A-Z]{3}$/);
       expect(market.currency.en.length).toBeGreaterThan(0);
       expect(market.currency.ar.length).toBeGreaterThan(0);
@@ -114,25 +112,19 @@ describe('MARKETS', () => {
   });
 
   it('knows which markets share a currency', () => {
-    expect(marketsOfCurrency('XOF').map((market) => market.iso).sort()).toEqual([
-      'BF',
-      'BJ',
-      'CI',
-      'GW',
-      'ML',
-      'NE',
-      'SN',
-      'TG',
+    expect(
+      marketsOfCurrency('XOF')
+        .map((market) => market.iso)
+        .sort(),
+    ).toEqual(['BF', 'BJ', 'CI', 'GW', 'ML', 'NE', 'SN', 'TG']);
+    expect(
+      marketsOfCurrency('XAF')
+        .map((market) => market.iso)
+        .sort(),
+    ).toEqual(['CF', 'CG', 'CM', 'GA', 'GQ', 'TD']);
+    expect(marketsOfCurrency('SAR').map((market) => market.iso)).toEqual([
+      'SA',
     ]);
-    expect(marketsOfCurrency('XAF').map((market) => market.iso).sort()).toEqual([
-      'CF',
-      'CG',
-      'CM',
-      'GA',
-      'GQ',
-      'TD',
-    ]);
-    expect(marketsOfCurrency('SAR').map((market) => market.iso)).toEqual(['SA']);
   });
 
   it('derives the currency and timezone from the country', () => {

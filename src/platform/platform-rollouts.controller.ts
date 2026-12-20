@@ -45,7 +45,11 @@ export class PlatformRolloutsController {
     @Body() dto: UpdateRolloutDto,
     @Req() request: Request,
   ) {
-    return this.platformOpsService.updateRollout(id, dto, platformActor(request));
+    return this.platformOpsService.updateRollout(
+      id,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Delete(':id')

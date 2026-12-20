@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-export type TenantLockReason = 'LICENSE_EXPIRED' | 'MANUAL_TERMINATION' | 'PROVIDER_SUSPENSION';
+export type TenantLockReason =
+  'LICENSE_EXPIRED' | 'MANUAL_TERMINATION' | 'PROVIDER_SUSPENSION';
 
 export interface TenantLockedBody {
   statusCode: number;

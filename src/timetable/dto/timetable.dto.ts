@@ -1,9 +1,36 @@
-import { IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export const TIMETABLE_DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
-export const TIMETABLE_TYPE_VALUES = ['REGULAR', 'REVISION', 'TEST', 'EXAMINATION'] as const;
+export const TIMETABLE_DAYS = [
+  'SUN',
+  'MON',
+  'TUE',
+  'WED',
+  'THU',
+  'FRI',
+  'SAT',
+] as const;
+export const TIMETABLE_TYPE_VALUES = [
+  'REGULAR',
+  'REVISION',
+  'TEST',
+  'EXAMINATION',
+] as const;
 
 export class TimetableQueryDto {
   @ApiPropertyOptional()
@@ -76,7 +103,10 @@ export class TimetableCellDto {
  * is what makes "Save Timetable" a single request instead of one per cell.
  */
 export class BatchTimetableDto {
-  @ApiPropertyOptional({ format: 'uuid', description: "Defaults to the tenant's current academic year." })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: "Defaults to the tenant's current academic year.",
+  })
   @IsOptional()
   @IsUUID()
   academicYearId?: string;
@@ -115,4 +145,3 @@ export class BatchTimetableDto {
   @ValidateNested({ each: true })
   cells: TimetableCellDto[];
 }
-

@@ -1,4 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -6,7 +11,10 @@ import {
   OPERATIONAL_POSITION_SLUGS,
   SYSTEM_POSITION_SLUGS,
 } from '../staff/staff.service';
-import { UpsertStaffAttendanceDto, UpsertStaffMemberAttendanceDto } from './dto/staff-attendance.dto';
+import {
+  UpsertStaffAttendanceDto,
+  UpsertStaffMemberAttendanceDto,
+} from './dto/staff-attendance.dto';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -21,13 +29,19 @@ type Db = Prisma.TransactionClient | PrismaService;
 export class StaffAttendanceService {
   constructor(private prisma: PrismaService) {}
 
-  private async resolveTeacherId(db: Db, tenantId: string, userId: string): Promise<string> {
+  private async resolveTeacherId(
+    db: Db,
+    tenantId: string,
+    userId: string,
+  ): Promise<string> {
     const teacher = await db.teacher.findFirst({
       where: { tenantId, userId },
       select: { id: true, status: true },
     });
     if (!teacher) {
-      throw new ForbiddenException('No teacher profile exists for this account in this school');
+      throw new ForbiddenException(
+        'No teacher profile exists for this account in this school',
+      );
     }
     return teacher.id;
   }
@@ -44,7 +58,11 @@ export class StaffAttendanceService {
     };
   }
 
-  async upsertEntries(tenantId: string, markedById: string, dto: UpsertStaffAttendanceDto) {
+  async upsertEntries(
+    tenantId: string,
+    markedById: string,
+    dto: UpsertStaffAttendanceDto,
+  ) {
     const date = new Date(dto.date);
     return this.prisma.withTenant(tenantId, async (db) => {
       const results: unknown[] = [];
@@ -57,7 +75,9 @@ export class StaffAttendanceService {
           throw new NotFoundException(`Teacher not found: ${entry.teacherId}`);
         }
         if (entry.leftAt && entry.status !== 'PRESENT') {
-          throw new BadRequestException('leftAt is only valid with PRESENT status');
+          throw new BadRequestException(
+            'leftAt is only valid with PRESENT status',
+          );
         }
         results.push(
           await db.staffAttendance.upsert({
@@ -95,7 +115,11 @@ export class StaffAttendanceService {
       const teacherId = await this.resolveTeacherId(db, tenantId, userId);
       const range = this.monthRange(month);
       const entries = await db.staffAttendance.findMany({
-        where: { tenantId, teacherId, ...(range.gte ? { attendanceDate: range } : {}) },
+        where: {
+          tenantId,
+          teacherId,
+          ...(range.gte ? { attendanceDate: range } : {}),
+        },
         orderBy: { attendanceDate: 'desc' },
         select: {
           id: true,
@@ -122,14 +146,18 @@ export class StaffAttendanceService {
     });
   }
 
-  async listForAdmin(tenantId: string, query: { teacherId?: string; month?: string }) {
+  async listForAdmin(
+    tenantId: string,
+    query: { teacherId?: string; month?: string },
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       if (query.teacherId) {
         const teacher = await db.teacher.findFirst({
           where: { id: query.teacherId, tenantId },
           select: { id: true },
         });
-        if (!teacher) throw new NotFoundException(`Teacher not found: ${query.teacherId}`);
+        if (!teacher)
+          throw new NotFoundException(`Teacher not found: ${query.teacherId}`);
       }
       const range = this.monthRange(query.month);
       return db.staffAttendance.findMany({
@@ -153,7 +181,11 @@ export class StaffAttendanceService {
   }
 
   /** Validates that a user is a member of the tenant's non-teaching staff directory. */
-  private async assertStaffMember(db: Db, tenantId: string, userId: string): Promise<void> {
+  private async assertStaffMember(
+    db: Db,
+    tenantId: string,
+    userId: string,
+  ): Promise<void> {
     const membership = await db.tenantMembership.findFirst({
       where: {
         tenantId,
@@ -163,7 +195,14 @@ export class StaffAttendanceService {
           some: {
             role: {
               OR: [
-                { slug: { in: [...SYSTEM_POSITION_SLUGS, ...OPERATIONAL_POSITION_SLUGS] } },
+                {
+                  slug: {
+                    in: [
+                      ...SYSTEM_POSITION_SLUGS,
+                      ...OPERATIONAL_POSITION_SLUGS,
+                    ],
+                  },
+                },
                 { slug: { startsWith: CUSTOM_ROLE_PREFIX } },
               ],
             },
@@ -173,18 +212,26 @@ export class StaffAttendanceService {
       select: { id: true },
     });
     if (!membership) {
-      throw new NotFoundException(`Staff member not found in this school: ${userId}`);
+      throw new NotFoundException(
+        `Staff member not found in this school: ${userId}`,
+      );
     }
   }
 
-  async upsertMemberEntries(tenantId: string, markedById: string, dto: UpsertStaffMemberAttendanceDto) {
+  async upsertMemberEntries(
+    tenantId: string,
+    markedById: string,
+    dto: UpsertStaffMemberAttendanceDto,
+  ) {
     const date = new Date(dto.date);
     return this.prisma.withTenant(tenantId, async (db) => {
       const results: unknown[] = [];
       for (const entry of dto.entries) {
         await this.assertStaffMember(db, tenantId, entry.userId);
         if (entry.leftAt && entry.status !== 'PRESENT') {
-          throw new BadRequestException('leftAt is only valid with PRESENT status');
+          throw new BadRequestException(
+            'leftAt is only valid with PRESENT status',
+          );
         }
         results.push(
           await db.staffMemberAttendance.upsert({
@@ -217,7 +264,10 @@ export class StaffAttendanceService {
     });
   }
 
-  async listMembers(tenantId: string, query: { userId?: string; month?: string }) {
+  async listMembers(
+    tenantId: string,
+    query: { userId?: string; month?: string },
+  ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       if (query.userId) {
         await this.assertStaffMember(db, tenantId, query.userId);
@@ -231,7 +281,14 @@ export class StaffAttendanceService {
         },
         orderBy: [{ attendanceDate: 'desc' }, { userId: 'asc' }],
         include: {
-          user: { select: { id: true, firstName: true, lastName: true, staffNumber: true } },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              staffNumber: true,
+            },
+          },
         },
       });
     });

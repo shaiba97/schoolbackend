@@ -9,7 +9,13 @@ const LINK_ID = 'link-1';
 function makeTx(existingAllocs: any[] = []) {
   const tx: any = {
     academicYear: { findFirst: jest.fn(async () => ({ id: 'year-1' })) },
-    student: { findFirst: jest.fn(async () => ({ id: STUDENT_ID, educationLevel: 'SECONDARY', grade: 1 })) },
+    student: {
+      findFirst: jest.fn(async () => ({
+        id: STUDENT_ID,
+        educationLevel: 'SECONDARY',
+        grade: 1,
+      })),
+    },
     studentFeeStructure: {
       findFirst: jest.fn(async () => ({
         id: LINK_ID,
@@ -41,18 +47,44 @@ function makeService(tx: any) {
   const prisma: any = { withTenant: async (_t: string, cb: any) => cb(tx) };
   const noop: any = {};
   const realtime: any = { emitDomainEvent: jest.fn(async () => undefined) };
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, realtime);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    realtime,
+  );
 }
 
 function makeEmittingService(tx: any) {
   const prisma: any = { withTenant: async (_t: string, cb: any) => cb(tx) };
   const noop: any = {};
   const realtime: any = { emitDomainEvent: jest.fn(async () => undefined) };
-  const svc: any = new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, realtime);
+  const svc: any = new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    realtime,
+  );
   return { svc, realtime };
 }
 
-const alloc = (installmentNo: number, amount: number) => ({ installmentNo, kind: 'INSTALLMENT', amount });
+const alloc = (installmentNo: number, amount: number) => ({
+  installmentNo,
+  kind: 'INSTALLMENT',
+  amount,
+});
 
 function makeLedgerTx(o: {
   payments: any[];
@@ -69,10 +101,16 @@ function makeLedgerTx(o: {
       registrationFee: 0,
       tuitionFee: o.linkTotalFee ?? 4000000,
       frequency: 'ANNUAL',
-      installments: (o.installments ?? [
-        { installmentNo: 1, amount: 2000000 },
-        { installmentNo: 2, amount: 2000000 },
-      ]).map((i, ix) => ({ id: `fi-${ix}`, dueDate: new Date('2026-12-01T00:00:00Z'), ...i })),
+      installments: (
+        o.installments ?? [
+          { installmentNo: 1, amount: 2000000 },
+          { installmentNo: 2, amount: 2000000 },
+        ]
+      ).map((i, ix) => ({
+        id: `fi-${ix}`,
+        dueDate: new Date('2026-12-01T00:00:00Z'),
+        ...i,
+      })),
     },
     schoolClass: null,
   };
@@ -93,7 +131,18 @@ function makeLedgerService(tx: any) {
   };
   const noop: any = {};
   const realtime: any = { emitDomainEvent: jest.fn(async () => undefined) };
-  return new FinancePortalService(prisma, noop, noop, noop, noop, noop, noop, noop, noop, realtime);
+  return new FinancePortalService(
+    prisma,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    noop,
+    realtime,
+  );
 }
 
 const payRow = (id: string, amount: number, allocations: any[]) => ({
@@ -106,11 +155,23 @@ const payRow = (id: string, amount: number, allocations: any[]) => ({
   status: 'COMPLETED',
   paidAt: new Date('2026-10-01T10:00:00Z'),
   createdAt: new Date('2026-10-01T10:00:00Z'),
-  student: { id: STUDENT_ID, firstName: 'Amina', lastName: 'Khalid', educationLevel: 'SECONDARY', grade: 1 },
+  student: {
+    id: STUDENT_ID,
+    firstName: 'Amina',
+    lastName: 'Khalid',
+    educationLevel: 'SECONDARY',
+    grade: 1,
+  },
   allocations,
 });
 
-const schedAlloc = (paymentId: string, installmentNo: number | null, kind: string, amount: number, createdAt: string) => ({
+const schedAlloc = (
+  paymentId: string,
+  installmentNo: number | null,
+  kind: string,
+  amount: number,
+  createdAt: string,
+) => ({
   installmentNo,
   kind,
   amount,
@@ -123,45 +184,114 @@ const schedAlloc = (paymentId: string, installmentNo: number | null, kind: strin
 describe('listPayments — labels and per-payment effect (Tasks 3+5)', () => {
   it("labels a partial lump-sum 'Lump-Sum (Partial)', not '(Full Year)'", async () => {
     const allocs = [
-      { ...schedAlloc('pay-1', null, 'LUMP_SUM', 1500000, '2026-10-01T10:00:00Z'), createdAt: new Date('2026-10-01T10:00:00Z') },
+      {
+        ...schedAlloc(
+          'pay-1',
+          null,
+          'LUMP_SUM',
+          1500000,
+          '2026-10-01T10:00:00Z',
+        ),
+        createdAt: new Date('2026-10-01T10:00:00Z'),
+      },
     ];
-    const svc = makeLedgerService(makeLedgerTx({
-      payments: [payRow('pay-1', 1500000, [{ kind: 'LUMP_SUM', installmentNo: null, amount: 1500000, createdAt: new Date('2026-10-01T10:00:00Z') }])],
-      schedAllocs: allocs,
-    }));
+    const svc = makeLedgerService(
+      makeLedgerTx({
+        payments: [
+          payRow('pay-1', 1500000, [
+            {
+              kind: 'LUMP_SUM',
+              installmentNo: null,
+              amount: 1500000,
+              createdAt: new Date('2026-10-01T10:00:00Z'),
+            },
+          ]),
+        ],
+        schedAllocs: allocs,
+      }),
+    );
     const rows: any[] = await svc.listPayments(TENANT);
     expect(rows[0].allocationTarget).toBe('Lump-Sum (Partial)');
     expect(rows[0].amount).toBe(1500000);
   });
 
   it("labels a settling lump-sum 'Lump-Sum (Full Year)'", async () => {
-    const svc = makeLedgerService(makeLedgerTx({
-      payments: [payRow('pay-1', 4000000, [{ kind: 'LUMP_SUM', installmentNo: null, amount: 4000000, createdAt: new Date('2026-10-01T10:00:00Z') }])],
-      schedAllocs: [schedAlloc('pay-1', null, 'LUMP_SUM', 4000000, '2026-10-01T10:00:00Z')],
-    }));
+    const svc = makeLedgerService(
+      makeLedgerTx({
+        payments: [
+          payRow('pay-1', 4000000, [
+            {
+              kind: 'LUMP_SUM',
+              installmentNo: null,
+              amount: 4000000,
+              createdAt: new Date('2026-10-01T10:00:00Z'),
+            },
+          ]),
+        ],
+        schedAllocs: [
+          schedAlloc(
+            'pay-1',
+            null,
+            'LUMP_SUM',
+            4000000,
+            '2026-10-01T10:00:00Z',
+          ),
+        ],
+      }),
+    );
     const rows: any[] = await svc.listPayments(TENANT);
     expect(rows[0].allocationTarget).toBe('Lump-Sum (Full Year)');
   });
 
   it('reports opening vs final effect for sequential installment payments', async () => {
-    const svc = makeLedgerService(makeLedgerTx({
-      payments: [
-        payRow('pay-2', 500000, [{ kind: 'INSTALLMENT', installmentNo: 1, amount: 500000, createdAt: new Date('2026-10-02T10:00:00Z') }]),
-        payRow('pay-1', 1500000, [{ kind: 'INSTALLMENT', installmentNo: 1, amount: 1500000, createdAt: new Date('2026-10-01T10:00:00Z') }]),
-      ],
-      schedAllocs: [
-        schedAlloc('pay-1', 1, 'INSTALLMENT', 1500000, '2026-10-01T10:00:00Z'),
-        schedAlloc('pay-2', 1, 'INSTALLMENT', 500000, '2026-10-02T10:00:00Z'),
-      ],
-    }));
+    const svc = makeLedgerService(
+      makeLedgerTx({
+        payments: [
+          payRow('pay-2', 500000, [
+            {
+              kind: 'INSTALLMENT',
+              installmentNo: 1,
+              amount: 500000,
+              createdAt: new Date('2026-10-02T10:00:00Z'),
+            },
+          ]),
+          payRow('pay-1', 1500000, [
+            {
+              kind: 'INSTALLMENT',
+              installmentNo: 1,
+              amount: 1500000,
+              createdAt: new Date('2026-10-01T10:00:00Z'),
+            },
+          ]),
+        ],
+        schedAllocs: [
+          schedAlloc(
+            'pay-1',
+            1,
+            'INSTALLMENT',
+            1500000,
+            '2026-10-01T10:00:00Z',
+          ),
+          schedAlloc('pay-2', 1, 'INSTALLMENT', 500000, '2026-10-02T10:00:00Z'),
+        ],
+      }),
+    );
     const rows: any[] = await svc.listPayments(TENANT);
     const first = rows.find((r) => r.id === 'pay-1');
     const second = rows.find((r) => r.id === 'pay-2');
     expect(first.installmentEffect).toMatchObject({
-      contributed: 1500000, amountBefore: 0, amountAfter: 1500000, isOpening: true, isFinal: false,
+      contributed: 1500000,
+      amountBefore: 0,
+      amountAfter: 1500000,
+      isOpening: true,
+      isFinal: false,
     });
     expect(second.installmentEffect).toMatchObject({
-      contributed: 500000, amountBefore: 1500000, amountAfter: 2000000, isOpening: false, isFinal: true,
+      contributed: 500000,
+      amountBefore: 1500000,
+      amountAfter: 2000000,
+      isOpening: false,
+      isFinal: true,
     });
     expect(second.isFinalPaymentOnInstallment).toBe(true);
   });
@@ -194,7 +324,12 @@ describe('recordPayment — over-allocation guard (Task 4)', () => {
   it('accounts for prior partial payments when checking the remainder', async () => {
     // 1,500,000 already paid against installment 1 → only 500,000 remains.
     const prior = [
-      { installmentNo: 1, kind: 'INSTALLMENT', amount: 1500000, payment: { status: 'COMPLETED' } },
+      {
+        installmentNo: 1,
+        kind: 'INSTALLMENT',
+        amount: 1500000,
+        payment: { status: 'COMPLETED' },
+      },
     ];
     const svc = makeService(makeTx(prior));
     await expect(
@@ -208,7 +343,12 @@ describe('recordPayment — over-allocation guard (Task 4)', () => {
 
   it('accepts the exact remaining balance after a partial payment', async () => {
     const prior = [
-      { installmentNo: 1, kind: 'INSTALLMENT', amount: 1500000, payment: { status: 'COMPLETED' } },
+      {
+        installmentNo: 1,
+        kind: 'INSTALLMENT',
+        amount: 1500000,
+        payment: { status: 'COMPLETED' },
+      },
     ];
     const svc = makeService(makeTx(prior));
     const res: any = await svc.recordPayment(TENANT, {
@@ -221,7 +361,12 @@ describe('recordPayment — over-allocation guard (Task 4)', () => {
 
   it('recordPaymentAllOutstanding settles registration + every open installment in one payment', async () => {
     const prior = [
-      { installmentNo: 1, kind: 'INSTALLMENT', amount: 1500000, payment: { status: 'COMPLETED' } },
+      {
+        installmentNo: 1,
+        kind: 'INSTALLMENT',
+        amount: 1500000,
+        payment: { status: 'COMPLETED' },
+      },
     ];
     const tx = makeTx(prior);
     // Registration fee must exist on the structure for this case.
@@ -251,19 +396,37 @@ describe('recordPayment — over-allocation guard (Task 4)', () => {
 
   it('recordPaymentAllOutstanding rejects when nothing is outstanding', async () => {
     const prior = [
-      { installmentNo: 1, kind: 'INSTALLMENT', amount: 2000000, payment: { status: 'COMPLETED' } },
-      { installmentNo: 2, kind: 'INSTALLMENT', amount: 2000000, payment: { status: 'COMPLETED' } },
+      {
+        installmentNo: 1,
+        kind: 'INSTALLMENT',
+        amount: 2000000,
+        payment: { status: 'COMPLETED' },
+      },
+      {
+        installmentNo: 2,
+        kind: 'INSTALLMENT',
+        amount: 2000000,
+        payment: { status: 'COMPLETED' },
+      },
     ];
     const svc = makeService(makeTx(prior));
     await expect(
-      svc.recordPaymentAllOutstanding(TENANT, { studentId: STUDENT_ID, method: 'cash' }),
+      svc.recordPaymentAllOutstanding(TENANT, {
+        studentId: STUDENT_ID,
+        method: 'cash',
+      }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('ignores REFUNDED payments when computing what is already paid', async () => {
     // The only prior allocation was refunded → full 2,000,000 still outstanding.
     const prior = [
-      { installmentNo: 1, kind: 'INSTALLMENT', amount: 2000000, payment: { status: 'REFUNDED' } },
+      {
+        installmentNo: 1,
+        kind: 'INSTALLMENT',
+        amount: 2000000,
+        payment: { status: 'REFUNDED' },
+      },
     ];
     const svc = makeService(makeTx(prior));
     const res: any = await svc.recordPayment(TENANT, {

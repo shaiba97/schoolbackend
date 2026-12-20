@@ -45,7 +45,9 @@ export class PlatformHealthService {
         platform: process.platform,
         memory: {
           rssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
-          heapUsedMb: Math.round(process.memoryUsage().heapUsed / (1024 * 1024)),
+          heapUsedMb: Math.round(
+            process.memoryUsage().heapUsed / (1024 * 1024),
+          ),
         },
       },
     };
@@ -64,7 +66,10 @@ export class PlatformHealthService {
       return {
         reachable: false,
         latencyMs: Date.now() - startedAt,
-        error: error instanceof Error ? error.message : 'The database did not answer',
+        error:
+          error instanceof Error
+            ? error.message
+            : 'The database did not answer',
       };
     }
   }

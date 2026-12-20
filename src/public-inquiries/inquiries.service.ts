@@ -35,10 +35,11 @@ export class InquiriesService {
     const limit = Math.min(Math.max(Number(query.limit ?? 25), 1), 100);
 
     const where: Prisma.InquiryWhereInput = {
-      status: query.status as InquiryStatus | undefined,
-      region: ((query.region && /\S/.test(query.region))
-        ? (query.region as InquiryRegion)
-        : undefined),
+      status: query.status,
+      region:
+        query.region && /\S/.test(query.region)
+          ? (query.region as InquiryRegion)
+          : undefined,
     };
     const search = query.search?.trim();
     if (search) {

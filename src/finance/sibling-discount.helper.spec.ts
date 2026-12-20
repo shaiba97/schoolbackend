@@ -23,7 +23,11 @@ describe('ruleMatchesRelation', () => {
   });
 
   it('treats SISTERS_AND_BROTHERS as universal', () => {
-    const groups: SiblingRelation[] = ['SISTERS', 'BROTHERS', 'SISTERS_AND_BROTHERS'];
+    const groups: SiblingRelation[] = [
+      'SISTERS',
+      'BROTHERS',
+      'SISTERS_AND_BROTHERS',
+    ];
     for (const g of groups) {
       expect(ruleMatchesRelation('SISTERS_AND_BROTHERS', g)).toBe(true);
     }
@@ -68,9 +72,9 @@ describe('composeSiblingDiscount', () => {
     const r = rule({ relationType: 'SISTERS_AND_BROTHERS', value: 7 });
     expect(composeSiblingDiscount('SISTERS', 3, [r])?.ruleId).toBe('r1');
     expect(composeSiblingDiscount('BROTHERS', 3, [r])?.ruleId).toBe('r1');
-    expect(
-      composeSiblingDiscount('SISTERS_AND_BROTHERS', 3, [r])?.ruleId,
-    ).toBe('r1');
+    expect(composeSiblingDiscount('SISTERS_AND_BROTHERS', 3, [r])?.ruleId).toBe(
+      'r1',
+    );
   });
 
   it('picks the most specific tier (highest minSiblingCount)', () => {

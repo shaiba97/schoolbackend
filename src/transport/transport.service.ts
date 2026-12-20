@@ -709,9 +709,7 @@ export class TransportService {
         throw new BadRequestException('Select at least one student');
       }
       if (new Set(dto.studentIds).size !== dto.studentIds.length) {
-        throw new BadRequestException(
-          'Duplicate students in the selection',
-        );
+        throw new BadRequestException('Duplicate students in the selection');
       }
 
       const { route, stopId } = await this.resolveAssignTarget(
@@ -726,7 +724,9 @@ export class TransportService {
         select: { id: true },
       });
       if (found.length !== dto.studentIds.length) {
-        throw new NotFoundException('One or more selected students were not found');
+        throw new NotFoundException(
+          'One or more selected students were not found',
+        );
       }
 
       for (const studentId of dto.studentIds) {

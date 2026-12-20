@@ -17,8 +17,22 @@ import { RealtimeModule } from '../realtime/realtime.module';
 
 @Module({
   imports: [PrismaModule, StorageModule, RealtimeModule],
-  controllers: [ExamsController, GradingController, ExamTypesController, HallsController, SlotsController, DutiesController],
-  providers: [ExamsService, GradingService, ExamTypesService, HallsService, ExamSchedulingService, ExamRoomsService],
+  controllers: [
+    ExamsController,
+    GradingController,
+    ExamTypesController,
+    HallsController,
+    SlotsController,
+    DutiesController,
+  ],
+  providers: [
+    ExamsService,
+    GradingService,
+    ExamTypesService,
+    HallsService,
+    ExamSchedulingService,
+    ExamRoomsService,
+  ],
   exports: [ExamsService],
 })
 export class ExamsModule {}

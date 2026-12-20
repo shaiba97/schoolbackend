@@ -1,6 +1,16 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { AssignDutyDto, CreateSlotDto, SetSeatsDto, UpdateSlotDto } from './dto/scheduling.dto';
+import {
+  AssignDutyDto,
+  CreateSlotDto,
+  SetSeatsDto,
+  UpdateSlotDto,
+} from './dto/scheduling.dto';
 
 @Injectable()
 export class ExamSchedulingService {
@@ -14,7 +24,10 @@ export class ExamSchedulingService {
 
   async listSlots(tenantId: string, examId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const exam = await tx.exam.findFirst({ where: { id: examId, tenantId }, select: { id: true } });
+      const exam = await tx.exam.findFirst({
+        where: { id: examId, tenantId },
+        select: { id: true },
+      });
       if (!exam) throw new NotFoundException('Exam not found');
       return tx.examTimetableSlot.findMany({
         where: {
@@ -56,10 +69,13 @@ export class ExamSchedulingService {
       const subject = await tx.examSubject.findFirst({
         where: { id: dto.examSubjectId, examId, tenantId },
       });
-      if (!subject) throw new NotFoundException('Exam subject not found in this exam');
+      if (!subject)
+        throw new NotFoundException('Exam subject not found in this exam');
 
       if (dto.hallId) {
-        const hall = await tx.hall.findFirst({ where: { id: dto.hallId, tenantId } });
+        const hall = await tx.hall.findFirst({
+          where: { id: dto.hallId, tenantId },
+        });
         if (!hall) throw new NotFoundException('Hall not found');
       }
 
@@ -79,7 +95,9 @@ export class ExamSchedulingService {
 
   async updateSlot(tenantId: string, slotId: string, dto: UpdateSlotDto) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const slot = await tx.examTimetableSlot.findFirst({ where: { id: slotId, tenantId } });
+      const slot = await tx.examTimetableSlot.findFirst({
+        where: { id: slotId, tenantId },
+      });
       if (!slot) throw new NotFoundException('Timetable slot not found');
 
       const startTime = dto.startTime ?? slot.startTime;
@@ -87,12 +105,14 @@ export class ExamSchedulingService {
       this.assertTimeRange(startTime, endTime);
 
       if (dto.hallId !== undefined && dto.hallId !== null) {
-        const hall = await tx.hall.findFirst({ where: { id: dto.hallId, tenantId } });
+        const hall = await tx.hall.findFirst({
+          where: { id: dto.hallId, tenantId },
+        });
         if (!hall) throw new NotFoundException('Hall not found');
       }
 
       return tx.examTimetableSlot.update({
-          where: { id_tenantId: { id: slotId, tenantId } },
+        where: { id_tenantId: { id: slotId, tenantId } },
         data: {
           date: dto.date ? new Date(dto.date) : undefined,
           startTime: dto.startTime,
@@ -112,7 +132,9 @@ export class ExamSchedulingService {
       });
       if (!slot) throw new NotFoundException('Timetable slot not found');
       // Seats, duties, and attendance cascade-delete with the slot.
-      await tx.examTimetableSlot.delete({ where: { id_tenantId: { id: slotId, tenantId } } });
+      await tx.examTimetableSlot.delete({
+        where: { id_tenantId: { id: slotId, tenantId } },
+      });
       return { id: slotId };
     });
   }
@@ -120,13 +142,19 @@ export class ExamSchedulingService {
   async setSeats(tenantId: string, slotId: string, dto: SetSeatsDto) {
     const studentIds = [...new Set(dto.studentIds)];
     if (studentIds.length === 0) {
-      throw new BadRequestException('Select at least one student — a room with zero seats is meaningless');
+      throw new BadRequestException(
+        'Select at least one student — a room with zero seats is meaningless',
+      );
     }
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const slot = await tx.examTimetableSlot.findFirst({ where: { id: slotId, tenantId } });
+      const slot = await tx.examTimetableSlot.findFirst({
+        where: { id: slotId, tenantId },
+      });
       if (!slot) throw new NotFoundException('Timetable slot not found');
 
-      const hall = await tx.hall.findFirst({ where: { id: dto.hallId, tenantId } });
+      const hall = await tx.hall.findFirst({
+        where: { id: dto.hallId, tenantId },
+      });
       if (!hall) throw new NotFoundException('Hall not found');
 
       const students = await tx.student.findMany({
@@ -136,7 +164,9 @@ export class ExamSchedulingService {
       const found = new Set(students.map((s) => s.id));
       const missing = studentIds.filter((id) => !found.has(id));
       if (missing.length > 0) {
-        throw new NotFoundException(`${missing.length} student(s) not found in this tenant`);
+        throw new NotFoundException(
+          `${missing.length} student(s) not found in this tenant`,
+        );
       }
 
       await tx.seatAssignment.deleteMany({
@@ -160,7 +190,9 @@ export class ExamSchedulingService {
       // never strand under a hall the print card no longer queries.
       if (slot.hallId !== dto.hallId) {
         await tx.examTimetableSlot.update({
-          where: { id_tenantId: { id: slotId, tenantId } }, data: { hallId: dto.hallId } });
+          where: { id_tenantId: { id: slotId, tenantId } },
+          data: { hallId: dto.hallId },
+        });
       }
 
       return tx.seatAssignment.findMany({
@@ -173,7 +205,9 @@ export class ExamSchedulingService {
 
   async listSeats(tenantId: string, slotId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const slot = await tx.examTimetableSlot.findFirst({ where: { id: slotId, tenantId } });
+      const slot = await tx.examTimetableSlot.findFirst({
+        where: { id: slotId, tenantId },
+      });
       if (!slot) throw new NotFoundException('Timetable slot not found');
       return tx.seatAssignment.findMany({
         where: { examTimetableSlotId: slotId, tenantId },
@@ -185,13 +219,19 @@ export class ExamSchedulingService {
 
   async assignDuty(tenantId: string, slotId: string, dto: AssignDutyDto) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const slot = await tx.examTimetableSlot.findFirst({ where: { id: slotId, tenantId } });
+      const slot = await tx.examTimetableSlot.findFirst({
+        where: { id: slotId, tenantId },
+      });
       if (!slot) throw new NotFoundException('Timetable slot not found');
 
-      const teacher = await tx.teacher.findFirst({ where: { id: dto.teacherId, tenantId } });
+      const teacher = await tx.teacher.findFirst({
+        where: { id: dto.teacherId, tenantId },
+      });
       if (!teacher) throw new NotFoundException('Teacher not found');
 
-      const hall = await tx.hall.findFirst({ where: { id: dto.hallId, tenantId } });
+      const hall = await tx.hall.findFirst({
+        where: { id: dto.hallId, tenantId },
+      });
       if (!hall) throw new NotFoundException('Hall not found');
 
       try {
@@ -206,7 +246,9 @@ export class ExamSchedulingService {
         });
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('This teacher already has a duty in this session');
+          throw new ConflictException(
+            'This teacher already has a duty in this session',
+          );
         }
         throw error;
       }
@@ -215,9 +257,13 @@ export class ExamSchedulingService {
 
   async removeDuty(tenantId: string, dutyId: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const duty = await tx.invigilationDuty.findFirst({ where: { id: dutyId, tenantId } });
+      const duty = await tx.invigilationDuty.findFirst({
+        where: { id: dutyId, tenantId },
+      });
       if (!duty) throw new NotFoundException('Invigilation duty not found');
-      await tx.invigilationDuty.delete({ where: { id_tenantId: { id: dutyId, tenantId } } });
+      await tx.invigilationDuty.delete({
+        where: { id_tenantId: { id: dutyId, tenantId } },
+      });
       return { id: dutyId };
     });
   }

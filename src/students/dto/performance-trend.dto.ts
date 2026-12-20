@@ -15,7 +15,10 @@ export type TrendWindow = (typeof TREND_WINDOWS)[number];
  * range would let a caller reach arbitrary history.
  */
 export class PerformanceTrendQueryDto {
-  @ApiProperty({ enum: TREND_METRICS, description: 'results = average score %, attendance = attended %' })
+  @ApiProperty({
+    enum: TREND_METRICS,
+    description: 'results = average score %, attendance = attended %',
+  })
   @IsEnum(TREND_METRICS)
   metric!: TrendMetric;
 

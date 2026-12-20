@@ -1,4 +1,8 @@
-import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ExamRoomsService } from './exam-rooms.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
@@ -12,29 +16,50 @@ const author = { userId: authorId, roles: ['TEACHER'] };
 const stranger = { userId: 'stranger-id', roles: ['TEACHER'] };
 
 function mockPrisma() {
-  return { withTenant: jest.fn(), withTenantRead: jest.fn() } as unknown as PrismaService;
+  return {
+    withTenant: jest.fn(),
+    withTenantRead: jest.fn(),
+  } as unknown as PrismaService;
 }
 
 function txStub(overrides: Record<string, unknown> = {}) {
   return {
     exam: { findFirst: jest.fn().mockResolvedValue({ id: examId, authorId }) },
     hall: { findFirst: jest.fn().mockResolvedValue({ id: hallId }) },
-    teacher: { findFirst: jest.fn().mockImplementation(({ where }: any) => Promise.resolve({ id: where.id })) },
+    teacher: {
+      findFirst: jest
+        .fn()
+        .mockImplementation(({ where }: any) =>
+          Promise.resolve({ id: where.id }),
+        ),
+    },
     studentEnrollment: { findMany: jest.fn().mockResolvedValue([]) },
     student: { findMany: jest.fn().mockResolvedValue([]) },
     examRoomAssignment: {
-      create: jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: 'room-1', ...data })),
+      create: jest
+        .fn()
+        .mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: 'room-1', ...data }),
+        ),
       findFirst: jest.fn().mockImplementation(({ where }: any) =>
         Promise.resolve(
           where.examId && where.hallId
             ? null
-            : { id: 'room-1', hall: { id: hallId }, invigilators: [], students: [] },
+            : {
+                id: 'room-1',
+                hall: { id: hallId },
+                invigilators: [],
+                students: [],
+              },
         ),
       ),
       findMany: jest.fn().mockResolvedValue([]),
       delete: jest.fn().mockResolvedValue({ id: 'room-1' }),
     },
-    examRoomInvigilator: { createMany: jest.fn().mockResolvedValue({ count: 0 }), deleteMany: jest.fn().mockResolvedValue({}) },
+    examRoomInvigilator: {
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+      deleteMany: jest.fn().mockResolvedValue({}),
+    },
     examRoomStudent: {
       createMany: jest.fn().mockResolvedValue({ count: 0 }),
       findMany: jest.fn().mockResolvedValue([]),
@@ -46,10 +71,14 @@ function txStub(overrides: Record<string, unknown> = {}) {
 }
 
 function serviceWith(prisma: PrismaService, tx: Record<string, any>) {
-  (prisma as unknown as { withTenant: jest.Mock }).withTenant.mockImplementation(
+  (
+    prisma as unknown as { withTenant: jest.Mock }
+  ).withTenant.mockImplementation(
     async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
   );
-  (prisma as unknown as { withTenantRead: jest.Mock }).withTenantRead.mockImplementation(
+  (
+    prisma as unknown as { withTenantRead: jest.Mock }
+  ).withTenantRead.mockImplementation(
     async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
   );
   return new ExamRoomsService(prisma);
@@ -69,10 +98,12 @@ describe('ExamRoomsService', () => {
           }),
         },
         studentEnrollment: {
-          findMany: jest.fn().mockResolvedValue([
-            { student: { id: 's-b', firstName: 'Zed', lastName: 'Zebra' } },
-            { student: { id: 's-a', firstName: 'Amy', lastName: 'Apple' } },
-          ]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { student: { id: 's-b', firstName: 'Zed', lastName: 'Zebra' } },
+              { student: { id: 's-a', firstName: 'Amy', lastName: 'Apple' } },
+            ]),
         },
       });
       const service = serviceWith(prisma, tx);
@@ -81,8 +112,18 @@ describe('ExamRoomsService', () => {
 
       expect(tx.examRoomStudent.createMany).toHaveBeenCalledWith({
         data: [
-          { tenantId, examRoomAssignmentId: 'room-1', studentId: 's-a', seatOrder: 1 },
-          { tenantId, examRoomAssignmentId: 'room-1', studentId: 's-b', seatOrder: 2 },
+          {
+            tenantId,
+            examRoomAssignmentId: 'room-1',
+            studentId: 's-a',
+            seatOrder: 1,
+          },
+          {
+            tenantId,
+            examRoomAssignmentId: 'room-1',
+            studentId: 's-b',
+            seatOrder: 2,
+          },
         ],
       });
     });
@@ -91,7 +132,12 @@ describe('ExamRoomsService', () => {
       const prisma = mockPrisma();
       const tx = txStub({
         exam: {
-          findFirst: jest.fn().mockResolvedValue({ id: examId, authorId, academicYearId: 'y', examSubjects: [] }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: examId,
+            authorId,
+            academicYearId: 'y',
+            examSubjects: [],
+          }),
         },
         examRoomAssignment: {
           findFirst: jest.fn().mockResolvedValue({ id: 'room-1' }),
@@ -109,7 +155,9 @@ describe('ExamRoomsService', () => {
 
     it('rejects a missing exam', async () => {
       const prisma = mockPrisma();
-      const tx = txStub({ exam: { findFirst: jest.fn().mockResolvedValue(null) } });
+      const tx = txStub({
+        exam: { findFirst: jest.fn().mockResolvedValue(null) },
+      });
       const service = serviceWith(prisma, tx);
 
       await expect(
@@ -121,16 +169,31 @@ describe('ExamRoomsService', () => {
       const prisma = mockPrisma();
       const tx = txStub({
         exam: {
-          findFirst: jest.fn().mockResolvedValue({ id: examId, authorId, academicYearId: 'y', examSubjects: [] }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: examId,
+            authorId,
+            academicYearId: 'y',
+            examSubjects: [],
+          }),
         },
       });
       const service = serviceWith(prisma, tx);
 
       await expect(
-        service.assignRoom(tenantId, examId, { hallId, studentIds: [] }, author),
+        service.assignRoom(
+          tenantId,
+          examId,
+          { hallId, studentIds: [] },
+          author,
+        ),
       ).resolves.toBeDefined();
       await expect(
-        service.assignRoom(tenantId, examId, { hallId, studentIds: [] }, stranger),
+        service.assignRoom(
+          tenantId,
+          examId,
+          { hallId, studentIds: [] },
+          stranger,
+        ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
@@ -145,7 +208,9 @@ describe('ExamRoomsService', () => {
           create: jest.fn(),
           delete: jest.fn(),
         },
-        exam: { findFirst: jest.fn().mockResolvedValue({ id: examId, authorId }) },
+        exam: {
+          findFirst: jest.fn().mockResolvedValue({ id: examId, authorId }),
+        },
         examRoomStudent: {
           findMany: jest.fn().mockResolvedValue([{ studentId: 's-a' }]),
           createMany: jest.fn(),
@@ -156,9 +221,15 @@ describe('ExamRoomsService', () => {
       const service = serviceWith(prisma, tx);
 
       await expect(
-        service.reorderStudents(tenantId, examId, 'room-1', {
-          orders: [{ studentId: 's-outsider', seatOrder: 1 }],
-        }, staff),
+        service.reorderStudents(
+          tenantId,
+          examId,
+          'room-1',
+          {
+            orders: [{ studentId: 's-outsider', seatOrder: 1 }],
+          },
+          staff,
+        ),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(tx.examRoomStudent.update).not.toHaveBeenCalled();
     });

@@ -5,7 +5,8 @@ import { AuthModule } from '../auth/auth.module';
 import { FinanceModule } from './finance.module';
 
 describe('FinanceModule wiring', () => {
-  const imports: unknown[] = Reflect.getMetadata('imports', FinanceModule) ?? [];
+  const imports: unknown[] =
+    Reflect.getMetadata('imports', FinanceModule) ?? [];
 
   it('takes JwtService from AuthModule so socket tickets sign with the configured secret', () => {
     expect(imports).toContain(AuthModule);

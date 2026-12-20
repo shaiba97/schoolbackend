@@ -1,10 +1,22 @@
-﻿import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+﻿import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  Logger,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { buildInstallmentPlan, normalizeInstallmentCount } from './installment-math';
 import {
-  FinancePaymentsService, FinanceDiscountsService,
-  FinanceExpensesService, FinanceCashService, FinanceControlsService,
-  FinanceDashboardService, FinanceCategoriesService,
+  buildInstallmentPlan,
+  normalizeInstallmentCount,
+} from './installment-math';
+import {
+  FinancePaymentsService,
+  FinanceDiscountsService,
+  FinanceExpensesService,
+  FinanceCashService,
+  FinanceControlsService,
+  FinanceDashboardService,
+  FinanceCategoriesService,
 } from './finance.service';
 import { FinancePayrollService } from './finance-payroll.service';
 import { RealtimeGateway, financeRoom } from '../realtime/realtime.gateway';
@@ -34,7 +46,11 @@ export class FinancePortalService {
     return `${s.firstName} ${s.lastName ?? ''}`.trim();
   }
 
-  private async resolveStudentId(tx: any, tenantId: string, fullName: string): Promise<string> {
+  private async resolveStudentId(
+    tx: any,
+    tenantId: string,
+    fullName: string,
+  ): Promise<string> {
     const parts = fullName.trim().split(/\s+/);
     const first = parts[0];
     const last = parts.slice(1).join(' ');
@@ -46,23 +62,37 @@ export class FinancePortalService {
       },
       select: { id: true },
     });
-    if (!student) throw new NotFoundException(`Student "${fullName}" not found`);
+    if (!student)
+      throw new NotFoundException(`Student "${fullName}" not found`);
     return student.id;
   }
 
   // SchoolClassGrade enum -> int, so we can compare against Student.grade (Int?).
   private static readonly GRADE_ORDINAL: Record<string, number> = {
-    FIRST: 1, SECOND: 2, THIRD: 3, SIXTH: 6, SEVENTH: 7, EIGHTH: 8, NINTH: 9,
+    FIRST: 1,
+    SECOND: 2,
+    THIRD: 3,
+    SIXTH: 6,
+    SEVENTH: 7,
+    EIGHTH: 8,
+    NINTH: 9,
   };
 
   private gradeOrdinal(enumVal?: string | null): number | null {
     if (!enumVal) return null;
-    return FinancePortalService.GRADE_ORDINAL[String(enumVal).toUpperCase()] ?? null;
+    return (
+      FinancePortalService.GRADE_ORDINAL[String(enumVal).toUpperCase()] ?? null
+    );
   }
 
   // Best-match a student to an active fee structure for the latest academic year.
   // Exact level+grade wins; otherwise level-only (grade null) matches; otherwise null.
-  private async resolveStructureForStudent(tx: any, tenantId: string, student: any, academicYearId: string) {
+  private async resolveStructureForStudent(
+    tx: any,
+    tenantId: string,
+    student: any,
+    academicYearId: string,
+  ) {
     const candidates = await tx.feeStructure.findMany({
       where: { tenantId, academicYearId, isActive: true },
       include: { installments: { orderBy: { installmentNo: 'asc' } } },
@@ -70,13 +100,16 @@ export class FinancePortalService {
     const level = student.educationLevel ?? null;
     const gradeInt = student.grade ?? null;
 
-    const levelMatch = (s: any) => !s.educationLevel || s.educationLevel === level;
+    const levelMatch = (s: any) =>
+      !s.educationLevel || s.educationLevel === level;
     const gradeMatch = (s: any) => {
       const ord = this.gradeOrdinal(s.grade);
       return ord === null || gradeInt === null || ord === gradeInt;
     };
 
-    const exact = candidates.filter((s: any) => levelMatch(s) && s.grade && gradeMatch(s));
+    const exact = candidates.filter(
+      (s: any) => levelMatch(s) && s.grade && gradeMatch(s),
+    );
     const levelOnly = candidates.filter((s: any) => levelMatch(s) && !s.grade);
     const pick = exact[0] ?? levelOnly[0] ?? null;
     return pick;
@@ -97,17 +130,39 @@ export class FinancePortalService {
 
   async listCategories(tenantId: string) {
     const cats = await this.categories.listFeeCategories(tenantId);
-    return cats.map((c: any) => ({ id: c.id, name: c.name, description: c.description ?? '', active: true }));
+    return cats.map((c: any) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description ?? '',
+      active: true,
+    }));
   }
 
-  async createCategory(tenantId: string, dto: { name: string; description?: string }) {
+  async createCategory(
+    tenantId: string,
+    dto: { name: string; description?: string },
+  ) {
     const c: any = await this.categories.createFeeCategory(tenantId, dto);
-    return { id: c.id, name: c.name, description: c.description ?? '', active: true };
+    return {
+      id: c.id,
+      name: c.name,
+      description: c.description ?? '',
+      active: true,
+    };
   }
 
-  async updateCategory(tenantId: string, id: string, dto: { name?: string; description?: string }) {
+  async updateCategory(
+    tenantId: string,
+    id: string,
+    dto: { name?: string; description?: string },
+  ) {
     const c: any = await this.categories.updateFeeCategory(tenantId, id, dto);
-    return { id: c.id, name: c.name, description: c.description ?? '', active: true };
+    return {
+      id: c.id,
+      name: c.name,
+      description: c.description ?? '',
+      active: true,
+    };
   }
 
   async deleteCategory(tenantId: string, id: string) {
@@ -116,8 +171,12 @@ export class FinancePortalService {
 
   private feeFrequency(f?: string): 'ANNUAL' | 'PER_TERM' {
     const map: Record<string, 'ANNUAL' | 'PER_TERM'> = {
-      annual: 'ANNUAL', per_term: 'PER_TERM', perterm: 'PER_TERM', per_term_only: 'PER_TERM',
-      term: 'PER_TERM', termly: 'PER_TERM',
+      annual: 'ANNUAL',
+      per_term: 'PER_TERM',
+      perterm: 'PER_TERM',
+      per_term_only: 'PER_TERM',
+      term: 'PER_TERM',
+      termly: 'PER_TERM',
     };
     return map[lower(f)] ?? 'ANNUAL';
   }
@@ -141,7 +200,9 @@ export class FinancePortalService {
         educationLevel: s.educationLevel ?? '',
         grade: s.grade ?? '',
         installmentCount: s.installments?.length || s.installmentCount || 1,
-        installmentDueDates: (s.installments ?? []).map((i: any) => new Date(i.dueDate).toISOString()),
+        installmentDueDates: (s.installments ?? []).map((i: any) =>
+          new Date(i.dueDate).toISOString(),
+        ),
         installments: (s.installments ?? []).map((i: any) => ({
           installmentNo: i.installmentNo,
           amount: num(i.amount),
@@ -150,7 +211,7 @@ export class FinancePortalService {
         isActive: s.isActive,
         active: s.isActive,
       }));
-});
+    });
   }
 
   async listAssignableStudents(
@@ -175,7 +236,14 @@ export class FinancePortalService {
       const [data, total] = await Promise.all([
         tx.student.findMany({
           where,
-          select: { id: true, firstName: true, lastName: true, educationLevel: true, grade: true, roleNumber: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            educationLevel: true,
+            grade: true,
+            roleNumber: true,
+          },
           orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
           skip: (page - 1) * pageSize,
           take: pageSize,
@@ -189,13 +257,17 @@ export class FinancePortalService {
           const scope = [
             titleCase(s.educationLevel ?? undefined),
             s.grade != null ? `Grade ${s.grade}` : '',
-          ].filter(Boolean).join(', ');
+          ]
+            .filter(Boolean)
+            .join(', ');
           return {
             id: s.id,
             name: this.fullName(s),
             // Disambiguating label for pickers: "Amina Khalid — Secondary, Grade 3".
             // Additive only — existing consumers of `name` are untouched.
-            displayLabel: scope ? `${this.fullName(s)} — ${scope}` : this.fullName(s),
+            displayLabel: scope
+              ? `${this.fullName(s)} — ${scope}`
+              : this.fullName(s),
             firstName: s.firstName,
             lastName: s.lastName,
             educationLevel: s.educationLevel,
@@ -221,7 +293,11 @@ export class FinancePortalService {
           grade: true,
           _count: { select: { enrollments: true } },
         },
-        orderBy: [{ educationLevel: 'asc' }, { grade: 'asc' }, { className: 'asc' }],
+        orderBy: [
+          { educationLevel: 'asc' },
+          { grade: 'asc' },
+          { className: 'asc' },
+        ],
       });
       return rows.map((r) => ({
         id: r.id,
@@ -237,7 +313,13 @@ export class FinancePortalService {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       return tx.academicYear.findMany({
         where: { tenantId },
-        select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true },
+        select: {
+          id: true,
+          name: true,
+          startsOn: true,
+          endsOn: true,
+          isCurrent: true,
+        },
         orderBy: { startsOn: 'desc' },
       });
     });
@@ -266,7 +348,9 @@ export class FinancePortalService {
     }
     const sorted = [...dueDates].sort();
     if (dueDates.some((d, i) => d !== sorted[i])) {
-      throw new BadRequestException('installmentDueDates must be in ascending order');
+      throw new BadRequestException(
+        'installmentDueDates must be in ascending order',
+      );
     }
 
     const plan = buildInstallmentPlan({
@@ -276,7 +360,10 @@ export class FinancePortalService {
     });
 
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const year = await tx.academicYear.findFirst({ where: { tenantId }, orderBy: { createdAt: 'desc' } });
+      const year = await tx.academicYear.findFirst({
+        where: { tenantId },
+        orderBy: { createdAt: 'desc' },
+      });
       if (!year) throw new NotFoundException('No academic year configured');
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
       const structure = await tx.feeStructure.create({
@@ -297,7 +384,9 @@ export class FinancePortalService {
               dueDate: new Date(p.dueDate ?? dueDates[p.installmentNumber - 1]),
             })),
           },
-          ...(dto.educationLevel ? { educationLevel: dto.educationLevel as any } : {}),
+          ...(dto.educationLevel
+            ? { educationLevel: dto.educationLevel as any }
+            : {}),
           ...(dto.grade ? { grade: dto.grade as any } : {}),
         },
         include: { installments: { orderBy: { installmentNo: 'asc' } } },
@@ -318,7 +407,9 @@ export class FinancePortalService {
       educationLevel: s.educationLevel ?? '',
       grade: s.grade ?? '',
       installmentCount: s.installments?.length || s.installmentCount || 1,
-      installmentDueDates: (s.installments ?? []).map((i: any) => new Date(i.dueDate).toISOString()),
+      installmentDueDates: (s.installments ?? []).map((i: any) =>
+        new Date(i.dueDate).toISOString(),
+      ),
       installments: (s.installments ?? []).map((i: any) => ({
         installmentNo: i.installmentNo,
         amount: num(i.amount),
@@ -329,40 +420,57 @@ export class FinancePortalService {
     };
   }
 
-  async updateStructure(tenantId: string, id: string, dto: {
-    name?: string;
-    categoryId?: string;
-    tuitionFee?: number;
-    registrationFee?: number;
-    frequency?: string;
-    educationLevel?: string;
-    grade?: string;
-    installmentCount?: number;
-    installmentDueDates?: string[];
-  }) {
+  async updateStructure(
+    tenantId: string,
+    id: string,
+    dto: {
+      name?: string;
+      categoryId?: string;
+      tuitionFee?: number;
+      registrationFee?: number;
+      frequency?: string;
+      educationLevel?: string;
+      grade?: string;
+      installmentCount?: number;
+      installmentDueDates?: string[];
+    },
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.feeStructure.findFirst({ where: { id, tenantId } });
+      const existing = await tx.feeStructure.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Fee structure not found');
 
       const data: any = {};
       if (dto.name !== undefined) data.name = dto.name.trim();
-      if (dto.categoryId !== undefined) data.categoryId = dto.categoryId || null;
+      if (dto.categoryId !== undefined)
+        data.categoryId = dto.categoryId || null;
       if (dto.tuitionFee !== undefined) data.tuitionFee = dto.tuitionFee;
-      if (dto.registrationFee !== undefined) data.registrationFee = dto.registrationFee;
-      if (dto.frequency !== undefined) data.frequency = this.feeFrequency(dto.frequency);
-      if (dto.educationLevel !== undefined) data.educationLevel = dto.educationLevel || null;
+      if (dto.registrationFee !== undefined)
+        data.registrationFee = dto.registrationFee;
+      if (dto.frequency !== undefined)
+        data.frequency = this.feeFrequency(dto.frequency);
+      if (dto.educationLevel !== undefined)
+        data.educationLevel = dto.educationLevel || null;
       if (dto.grade !== undefined) data.grade = dto.grade || null;
 
       const touchesSchedule =
-        dto.installmentCount !== undefined || dto.installmentDueDates !== undefined || dto.tuitionFee !== undefined;
+        dto.installmentCount !== undefined ||
+        dto.installmentDueDates !== undefined ||
+        dto.tuitionFee !== undefined;
       if (touchesSchedule) {
-        const count = normalizeInstallmentCount(dto.installmentCount ?? existing.installmentCount);
+        const count = normalizeInstallmentCount(
+          dto.installmentCount ?? existing.installmentCount,
+        );
         const current: any[] = await tx.feeInstallment.findMany({
           where: { tenantId, feeStructureId: id },
           orderBy: { installmentNo: 'asc' },
         });
         const dates =
-          dto.installmentDueDates ?? current.map((i: any) => new Date(i.dueDate).toISOString().slice(0, 10));
+          dto.installmentDueDates ??
+          current.map((i: any) =>
+            new Date(i.dueDate).toISOString().slice(0, 10),
+          );
         if (dates.length !== count) {
           throw new BadRequestException(
             `installmentDueDates must contain exactly ${count} date(s) to match installmentCount`,
@@ -370,12 +478,20 @@ export class FinancePortalService {
         }
         const ordered = [...dates].sort();
         if (dates.some((d, i) => d !== ordered[i])) {
-          throw new BadRequestException('installmentDueDates must be in ascending order');
+          throw new BadRequestException(
+            'installmentDueDates must be in ascending order',
+          );
         }
         const tuition = dto.tuitionFee ?? num(existing.tuitionFee);
         data.installmentCount = count;
-        await tx.feeInstallment.deleteMany({ where: { tenantId, feeStructureId: id } });
-        const plan = buildInstallmentPlan({ grossAmount: tuition, installmentCount: count, dueDates: dates });
+        await tx.feeInstallment.deleteMany({
+          where: { tenantId, feeStructureId: id },
+        });
+        const plan = buildInstallmentPlan({
+          grossAmount: tuition,
+          installmentCount: count,
+          dueDates: dates,
+        });
         await tx.feeInstallment.createMany({
           data: plan.map((p) => ({
             tenantId,
@@ -398,19 +514,28 @@ export class FinancePortalService {
 
   async archiveStructure(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.feeStructure.findFirst({ where: { id, tenantId } });
+      const existing = await tx.feeStructure.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Fee structure not found');
-      if (existing.isActive === false) return { id, archived: true, alreadyArchived: true };
-      await tx.feeStructure.update({ where: { id }, data: { isActive: false } });
+      if (existing.isActive === false)
+        return { id, archived: true, alreadyArchived: true };
+      await tx.feeStructure.update({
+        where: { id },
+        data: { isActive: false },
+      });
       return { id, archived: true };
     });
   }
 
   async unarchiveStructure(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.feeStructure.findFirst({ where: { id, tenantId } });
+      const existing = await tx.feeStructure.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Fee structure not found');
-      if (existing.isActive !== false) return { id, active: true, alreadyActive: true };
+      if (existing.isActive !== false)
+        return { id, active: true, alreadyActive: true };
       await tx.feeStructure.update({ where: { id }, data: { isActive: true } });
       return { id, active: true };
     });
@@ -418,25 +543,39 @@ export class FinancePortalService {
 
   async deleteStructure(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.feeStructure.findFirst({ where: { id, tenantId } });
+      const existing = await tx.feeStructure.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Fee structure not found');
-      await tx.feeInstallment.deleteMany({ where: { tenantId, feeStructureId: id } });
+      await tx.feeInstallment.deleteMany({
+        where: { tenantId, feeStructureId: id },
+      });
       await tx.feeStructure.delete({ where: { id } });
       return { id, deleted: true };
     });
   }
 
   async listPayments(tenantId: string, status?: string, limit?: number) {
-    const requested = Number.isFinite(limit) ? Math.trunc(limit as number) : 200;
-    const take = requested === 0 ? undefined : Math.min(Math.max(requested, 1), 5000);
+    const requested = Number.isFinite(limit)
+      ? Math.trunc(limit as number)
+      : 200;
+    const take =
+      requested === 0 ? undefined : Math.min(Math.max(requested, 1), 5000);
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const payments = await tx.payment.findMany({
-        where: { tenantId, ...(status ? { status: status.toUpperCase() as any } : {}) },
+        where: {
+          tenantId,
+          ...(status ? { status: status.toUpperCase() as any } : {}),
+        },
         include: {
           student: {
             select: {
-              id: true, firstName: true, lastName: true, roleNumber: true,
-              educationLevel: true, grade: true,
+              id: true,
+              firstName: true,
+              lastName: true,
+              roleNumber: true,
+              educationLevel: true,
+              grade: true,
             },
           },
           allocations: { orderBy: { createdAt: 'asc' } },
@@ -452,37 +591,61 @@ export class FinancePortalService {
         const sched = schedules.get(p.studentId);
         const allocs = p.allocations ?? [];
         const first = allocs[0] ?? null;
-        const targetLabel = this.allocationLabel(allocs, sched?.totalFee ?? 0, sched?.totalPaid ?? 0);
-        
+        const targetLabel = this.allocationLabel(
+          allocs,
+          sched?.totalFee ?? 0,
+          sched?.totalPaid ?? 0,
+        );
+
         // Determine if this is the final payment on the target installment
         const primaryAlloc = allocs[0] ?? null;
         const targetInstallmentNo =
-          primaryAlloc?.kind === 'INSTALLMENT' ? primaryAlloc.installmentNo : null;
+          primaryAlloc?.kind === 'INSTALLMENT'
+            ? primaryAlloc.installmentNo
+            : null;
         const isFinalPaymentOnInstallment = targetInstallmentNo
-          ? (sched?.installments?.find((i: any) => i.no === targetInstallmentNo)?.complete ?? false)
+          ? (sched?.installments?.find((i: any) => i.no === targetInstallmentNo)
+              ?.complete ?? false)
           : false;
 
         // Per-invoice progress: if single installment target, compute progress against that installment
         // For lump-sum, show overall progress; for registration, show registration progress
-        let installmentProgress: { invoiceAmount: number; amountPaidToDate: number; percent: number } | null = null;
+        let installmentProgress: {
+          invoiceAmount: number;
+          amountPaidToDate: number;
+          percent: number;
+        } | null = null;
         // Task 5: this payment's effect — before / contributed / after for the
         // target installment, so the row can show opening vs part vs final.
         let installmentEffect: {
-          contributed: number; amountBefore: number; amountAfter: number;
-          isOpening: boolean; isFinal: boolean;
+          contributed: number;
+          amountBefore: number;
+          amountAfter: number;
+          isOpening: boolean;
+          isFinal: boolean;
         } | null = null;
-        if (primaryAlloc?.kind === 'INSTALLMENT' && primaryAlloc.installmentNo) {
-          const inst = sched?.installments?.find((i: any) => i.no === primaryAlloc.installmentNo);
+        if (
+          primaryAlloc?.kind === 'INSTALLMENT' &&
+          primaryAlloc.installmentNo
+        ) {
+          const inst = sched?.installments?.find(
+            (i: any) => i.no === primaryAlloc.installmentNo,
+          );
           if (inst) {
             installmentProgress = {
               invoiceAmount: num(inst.amount),
               amountPaidToDate: num(inst.paid),
               percent:
                 num(inst.amount) > 0
-                  ? Math.min(100, Math.round((num(inst.paid) / num(inst.amount)) * 100))
+                  ? Math.min(
+                      100,
+                      Math.round((num(inst.paid) / num(inst.amount)) * 100),
+                    )
                   : 100,
             };
-            const eff = sched?.effects?.get(`${p.id}:${primaryAlloc.installmentNo}`);
+            const eff = sched?.effects?.get(
+              `${p.id}:${primaryAlloc.installmentNo}`,
+            );
             if (eff) {
               const target = num(inst.amount);
               installmentEffect = {
@@ -493,7 +656,9 @@ export class FinancePortalService {
                 // Per-payment finality: this payment's slice closed the
                 // installment. (The top-level isFinalPaymentOnInstallment flag
                 // is schedule-wide and stays true for earlier rows too.)
-                isFinal: num(eff.after) >= target - 0.005 && num(eff.before) < target - 0.005,
+                isFinal:
+                  num(eff.after) >= target - 0.005 &&
+                  num(eff.before) < target - 0.005,
               };
             }
           }
@@ -503,7 +668,10 @@ export class FinancePortalService {
           installmentProgress = {
             invoiceAmount: num(sched?.registrationFee ?? 0),
             amountPaidToDate: num(sched?.registrationPaid ?? 0),
-            percent: regFee > 0 ? Math.min(100, Math.round((regPaid / regFee) * 100)) : 100,
+            percent:
+              regFee > 0
+                ? Math.min(100, Math.round((regPaid / regFee) * 100))
+                : 100,
           };
         } else if (primaryAlloc?.kind === 'TRANSPORT') {
           const transportFee = num(sched?.transportFee ?? 0);
@@ -511,7 +679,13 @@ export class FinancePortalService {
           installmentProgress = {
             invoiceAmount: transportFee,
             amountPaidToDate: transportPaid,
-            percent: transportFee > 0 ? Math.min(100, Math.round((transportPaid / transportFee) * 100)) : 100,
+            percent:
+              transportFee > 0
+                ? Math.min(
+                    100,
+                    Math.round((transportPaid / transportFee) * 100),
+                  )
+                : 100,
           };
         }
 
@@ -531,8 +705,12 @@ export class FinancePortalService {
           allocationKind: first ? lower(first.kind) : 'lump_sum',
           allocationTarget: targetLabel,
           installmentNo: first?.installmentNo ?? null,
-          installmentPaid: sched?.installments?.find((i: any) => i.no === first?.installmentNo)?.paid ?? 0,
-          installmentAmount: sched?.installments?.find((i: any) => i.no === first?.installmentNo)?.amount ?? 0,
+          installmentPaid:
+            sched?.installments?.find((i: any) => i.no === first?.installmentNo)
+              ?.paid ?? 0,
+          installmentAmount:
+            sched?.installments?.find((i: any) => i.no === first?.installmentNo)
+              ?.amount ?? 0,
           balance: sched?.balance ?? 0,
           progress: sched?.progress ?? 0,
           status: sched?.status ?? 'on_track',
@@ -550,7 +728,11 @@ export class FinancePortalService {
     });
   }
 
-  private allocationLabel(allocs: any[], totalFee?: number, priorPayments?: number): string {
+  private allocationLabel(
+    allocs: any[],
+    totalFee?: number,
+    priorPayments?: number,
+  ): string {
     if (!allocs?.length) return 'Lump-Sum';
 
     // Collect all kinds and installment numbers
@@ -567,8 +749,10 @@ export class FinancePortalService {
     // the balance outstanding before it; otherwise it is a partial lump-sum.
     // priorPayments includes this payment, so add it back to get the before-balance.
     if (kinds.has('LUMP_SUM') && kinds.size === 1) {
-      const beforeBalance = (totalFee ?? 0) - (priorPayments ?? 0) + totalAllocated;
-      if (totalAllocated >= beforeBalance - 0.005) return 'Lump-Sum (Full Year)';
+      const beforeBalance =
+        (totalFee ?? 0) - (priorPayments ?? 0) + totalAllocated;
+      if (totalAllocated >= beforeBalance - 0.005)
+        return 'Lump-Sum (Full Year)';
       return 'Lump-Sum (Partial)';
     }
 
@@ -586,7 +770,8 @@ export class FinancePortalService {
       }
 
       // Multiple installment numbers — check if this fully settles the student's balance
-      const outstanding = (totalFee ?? 0) - (priorPayments ?? 0) + totalAllocated;
+      const outstanding =
+        (totalFee ?? 0) - (priorPayments ?? 0) + totalAllocated;
       if (totalAllocated >= outstanding - 0.005) return 'Lump-Sum (Full Year)';
       return 'Multiple';
     }
@@ -596,7 +781,11 @@ export class FinancePortalService {
   }
 
   // Compute the full billing schedule + running status for a set of students.
-  private async buildSchedules(tx: any, tenantId: string, studentIds: string[]) {
+  private async buildSchedules(
+    tx: any,
+    tenantId: string,
+    studentIds: string[],
+  ) {
     const map = new Map<string, any>();
     if (!studentIds.length) return map;
 
@@ -606,21 +795,39 @@ export class FinancePortalService {
     });
 
     const links = await tx.studentFeeStructure.findMany({
-      where: { tenantId, studentId: { in: studentIds }, ...(year ? { academicYearId: year.id } : {}) },
+      where: {
+        tenantId,
+        studentId: { in: studentIds },
+        ...(year ? { academicYearId: year.id } : {}),
+      },
       include: {
-        feeStructure: { include: { installments: { orderBy: { installmentNo: 'asc' } } } },
+        feeStructure: {
+          include: { installments: { orderBy: { installmentNo: 'asc' } } },
+        },
         schoolClass: { select: { className: true } },
       },
     });
 
-    const linkByStudent = new Map<string, any>(links.map((l: any) => [l.studentId, l]));
+    const linkByStudent = new Map<string, any>(
+      links.map((l: any) => [l.studentId, l]),
+    );
 
     // className from enrollment (fallback to fee-structure class)
     const enrollments = await tx.studentEnrollment.findMany({
-      where: { tenantId, studentId: { in: studentIds }, status: 'ACTIVE', ...(year ? { academicYearId: year.id } : {}) },
+      where: {
+        tenantId,
+        studentId: { in: studentIds },
+        status: 'ACTIVE',
+        ...(year ? { academicYearId: year.id } : {}),
+      },
       include: { schoolClass: { select: { className: true } } },
     });
-    const classByStudent = new Map<string, string>(enrollments.map((e: any) => [e.studentId, e.schoolClass?.className ?? '']));
+    const classByStudent = new Map<string, string>(
+      enrollments.map((e: any) => [
+        e.studentId,
+        e.schoolClass?.className ?? '',
+      ]),
+    );
 
     // Students' level+grade, so an unassigned student can preview the fee
     // structure the school determined for their education level (proposed,
@@ -628,33 +835,45 @@ export class FinancePortalService {
     // save time).
     let students: any[] = [];
     try {
-      students = (await tx.student?.findMany?.({
-        where: { tenantId, id: { in: studentIds } },
-        select: { id: true, educationLevel: true, grade: true },
-      })) ?? [];
+      students =
+        (await tx.student?.findMany?.({
+          where: { tenantId, id: { in: studentIds } },
+          select: { id: true, educationLevel: true, grade: true },
+        })) ?? [];
     } catch {
       students = [];
     }
-    const studentById = new Map<string, any>((students ?? []).map((s: any) => [s.id, s]));
+    const studentById = new Map<string, any>(
+      (students ?? []).map((s: any) => [s.id, s]),
+    );
 
     const allocs = await tx.paymentAllocation.findMany({
-      where: { tenantId, studentFeeStructureId: { in: links.map((l: any) => l.id) } },
+      where: {
+        tenantId,
+        studentFeeStructureId: { in: links.map((l: any) => l.id) },
+      },
       include: { payment: { select: { status: true } } },
     });
     const allocsByLink = new Map<string, any[]>();
     for (const a of allocs) {
-      if (!allocsByLink.has(a.studentFeeStructureId)) allocsByLink.set(a.studentFeeStructureId, []);
+      if (!allocsByLink.has(a.studentFeeStructureId))
+        allocsByLink.set(a.studentFeeStructureId, []);
       allocsByLink.get(a.studentFeeStructureId)!.push(a);
     }
 
     // Payment-time discounts narrow the same targets cash does. Discounts are
     // price reductions, not cash: they never un-apply (no REFUNDED coupling).
-    const discountRows: any[] = (await tx.discountApplication?.findMany?.({
-      where: { tenantId, studentFeeStructureId: { in: links.map((l: any) => l.id) } },
-    })) ?? [];
+    const discountRows: any[] =
+      (await tx.discountApplication?.findMany?.({
+        where: {
+          tenantId,
+          studentFeeStructureId: { in: links.map((l: any) => l.id) },
+        },
+      })) ?? [];
     const discountsByLink = new Map<string, any[]>();
     for (const d of discountRows) {
-      if (!discountsByLink.has(d.studentFeeStructureId)) discountsByLink.set(d.studentFeeStructureId, []);
+      if (!discountsByLink.has(d.studentFeeStructureId))
+        discountsByLink.set(d.studentFeeStructureId, []);
       discountsByLink.get(d.studentFeeStructureId)!.push(d);
     }
 
@@ -667,7 +886,12 @@ export class FinancePortalService {
         // installments 1..n and an amount instead of dead-ending.
         const pupil = studentById.get(sid);
         if (pupil && year) {
-          const structure = await this.resolveStructureForStudent(tx, tenantId, pupil, year.id).catch((e: unknown) => {
+          const structure = await this.resolveStructureForStudent(
+            tx,
+            tenantId,
+            pupil,
+            year.id,
+          ).catch((e: unknown) => {
             this.logger.warn(
               {
                 event: 'fee_structure_resolution_failed',
@@ -685,20 +909,25 @@ export class FinancePortalService {
             const regFee = num(structure.registrationFee);
             const tuition = num(structure.tuitionFee);
             const totalFee = tuition + regFee;
-            const installments = (structure.installments ?? []).map((fi: any) => {
-              const due = new Date(fi.dueDate);
-              const overdue = now > due && num(fi.amount) > 0.005;
-              return {
-                no: fi.installmentNo,
-                amount: num(fi.amount),
-                dueDate: due.toISOString(),
-                paid: 0,
-                complete: false,
-                overdue,
-                daysLate: overdue ? Math.floor((now.getTime() - due.getTime()) / 86400000) : 0,
-              };
-            });
-            const currentTarget = installments.find((i: any) => !i.complete) ?? null;
+            const installments = (structure.installments ?? []).map(
+              (fi: any) => {
+                const due = new Date(fi.dueDate);
+                const overdue = now > due && num(fi.amount) > 0.005;
+                return {
+                  no: fi.installmentNo,
+                  amount: num(fi.amount),
+                  dueDate: due.toISOString(),
+                  paid: 0,
+                  complete: false,
+                  overdue,
+                  daysLate: overdue
+                    ? Math.floor((now.getTime() - due.getTime()) / 86400000)
+                    : 0,
+                };
+              },
+            );
+            const currentTarget =
+              installments.find((i: any) => !i.complete) ?? null;
             const anyOverdue = installments.find((i: any) => i.overdue) ?? null;
             map.set(sid, {
               assigned: true,
@@ -726,12 +955,25 @@ export class FinancePortalService {
           }
         }
         map.set(sid, {
-          assigned: false, className: classByStudent.get(sid) ?? '',
-          studentFeeStructureId: null, feeStructureId: null,
-          totalFee: 0, registrationFee: 0, tuitionFee: 0, transportFee: 0, transportPaid: 0, totalPaid: 0,
-          registrationPaid: 0, lumpPaid: 0, balance: 0,
-          progress: 100, status: 'on_track', daysLate: 0, frequency: '',
-          installments: [], currentTarget: null,
+          assigned: false,
+          className: classByStudent.get(sid) ?? '',
+          studentFeeStructureId: null,
+          feeStructureId: null,
+          totalFee: 0,
+          registrationFee: 0,
+          tuitionFee: 0,
+          transportFee: 0,
+          transportPaid: 0,
+          totalPaid: 0,
+          registrationPaid: 0,
+          lumpPaid: 0,
+          balance: 0,
+          progress: 100,
+          status: 'on_track',
+          daysLate: 0,
+          frequency: '',
+          installments: [],
+          currentTarget: null,
         });
         continue;
       }
@@ -744,7 +986,9 @@ export class FinancePortalService {
       const totalFee = (num(link.totalFee) || tuition + regFee) + transportFee;
 
       const mine = allocsByLink.get(link.id) ?? [];
-      const countable = mine.filter((a: any) => a.payment?.status !== 'REFUNDED');
+      const countable = mine.filter(
+        (a: any) => a.payment?.status !== 'REFUNDED',
+      );
 
       const appliedDiscounts = discountsByLink.get(link.id) ?? [];
       const discountedByNo = new Map<number, number>();
@@ -752,26 +996,37 @@ export class FinancePortalService {
       for (const d of appliedDiscounts) {
         if (d.targetKind === 'REGISTRATION') regDiscounted += num(d.amount);
         else if (d.targetKind === 'INSTALLMENT' && d.installmentNo != null) {
-          discountedByNo.set(d.installmentNo, (discountedByNo.get(d.installmentNo) ?? 0) + num(d.amount));
+          discountedByNo.set(
+            d.installmentNo,
+            (discountedByNo.get(d.installmentNo) ?? 0) + num(d.amount),
+          );
         }
       }
 
-      const regPaid = countable.filter((a: any) => a.kind === 'REGISTRATION')
+      const regPaid = countable
+        .filter((a: any) => a.kind === 'REGISTRATION')
         .reduce((s: number, a: any) => s + num(a.amount), 0);
-      const lumpPaid = countable.filter((a: any) => a.kind === 'LUMP_SUM')
+      const lumpPaid = countable
+        .filter((a: any) => a.kind === 'LUMP_SUM')
         .reduce((s: number, a: any) => s + num(a.amount), 0);
-      const transportPaid = countable.filter((a: any) => a.kind === 'TRANSPORT')
+      const transportPaid = countable
+        .filter((a: any) => a.kind === 'TRANSPORT')
         .reduce((s: number, a: any) => s + num(a.amount), 0);
 
       const installments = (structure.installments ?? []).map((fi: any) => {
         const paid = countable
-          .filter((a: any) => a.kind === 'INSTALLMENT' && a.installmentNo === fi.installmentNo)
+          .filter(
+            (a: any) =>
+              a.kind === 'INSTALLMENT' && a.installmentNo === fi.installmentNo,
+          )
           .reduce((s: number, a: any) => s + num(a.amount), 0);
         const discounted = discountedByNo.get(fi.installmentNo) ?? 0;
         const settled = paid + discounted;
         const due = new Date(fi.dueDate);
         const overdue = now > due && settled < num(fi.amount) - 0.005;
-        const daysLate = overdue ? Math.floor((now.getTime() - due.getTime()) / 86400000) : 0;
+        const daysLate = overdue
+          ? Math.floor((now.getTime() - due.getTime()) / 86400000)
+          : 0;
         return {
           no: fi.installmentNo,
           amount: num(fi.amount),
@@ -788,7 +1043,10 @@ export class FinancePortalService {
       // creation order so every payment knows the balance before it, what it
       // contributed, and the balance after it. Keyed `${paymentId}:${installmentNo}`.
       // REFUNDED payments are excluded via `countable`, matching `paid` above.
-      const effects = new Map<string, { before: number; contributed: number; after: number }>();
+      const effects = new Map<
+        string,
+        { before: number; contributed: number; after: number }
+      >();
       {
         const byNo = new Map<number, any[]>();
         for (const a of countable) {
@@ -797,7 +1055,10 @@ export class FinancePortalService {
           byNo.get(a.installmentNo)!.push(a);
         }
         for (const [, list] of byNo) {
-          list.sort((x: any, y: any) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime());
+          list.sort(
+            (x: any, y: any) =>
+              new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime(),
+          );
           let running = 0;
           for (const a of list) {
             const key = `${a.paymentId}:${a.installmentNo}`;
@@ -810,9 +1071,16 @@ export class FinancePortalService {
         }
       }
 
-      const installmentPaidTotal = installments.reduce((s: number, i: any) => s + i.paid, 0);
-      const installmentDiscountedTotal = installments.reduce((s: number, i: any) => s + (i.discounted ?? 0), 0);
-      const totalPaid = regPaid + lumpPaid + installmentPaidTotal + transportPaid;
+      const installmentPaidTotal = installments.reduce(
+        (s: number, i: any) => s + i.paid,
+        0,
+      );
+      const installmentDiscountedTotal = installments.reduce(
+        (s: number, i: any) => s + (i.discounted ?? 0),
+        0,
+      );
+      const totalPaid =
+        regPaid + lumpPaid + installmentPaidTotal + transportPaid;
       const totalDiscounted = regDiscounted + installmentDiscountedTotal;
       const balance = Math.max(0, totalFee - totalPaid - totalDiscounted);
 
@@ -831,7 +1099,10 @@ export class FinancePortalService {
       }
 
       const settled = totalPaid + totalDiscounted;
-      const progress = totalFee > 0 ? Math.min(100, Math.round((settled / totalFee) * 100)) : 100;
+      const progress =
+        totalFee > 0
+          ? Math.min(100, Math.round((settled / totalFee) * 100))
+          : 100;
 
       map.set(sid, {
         assigned: true,
@@ -865,10 +1136,18 @@ export class FinancePortalService {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const student = await tx.student.findFirst({
         where: { id: studentId, tenantId },
-        select: { id: true, firstName: true, lastName: true, educationLevel: true, grade: true },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          educationLevel: true,
+          grade: true,
+        },
       });
       if (!student) throw new NotFoundException('Student not found');
-      const sched = (await this.buildSchedules(tx, tenantId, [studentId])).get(studentId);
+      const sched = (await this.buildSchedules(tx, tenantId, [studentId])).get(
+        studentId,
+      );
       return {
         studentId: student.id,
         studentName: this.fullName(student),
@@ -888,8 +1167,13 @@ export class FinancePortalService {
       const student = await tx.student.findFirst({
         where: { id: studentId, tenantId },
         select: {
-          id: true, firstName: true, lastName: true, roleNumber: true,
-          educationLevel: true, grade: true, phone: true,
+          id: true,
+          firstName: true,
+          lastName: true,
+          roleNumber: true,
+          educationLevel: true,
+          grade: true,
+          phone: true,
         },
       });
       if (!student) throw new NotFoundException('Student not found');
@@ -897,9 +1181,15 @@ export class FinancePortalService {
       const [guardianLinks, sched] = await Promise.all([
         tx.studentGuardian.findMany({
           where: { tenantId, studentId },
-          include: { guardian: { select: { firstName: true, lastName: true, phone: true } } },
+          include: {
+            guardian: {
+              select: { firstName: true, lastName: true, phone: true },
+            },
+          },
         }),
-        this.buildSchedules(tx, tenantId, [studentId]).then((m) => m.get(studentId)),
+        this.buildSchedules(tx, tenantId, [studentId]).then((m) =>
+          m.get(studentId),
+        ),
       ]);
 
       const guardians = (guardianLinks as any[])
@@ -937,10 +1227,12 @@ export class FinancePortalService {
         }),
       ]);
       const currency = (link as any)?.currencyCode ?? 'SDG';
-      profile.className = (link as any)?.schoolClass?.className ?? sched?.className ?? '';
-      const discountRows: any[] = (await tx.discountApplication?.findMany?.({
-        where: { tenantId, studentId },
-      })) ?? [];
+      profile.className =
+        (link as any)?.schoolClass?.className ?? sched?.className ?? '';
+      const discountRows: any[] =
+        (await tx.discountApplication?.findMany?.({
+          where: { tenantId, studentId },
+        })) ?? [];
       const currentDiscounts = discountRows.filter(
         (d) => d.studentFeeStructureId === (link as any)?.id,
       );
@@ -984,12 +1276,23 @@ export class FinancePortalService {
         rows: feeRows,
         total: round2(num(sched?.totalFee)),
         totalDiscount: round2(num(sched?.totalDiscounted ?? 0)),
-        netTotal: round2(num(sched?.totalFee) - num(sched?.totalDiscounted ?? 0)),
+        netTotal: round2(
+          num(sched?.totalFee) - num(sched?.totalDiscounted ?? 0),
+        ),
       };
 
       const installments = (sched?.installments ?? []).map((i: any) => {
-        const remaining = Math.max(0, round2(num(i.amount) - num(i.paid) - num(i.discounted)));
-        const status = i.complete ? 'PAID' : i.overdue ? 'OVERDUE' : num(i.paid) > 0 ? 'PARTIAL' : 'PENDING';
+        const remaining = Math.max(
+          0,
+          round2(num(i.amount) - num(i.paid) - num(i.discounted)),
+        );
+        const status = i.complete
+          ? 'PAID'
+          : i.overdue
+            ? 'OVERDUE'
+            : num(i.paid) > 0
+              ? 'PARTIAL'
+              : 'PENDING';
         return {
           no: i.no,
           name: `Installment ${i.no}`,
@@ -1006,13 +1309,19 @@ export class FinancePortalService {
       const [payments, lifetimeAllocs] = await Promise.all([
         tx.payment.findMany({
           where: { tenantId, studentId },
-          include: { allocations: { select: { kind: true, installmentNo: true, amount: true } } },
+          include: {
+            allocations: {
+              select: { kind: true, installmentNo: true, amount: true },
+            },
+          },
           orderBy: { paidAt: 'desc' },
         }),
         tx.paymentAllocation.findMany({
           where: {
             tenantId,
-            studentFeeStructureId: { in: (lifetimeLinks as any[]).map((l) => l.id) },
+            studentFeeStructureId: {
+              in: (lifetimeLinks as any[]).map((l) => l.id),
+            },
           },
           include: { payment: { select: { status: true } } },
         }),
@@ -1020,7 +1329,13 @@ export class FinancePortalService {
       const paymentRows = (payments as any[]).map((p) => {
         const allocs = p.allocations ?? [];
         const targets = allocs.map((a: any) =>
-          a.kind === 'REGISTRATION' ? 'Registration' : a.kind === 'LUMP_SUM' ? 'Lump sum' : a.kind === 'TRANSPORT' ? 'Transport' : `Installment ${a.installmentNo ?? ''}`.trim(),
+          a.kind === 'REGISTRATION'
+            ? 'Registration'
+            : a.kind === 'LUMP_SUM'
+              ? 'Lump sum'
+              : a.kind === 'TRANSPORT'
+                ? 'Transport'
+                : `Installment ${a.installmentNo ?? ''}`.trim(),
         );
         const target = [...new Set(targets)].join(', ') || 'Lump sum';
         return {
@@ -1040,7 +1355,10 @@ export class FinancePortalService {
         (sum, row) => sum + num(row.totalFee) + num(row.transportFee),
         0,
       );
-      const lifetimeDiscount = discountRows.reduce((sum, row) => sum + num(row.amount), 0);
+      const lifetimeDiscount = discountRows.reduce(
+        (sum, row) => sum + num(row.amount),
+        0,
+      );
       const assigned = (lifetimeLinks as any[]).length
         ? Math.max(0, round2(lifetimeBilled - lifetimeDiscount))
         : fee.netTotal;
@@ -1050,7 +1368,12 @@ export class FinancePortalService {
           .reduce((sum, allocation) => sum + num(allocation.amount), 0),
       );
       const balance = Math.max(0, round2(assigned - paid));
-      const status = balance <= 0.005 ? 'FULLY_PAID' : sched?.status === 'overdue' ? 'OVERDUE' : 'PARTIALLY_PAID';
+      const status =
+        balance <= 0.005
+          ? 'FULLY_PAID'
+          : sched?.status === 'overdue'
+            ? 'OVERDUE'
+            : 'PARTIALLY_PAID';
 
       fee.templateName = (link as any)?.feeStructure?.name ?? '';
 
@@ -1065,20 +1388,31 @@ export class FinancePortalService {
   }
 
   // POST /fees/assign-class — link every active student in a class to a fee structure.
-  async assignFeeStructureToClass(tenantId: string, dto: { feeStructureId: string; classId: string }) {
+  async assignFeeStructureToClass(
+    tenantId: string,
+    dto: { feeStructureId: string; classId: string },
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const structure = await tx.feeStructure.findFirst({
         where: { id: dto.feeStructureId, tenantId },
         include: { installments: { orderBy: { installmentNo: 'asc' } } },
       });
       if (!structure) throw new NotFoundException('Fee structure not found');
-      const schoolClass = await tx.schoolClass.findFirst({ where: { id: dto.classId, tenantId } });
+      const schoolClass = await tx.schoolClass.findFirst({
+        where: { id: dto.classId, tenantId },
+      });
       if (!schoolClass) throw new NotFoundException('Class not found');
       const year = await this.latestAcademicYear(tx, tenantId);
       const enrollments = await tx.studentEnrollment.findMany({
-        where: { tenantId, classId: dto.classId, academicYearId: year.id, status: 'ACTIVE' },
+        where: {
+          tenantId,
+          classId: dto.classId,
+          academicYearId: year.id,
+          status: 'ACTIVE',
+        },
       });
-      const totalFee = num(structure.tuitionFee) + num(structure.registrationFee);
+      const totalFee =
+        num(structure.tuitionFee) + num(structure.registrationFee);
       let assigned = 0;
       for (const e of enrollments) {
         const existing = await tx.studentFeeStructure.findFirst({
@@ -1094,7 +1428,10 @@ export class FinancePortalService {
           currencyCode: structure.currencyCode,
         };
         if (existing) {
-          await tx.studentFeeStructure.update({ where: { id: existing.id }, data });
+          await tx.studentFeeStructure.update({
+            where: { id: existing.id },
+            data,
+          });
         } else {
           await tx.studentFeeStructure.create({ data });
         }
@@ -1105,9 +1442,14 @@ export class FinancePortalService {
   }
 
   // POST /fees/assign — link a student to a fee structure (explicit assignment).
-  async assignFeeStructure(tenantId: string, dto: { studentId: string; feeStructureId: string; classId?: string }) {
+  async assignFeeStructure(
+    tenantId: string,
+    dto: { studentId: string; feeStructureId: string; classId?: string },
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: dto.studentId, tenantId } });
+      const student = await tx.student.findFirst({
+        where: { id: dto.studentId, tenantId },
+      });
       if (!student) throw new NotFoundException('Student not found');
       const structure = await tx.feeStructure.findFirst({
         where: { id: dto.feeStructureId, tenantId },
@@ -1116,7 +1458,8 @@ export class FinancePortalService {
       if (!structure) throw new NotFoundException('Fee structure not found');
       const year = await this.latestAcademicYear(tx, tenantId);
 
-      const totalFee = num(structure.tuitionFee) + num(structure.registrationFee);
+      const totalFee =
+        num(structure.tuitionFee) + num(structure.registrationFee);
       const existing = await tx.studentFeeStructure.findFirst({
         where: { tenantId, academicYearId: year.id, studentId: student.id },
       });
@@ -1130,9 +1473,17 @@ export class FinancePortalService {
         currencyCode: structure.currencyCode,
       };
       const link = existing
-        ? await tx.studentFeeStructure.update({ where: { id: existing.id }, data })
+        ? await tx.studentFeeStructure.update({
+            where: { id: existing.id },
+            data,
+          })
         : await tx.studentFeeStructure.create({ data });
-      return { id: link.id, studentId: student.id, feeStructureId: structure.id, totalFee };
+      return {
+        id: link.id,
+        studentId: student.id,
+        feeStructureId: structure.id,
+        totalFee,
+      };
     });
   }
 
@@ -1140,14 +1491,23 @@ export class FinancePortalService {
   // student's billing link. Reuses resolveStudentLink so a student without a
   // link gets the school-determined structure created — one annual link, no
   // second billing row.
-  async setStudentTransportFee(tenantId: string, studentId: string, amount: number) {
+  async setStudentTransportFee(
+    tenantId: string,
+    studentId: string,
+    amount: number,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const amt = Number(amount);
       if (!(Number.isFinite(amt) && amt >= 0)) {
-        throw new BadRequestException('Transport fee must be a non-negative number');
+        throw new BadRequestException(
+          'Transport fee must be a non-negative number',
+        );
       }
       const { link } = await this.resolveStudentLink(tx, tenantId, studentId);
-      await tx.studentFeeStructure.update({ where: { id: link.id }, data: { transportFee: round2(amt) } });
+      await tx.studentFeeStructure.update({
+        where: { id: link.id },
+        data: { transportFee: round2(amt) },
+      });
       return { studentId, transportFee: round2(amt) };
     });
   }
@@ -1161,21 +1521,31 @@ export class FinancePortalService {
         const sched: any = schedules.get(sid);
         const transportFee = num(sched?.transportFee ?? 0);
         const transportPaid = num(sched?.transportPaid ?? 0);
-        const status = transportFee <= 0.005
-          ? 'NOT_BILLED'
-          : transportPaid >= transportFee - 0.005 ? 'PAID'
-          : transportPaid > 0.005 ? 'PARTIAL'
-          : 'PENDING';
+        const status =
+          transportFee <= 0.005
+            ? 'NOT_BILLED'
+            : transportPaid >= transportFee - 0.005
+              ? 'PAID'
+              : transportPaid > 0.005
+                ? 'PARTIAL'
+                : 'PENDING';
         return { studentId: sid, transportFee, transportPaid, status };
       });
     });
     return rows;
   }
 
-  private methodToEnum(m: string): 'CASH' | 'BANKAK' | 'FAWRY' | 'OKASH' | 'AL_MASHRIQ' {
+  private methodToEnum(
+    m: string,
+  ): 'CASH' | 'BANKAK' | 'FAWRY' | 'OKASH' | 'AL_MASHRIQ' {
     const map: Record<string, any> = {
-      cash: 'CASH', bankak: 'BANKAK', fawry: 'FAWRY',
-      okash: 'OKASH', al_mashriq: 'AL_MASHRIQ', 'al mashriq': 'AL_MASHRIQ', almashriq: 'AL_MASHRIQ',
+      cash: 'CASH',
+      bankak: 'BANKAK',
+      fawry: 'FAWRY',
+      okash: 'OKASH',
+      al_mashriq: 'AL_MASHRIQ',
+      'al mashriq': 'AL_MASHRIQ',
+      almashriq: 'AL_MASHRIQ',
     };
     return map[lower(m)] ?? 'CASH';
   }
@@ -1183,24 +1553,40 @@ export class FinancePortalService {
   // Resolve the student + their fee-structure link, auto-assigning (best-match)
   // when none exists so a payment is never orphaned. Shared by recordPayment
   // and recordPaymentAllOutstanding.
-  private async resolveStudentLink(tx: any, tenantId: string, studentId: string) {
-    const student = await tx.student.findFirst({ where: { id: studentId, tenantId } });
+  private async resolveStudentLink(
+    tx: any,
+    tenantId: string,
+    studentId: string,
+  ) {
+    const student = await tx.student.findFirst({
+      where: { id: studentId, tenantId },
+    });
     if (!student) throw new NotFoundException('Student not found');
     const year = await this.latestAcademicYear(tx, tenantId);
 
     let link = await tx.studentFeeStructure.findFirst({
       where: { tenantId, academicYearId: year.id, studentId: student.id },
-      include: { feeStructure: { include: { installments: { orderBy: { installmentNo: 'asc' } } } } },
+      include: {
+        feeStructure: {
+          include: { installments: { orderBy: { installmentNo: 'asc' } } },
+        },
+      },
     });
 
     if (!link) {
-      const structure = await this.resolveStructureForStudent(tx, tenantId, student, year.id);
+      const structure = await this.resolveStructureForStudent(
+        tx,
+        tenantId,
+        student,
+        year.id,
+      );
       if (!structure) {
         throw new BadRequestException(
           'No matching fee structure for this student. Assign one first via /fees/assign.',
         );
       }
-      const totalFee = num(structure.tuitionFee) + num(structure.registrationFee);
+      const totalFee =
+        num(structure.tuitionFee) + num(structure.registrationFee);
       link = await tx.studentFeeStructure.create({
         data: {
           tenantId,
@@ -1210,7 +1596,11 @@ export class FinancePortalService {
           totalFee,
           currencyCode: structure.currencyCode,
         },
-        include: { feeStructure: { include: { installments: { orderBy: { installmentNo: 'asc' } } } } },
+        include: {
+          feeStructure: {
+            include: { installments: { orderBy: { installmentNo: 'asc' } } },
+          },
+        },
       });
     }
     return { student, year, link, structure: link.feeStructure };
@@ -1230,7 +1620,12 @@ export class FinancePortalService {
     structure: any,
     discountIds: string[] | undefined,
   ) {
-    const empty = { applications: [], totalDiscount: 0, targets: [] as any[], eligById: new Map<string, any>() };
+    const empty = {
+      applications: [],
+      totalDiscount: 0,
+      targets: [] as any[],
+      eligById: new Map<string, any>(),
+    };
     if (!discountIds?.length) return empty;
 
     const rows: any[] = await tx.discountEligibility.findMany({
@@ -1242,15 +1637,18 @@ export class FinancePortalService {
       throw new BadRequestException('Unknown or stale discount selection');
     }
 
-    const totalFee = num(link.totalFee) || num(structure.tuitionFee) + num(structure.registrationFee);
+    const totalFee =
+      num(link.totalFee) ||
+      num(structure.tuitionFee) + num(structure.registrationFee);
 
     const allocs: any[] = await tx.paymentAllocation.findMany({
       where: { tenantId, studentFeeStructureId: link.id },
       include: { payment: { select: { status: true } } },
     });
-    const priorDiscounts: any[] = (await tx.discountApplication?.findMany?.({
-      where: { tenantId, studentFeeStructureId: link.id },
-    })) ?? [];
+    const priorDiscounts: any[] =
+      (await tx.discountApplication?.findMany?.({
+        where: { tenantId, studentFeeStructureId: link.id },
+      })) ?? [];
 
     const paidByNo = new Map<number, number>();
     let regPaid = 0;
@@ -1258,7 +1656,10 @@ export class FinancePortalService {
       if (a.payment?.status === 'REFUNDED') continue;
       if (a.kind === 'REGISTRATION') regPaid += num(a.amount);
       else if (a.kind === 'INSTALLMENT' && a.installmentNo != null) {
-        paidByNo.set(a.installmentNo, (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount));
+        paidByNo.set(
+          a.installmentNo,
+          (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount),
+        );
       }
     }
     const discountedByNo = new Map<number, number>();
@@ -1266,16 +1667,27 @@ export class FinancePortalService {
     for (const d of priorDiscounts) {
       if (d.targetKind === 'REGISTRATION') regDiscounted += num(d.amount);
       else if (d.targetKind === 'INSTALLMENT' && d.installmentNo != null) {
-        discountedByNo.set(d.installmentNo, (discountedByNo.get(d.installmentNo) ?? 0) + num(d.amount));
+        discountedByNo.set(
+          d.installmentNo,
+          (discountedByNo.get(d.installmentNo) ?? 0) + num(d.amount),
+        );
       }
     }
 
     const targets: any[] = [];
     const regFee = num(structure.registrationFee);
     if (regFee > 0) {
-      targets.push({ kind: 'REGISTRATION', installmentNo: null, total: regFee, paid: regPaid, discounted: regDiscounted, discountApplied: 0 });
+      targets.push({
+        kind: 'REGISTRATION',
+        installmentNo: null,
+        total: regFee,
+        paid: regPaid,
+        discounted: regDiscounted,
+        discountApplied: 0,
+      });
     }
-    for (const fi of (structure.installments ?? []).slice()
+    for (const fi of (structure.installments ?? [])
+      .slice()
       .sort((a: any, b: any) => a.installmentNo - b.installmentNo)) {
       targets.push({
         kind: 'INSTALLMENT',
@@ -1288,21 +1700,31 @@ export class FinancePortalService {
     }
 
     const now = new Date();
-    const byId = new Map<string, any>((rows ?? []).map((r: any) => [String(r.id), r]));
+    const byId = new Map<string, any>(
+      (rows ?? []).map((r: any) => [String(r.id), r]),
+    );
     const applications: any[] = [];
     for (const id of discountIds) {
       const r = byId.get(String(id));
       if (r.expiresAt && new Date(r.expiresAt) <= now) {
         throw new BadRequestException(`Discount "${r.label}" has expired`);
       }
-      const base = r.valueType === 'PERCENTAGE' ? round2((totalFee * num(r.value)) / 100) : num(r.value);
+      const base =
+        r.valueType === 'PERCENTAGE'
+          ? round2((totalFee * num(r.value)) / 100)
+          : num(r.value);
       let remaining = round2(base - num(r.appliedAmount));
       if (remaining <= 0.005) {
-        throw new BadRequestException(`Discount "${r.label}" is already fully applied`);
+        throw new BadRequestException(
+          `Discount "${r.label}" is already fully applied`,
+        );
       }
       for (const t of targets) {
         if (remaining <= 0.005) break;
-        const capacity = Math.max(0, round2(t.total - t.paid - t.discounted - t.discountApplied));
+        const capacity = Math.max(
+          0,
+          round2(t.total - t.paid - t.discounted - t.discountApplied),
+        );
         if (capacity <= 0.005) continue;
         const take = round2(Math.min(remaining, capacity));
         t.discountApplied = round2(t.discountApplied + take);
@@ -1316,7 +1738,9 @@ export class FinancePortalService {
         });
       }
     }
-    const totalDiscount = round2(applications.reduce((s, a) => s + a.amount, 0));
+    const totalDiscount = round2(
+      applications.reduce((s, a) => s + a.amount, 0),
+    );
     return { applications, totalDiscount, targets, eligById: byId };
   }
 
@@ -1342,7 +1766,10 @@ export class FinancePortalService {
           amount: a.amount,
         },
       });
-      bumped.set(a.eligibilityId, round2((bumped.get(a.eligibilityId) ?? 0) + a.amount));
+      bumped.set(
+        a.eligibilityId,
+        round2((bumped.get(a.eligibilityId) ?? 0) + a.amount),
+      );
     }
     for (const [eligibilityId, amount] of bumped) {
       const current = plan.eligById.get(String(eligibilityId));
@@ -1357,37 +1784,62 @@ export class FinancePortalService {
   }
 
   // POST /finance/payments — record a payment with explicit allocations.
-  async recordPayment(tenantId: string, dto: {
-    studentId: string;
-    allocations: { installmentNo?: number | null; kind: string; amount: number }[];
-    method: string;
-    transactionId?: string;
-    notes?: string;
-    discountIds?: string[];
-  }) {
+  async recordPayment(
+    tenantId: string,
+    dto: {
+      studentId: string;
+      allocations: {
+        installmentNo?: number | null;
+        kind: string;
+        amount: number;
+      }[];
+      method: string;
+      transactionId?: string;
+      notes?: string;
+      discountIds?: string[];
+    },
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const { student, link, structure } = await this.resolveStudentLink(tx, tenantId, dto.studentId);
+      const { student, link, structure } = await this.resolveStudentLink(
+        tx,
+        tenantId,
+        dto.studentId,
+      );
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
       const currencyCode = (tenant as any)?.currencyCode ?? 'SDG';
 
       // Validate allocations server-side. Never trust client totals.
-      const validInstallmentNos = new Set((structure.installments ?? []).map((i: any) => i.installmentNo));
+      const validInstallmentNos = new Set(
+        (structure.installments ?? []).map((i: any) => i.installmentNo),
+      );
       let totalAmount = 0;
-      const normalized: { installmentNo: number | null; kind: any; amount: number }[] = [];
+      const normalized: {
+        installmentNo: number | null;
+        kind: any;
+        amount: number;
+      }[] = [];
       for (const a of dto.allocations ?? []) {
         const amt = Number(a.amount);
-        if (!(amt > 0)) throw new BadRequestException('Allocation amounts must be positive');
+        if (!(amt > 0))
+          throw new BadRequestException('Allocation amounts must be positive');
         const kindRaw = lower(a.kind);
         let kind: 'INSTALLMENT' | 'REGISTRATION' | 'LUMP_SUM' | 'TRANSPORT';
         if (kindRaw === 'registration') kind = 'REGISTRATION';
-        else if (kindRaw === 'lump_sum' || kindRaw === 'lump-sum' || kindRaw === 'lumpsum') kind = 'LUMP_SUM';
+        else if (
+          kindRaw === 'lump_sum' ||
+          kindRaw === 'lump-sum' ||
+          kindRaw === 'lumpsum'
+        )
+          kind = 'LUMP_SUM';
         else if (kindRaw === 'transport') kind = 'TRANSPORT';
         else kind = 'INSTALLMENT';
 
         if (kind === 'INSTALLMENT') {
           const no = Number(a.installmentNo);
           if (!validInstallmentNos.has(no)) {
-            throw new BadRequestException(`Invalid installment number ${a.installmentNo}`);
+            throw new BadRequestException(
+              `Invalid installment number ${a.installmentNo}`,
+            );
           }
           normalized.push({ installmentNo: no, kind, amount: amt });
         } else {
@@ -1395,16 +1847,24 @@ export class FinancePortalService {
         }
         totalAmount += amt;
       }
-      if (!(totalAmount > 0)) throw new BadRequestException('Payment amount must be positive');
+      if (!(totalAmount > 0))
+        throw new BadRequestException('Payment amount must be positive');
 
       // Payment-time discounts: selected eligibilities consume target
       // capacity before the payment does (earliest targets first). Planned
       // before validation so the guard below sees the reduced capacity.
       const discountPlan = await this.planDiscountApplications(
-        tx, tenantId, student.id, link, structure, dto.discountIds,
+        tx,
+        tenantId,
+        student.id,
+        link,
+        structure,
+        dto.discountIds,
       );
       const targetByNo = new Map<number, any>(
-        (discountPlan.targets ?? []).map((t: any) => [t.installmentNo, t] as [number, any]),
+        (discountPlan.targets ?? []).map(
+          (t: any) => [t.installmentNo, t] as [number, any],
+        ),
       );
 
       // Task 4: reject INSTALLMENT allocations that exceed the installment's
@@ -1415,7 +1875,11 @@ export class FinancePortalService {
       // the link's transportFee with the same paid/narrowed-remainder rule.
       {
         const existing = await tx.paymentAllocation.findMany({
-          where: { tenantId, studentFeeStructureId: link.id, kind: { in: ['INSTALLMENT', 'TRANSPORT'] } },
+          where: {
+            tenantId,
+            studentFeeStructureId: link.id,
+            kind: { in: ['INSTALLMENT', 'TRANSPORT'] },
+          },
           include: { payment: { select: { status: true } } },
         });
         const paidByNo = new Map<number, number>();
@@ -1426,13 +1890,19 @@ export class FinancePortalService {
             transportPaid += num(a.amount);
           }
           if (a.installmentNo == null) continue;
-          paidByNo.set(a.installmentNo, (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount));
+          paidByNo.set(
+            a.installmentNo,
+            (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount),
+          );
         }
         const requestedTransport = normalized
           .filter((n) => n.kind === 'TRANSPORT')
           .reduce((s, n) => s + n.amount, 0);
         if (requestedTransport > 0.005) {
-          const transportOutstanding = Math.max(0, round2(num(link.transportFee) - transportPaid));
+          const transportOutstanding = Math.max(
+            0,
+            round2(num(link.transportFee) - transportPaid),
+          );
           if (requestedTransport > transportOutstanding + 0.005) {
             throw new BadRequestException(
               `Payment of ${requestedTransport} exceeds the outstanding ${transportOutstanding} for transport`,
@@ -1442,12 +1912,26 @@ export class FinancePortalService {
         const requestedByNo = new Map<number, number>();
         for (const n of normalized) {
           if (n.kind !== 'INSTALLMENT' || n.installmentNo == null) continue;
-          const fi = (structure.installments ?? []).find((i: any) => i.installmentNo === n.installmentNo);
+          const fi = (structure.installments ?? []).find(
+            (i: any) => i.installmentNo === n.installmentNo,
+          );
           const planned = targetByNo.get(n.installmentNo);
           const outstanding = planned
-            ? Math.max(0, round2(planned.total - planned.paid - planned.discounted - planned.discountApplied))
-            : Math.max(0, num(fi?.amount) - (paidByNo.get(n.installmentNo) ?? 0));
-          const requested = (requestedByNo.get(n.installmentNo) ?? 0) + n.amount;
+            ? Math.max(
+                0,
+                round2(
+                  planned.total -
+                    planned.paid -
+                    planned.discounted -
+                    planned.discountApplied,
+                ),
+              )
+            : Math.max(
+                0,
+                num(fi?.amount) - (paidByNo.get(n.installmentNo) ?? 0),
+              );
+          const requested =
+            (requestedByNo.get(n.installmentNo) ?? 0) + n.amount;
           requestedByNo.set(n.installmentNo, requested);
           if (requested > outstanding + 0.005) {
             throw new BadRequestException(
@@ -1459,7 +1943,9 @@ export class FinancePortalService {
 
       // Match feeInstallmentId for INSTALLMENT allocations.
       const fiByNo = new Map<number, string>(
-        (structure.installments ?? []).map((i: any) => [i.installmentNo, i.id] as [number, string]),
+        (structure.installments ?? []).map(
+          (i: any) => [i.installmentNo, i.id] as [number, string],
+        ),
       );
 
       const payment = await tx.payment.create({
@@ -1475,7 +1961,10 @@ export class FinancePortalService {
           allocations: {
             create: normalized.map((n) => ({
               studentFeeStructureId: link.id,
-              feeInstallmentId: n.kind === 'INSTALLMENT' ? (fiByNo.get(n.installmentNo ?? -1) ?? null) : null,
+              feeInstallmentId:
+                n.kind === 'INSTALLMENT'
+                  ? (fiByNo.get(n.installmentNo ?? -1) ?? null)
+                  : null,
               installmentNo: n.installmentNo,
               amount: n.amount,
               kind: n.kind,
@@ -1486,7 +1975,12 @@ export class FinancePortalService {
       });
 
       await this.persistDiscountApplications(
-        tx, tenantId, student.id, link.id, discountPlan, payment.id,
+        tx,
+        tenantId,
+        student.id,
+        link.id,
+        discountPlan,
+        payment.id,
       );
 
       await this.realtime.emitDomainEvent({
@@ -1517,15 +2011,22 @@ export class FinancePortalService {
   // target, in installment-number order, inside a single transaction — so the
   // receipt lists every settled installment. Registration is stored separately
   // from tuition installments, so its remainder gets its own allocation row.
-  async recordPaymentAllOutstanding(tenantId: string, dto: {
-    studentId: string;
-    method: string;
-    transactionId?: string;
-    notes?: string;
-    discountIds?: string[];
-  }) {
+  async recordPaymentAllOutstanding(
+    tenantId: string,
+    dto: {
+      studentId: string;
+      method: string;
+      transactionId?: string;
+      notes?: string;
+      discountIds?: string[];
+    },
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const { student, link, structure } = await this.resolveStudentLink(tx, tenantId, dto.studentId);
+      const { student, link, structure } = await this.resolveStudentLink(
+        tx,
+        tenantId,
+        dto.studentId,
+      );
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
       const currencyCode = (tenant as any)?.currencyCode ?? 'SDG';
 
@@ -1541,41 +2042,75 @@ export class FinancePortalService {
         if (a.kind === 'REGISTRATION') regPaid += num(a.amount);
         else if (a.kind === 'TRANSPORT') transportPaid += num(a.amount);
         else if (a.kind === 'INSTALLMENT' && a.installmentNo != null) {
-          paidByNo.set(a.installmentNo, (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount));
+          paidByNo.set(
+            a.installmentNo,
+            (paidByNo.get(a.installmentNo) ?? 0) + num(a.amount),
+          );
         }
       }
 
       // Payment-time discounts consume target capacity first (same canonical
       // order as the settlement below), so the payable below is net of them.
       const discountPlan = await this.planDiscountApplications(
-        tx, tenantId, student.id, link, structure, dto.discountIds,
+        tx,
+        tenantId,
+        student.id,
+        link,
+        structure,
+        dto.discountIds,
       );
 
-      const normalized: { installmentNo: number | null; kind: any; amount: number }[] = [];
+      const normalized: {
+        installmentNo: number | null;
+        kind: any;
+        amount: number;
+      }[] = [];
       if (discountPlan.targets.length) {
         for (const t of discountPlan.targets) {
-          const remaining = round2(t.total - t.paid - t.discounted - t.discountApplied);
+          const remaining = round2(
+            t.total - t.paid - t.discounted - t.discountApplied,
+          );
           if (remaining > 0.005) {
-            normalized.push({ installmentNo: t.installmentNo, kind: t.kind, amount: remaining });
+            normalized.push({
+              installmentNo: t.installmentNo,
+              kind: t.kind,
+              amount: remaining,
+            });
           }
         }
       } else {
         const regFee = num(structure.registrationFee);
         if (regFee - regPaid > 0.005) {
-          normalized.push({ installmentNo: null, kind: 'REGISTRATION', amount: round2(regFee - regPaid) });
+          normalized.push({
+            installmentNo: null,
+            kind: 'REGISTRATION',
+            amount: round2(regFee - regPaid),
+          });
         }
-        for (const fi of (structure.installments ?? []).slice()
+        for (const fi of (structure.installments ?? [])
+          .slice()
           .sort((a: any, b: any) => a.installmentNo - b.installmentNo)) {
-          const outstanding = num(fi.amount) - (paidByNo.get(fi.installmentNo) ?? 0);
+          const outstanding =
+            num(fi.amount) - (paidByNo.get(fi.installmentNo) ?? 0);
           if (outstanding > 0.005) {
-            normalized.push({ installmentNo: fi.installmentNo, kind: 'INSTALLMENT', amount: round2(outstanding) });
+            normalized.push({
+              installmentNo: fi.installmentNo,
+              kind: 'INSTALLMENT',
+              amount: round2(outstanding),
+            });
           }
         }
       }
       // Transport rides every pay-all regardless of the discount branch.
-      const transportOutstanding = round2(num((link as any).transportFee) - transportPaid);
+      const transportOutstanding = round2(
+        num(link.transportFee) - transportPaid,
+      );
       if (transportOutstanding > 0.005) {
-        normalized.push({ installmentNo: null, kind: 'TRANSPORT', amount: transportOutstanding });
+        normalized.push({
+          installmentNo: null,
+          kind: 'TRANSPORT',
+          amount: transportOutstanding,
+        });
       }
       const discountSummary = {
         discounts: discountPlan.applications.map((a: any) => ({
@@ -1589,7 +2124,14 @@ export class FinancePortalService {
         if (discountPlan.totalDiscount > 0) {
           // Discounts settle the whole balance: no cash changes hands, so no
           // Payment row — applications are recorded standalone (paymentId null).
-          await this.persistDiscountApplications(tx, tenantId, student.id, link.id, discountPlan, null);
+          await this.persistDiscountApplications(
+            tx,
+            tenantId,
+            student.id,
+            link.id,
+            discountPlan,
+            null,
+          );
           return {
             id: null,
             studentId: student.id,
@@ -1600,12 +2142,16 @@ export class FinancePortalService {
             ...discountSummary,
           };
         }
-        throw new BadRequestException('No outstanding installments for this student');
+        throw new BadRequestException(
+          'No outstanding installments for this student',
+        );
       }
 
       const totalAmount = normalized.reduce((s, n) => s + n.amount, 0);
       const fiByNo = new Map<number, string>(
-        (structure.installments ?? []).map((i: any) => [i.installmentNo, i.id] as [number, string]),
+        (structure.installments ?? []).map(
+          (i: any) => [i.installmentNo, i.id] as [number, string],
+        ),
       );
       const payment = await tx.payment.create({
         data: {
@@ -1620,7 +2166,10 @@ export class FinancePortalService {
           allocations: {
             create: normalized.map((n) => ({
               studentFeeStructureId: link.id,
-              feeInstallmentId: n.kind === 'INSTALLMENT' ? (fiByNo.get(n.installmentNo ?? -1) ?? null) : null,
+              feeInstallmentId:
+                n.kind === 'INSTALLMENT'
+                  ? (fiByNo.get(n.installmentNo ?? -1) ?? null)
+                  : null,
               installmentNo: n.installmentNo,
               amount: n.amount,
               kind: n.kind,
@@ -1631,7 +2180,12 @@ export class FinancePortalService {
       });
 
       await this.persistDiscountApplications(
-        tx, tenantId, student.id, link.id, discountPlan, payment.id,
+        tx,
+        tenantId,
+        student.id,
+        link.id,
+        discountPlan,
+        payment.id,
       );
 
       await this.realtime.emitDomainEvent({
@@ -1662,7 +2216,15 @@ export class FinancePortalService {
       return tx.payment.findUnique({
         where: { id, tenantId },
         include: {
-          student: { select: { id: true, firstName: true, lastName: true, educationLevel: true, grade: true } },
+          student: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              educationLevel: true,
+              grade: true,
+            },
+          },
           allocations: {
             include: { feeInstallment: true },
           },
@@ -1676,15 +2238,20 @@ export class FinancePortalService {
     if (!payment) throw new NotFoundException('Payment not found');
 
     // Build receipt data
-    const studentName = `${payment.student?.firstName ?? ''} ${payment.student?.lastName ?? ''}`.trim();
+    const studentName =
+      `${payment.student?.firstName ?? ''} ${payment.student?.lastName ?? ''}`.trim();
     const allocations = payment.allocations.map((a: any) => ({
       kind: a.kind,
       installmentNo: a.installmentNo,
       amount: num(a.amount),
-      installmentName: a.kind === 'INSTALLMENT' ? `Installment #${a.installmentNo}`
-        : a.kind === 'REGISTRATION' ? 'Registration Fee'
-        : a.kind === 'TRANSPORT' ? 'Transport Fee'
-        : 'Lump Sum (Full Year)',
+      installmentName:
+        a.kind === 'INSTALLMENT'
+          ? `Installment #${a.installmentNo}`
+          : a.kind === 'REGISTRATION'
+            ? 'Registration Fee'
+            : a.kind === 'TRANSPORT'
+              ? 'Transport Fee'
+              : 'Lump Sum (Full Year)',
     }));
     // Discount lines carry the display label only — the eligibility row never
     // stores the sensitive family-condition reason, so receipts stay redacted.
@@ -1719,13 +2286,22 @@ export class FinancePortalService {
 
   async listDiscounts(tenantId: string) {
     const rows: any[] = await this.discounts.listDiscountTypes(tenantId);
-    return rows.map((d: any) => ({ id: d.id, name: d.name, type: lower(d.kind), value: 0, active: true }));
+    return rows.map((d: any) => ({
+      id: d.id,
+      name: d.name,
+      type: lower(d.kind),
+      value: 0,
+      active: true,
+    }));
   }
 
   async listStudentDiscounts(tenantId: string, status?: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const rows = await tx.studentDiscount.findMany({
-        where: { tenantId, ...(status ? { status: status.toUpperCase() as any } : {}) },
+        where: {
+          tenantId,
+          ...(status ? { status: status.toUpperCase() as any } : {}),
+        },
         include: {
           student: { select: { firstName: true, lastName: true } },
           discountType: { select: { name: true } },
@@ -1755,7 +2331,9 @@ export class FinancePortalService {
   private scopeLabel(s: any): string | null {
     if (!s) return null;
     const edu = String(s.educationLevel ?? '');
-    const level = edu ? edu.charAt(0).toUpperCase() + edu.slice(1).toLowerCase() : '';
+    const level = edu
+      ? edu.charAt(0).toUpperCase() + edu.slice(1).toLowerCase()
+      : '';
     const parts = [
       level,
       s.grade != null && String(s.grade) !== '' ? `Grade ${s.grade}` : '',
@@ -1778,7 +2356,11 @@ export class FinancePortalService {
   // already-effective eligibilities: no actions, status derived from expiry.
   // Ordering is source-grouped (deterministic); cross-source recency sort is
   // deliberately avoided — the three sources have incomparable timestamps.
-  async listAssignedDiscounts(tenantId: string, userId: string, canViewReason: boolean) {
+  async listAssignedDiscounts(
+    tenantId: string,
+    userId: string,
+    canViewReason: boolean,
+  ) {
     if (canViewReason) {
       // Audit parity with the family-conditions list endpoint: sensitive
       // reasons flow through this ledger too, so the view is recorded.
@@ -1789,7 +2371,14 @@ export class FinancePortalService {
         tx.studentDiscount.findMany({
           where: { tenantId },
           include: {
-            student: { select: { firstName: true, lastName: true, educationLevel: true, grade: true } },
+            student: {
+              select: {
+                firstName: true,
+                lastName: true,
+                educationLevel: true,
+                grade: true,
+              },
+            },
             discountType: { select: { name: true, kind: true } },
           },
           orderBy: { id: 'desc' },
@@ -1798,7 +2387,14 @@ export class FinancePortalService {
         tx.familyConditionDiscount.findMany({
           where: { tenantId },
           include: {
-            student: { select: { firstName: true, lastName: true, educationLevel: true, grade: true } },
+            student: {
+              select: {
+                firstName: true,
+                lastName: true,
+                educationLevel: true,
+                grade: true,
+              },
+            },
           },
           orderBy: { createdAt: 'desc' },
           take: 200,
@@ -1806,7 +2402,14 @@ export class FinancePortalService {
         tx.discountEligibility.findMany({
           where: { tenantId, sourceType: 'TOPPER' },
           include: {
-            student: { select: { firstName: true, lastName: true, educationLevel: true, grade: true } },
+            student: {
+              select: {
+                firstName: true,
+                lastName: true,
+                educationLevel: true,
+                grade: true,
+              },
+            },
             academicYear: { select: { name: true } },
           },
           orderBy: { createdAt: 'desc' },
@@ -1857,19 +2460,31 @@ export class FinancePortalService {
           value: num(e.value),
           notes: null,
           academicYear: e.academicYear?.name ?? null,
-          status: e.expiresAt && new Date(e.expiresAt) <= now ? 'expired' : 'active',
+          status:
+            e.expiresAt && new Date(e.expiresAt) <= now ? 'expired' : 'active',
           actions: [],
         })),
       ];
     });
   }
 
-  async listEligibleDiscounts(tenantId: string, studentId: string, academicYearId?: string) {
-    return this.discounts.listEligibleDiscounts(tenantId, studentId, academicYearId);
+  async listEligibleDiscounts(
+    tenantId: string,
+    studentId: string,
+    academicYearId?: string,
+  ) {
+    return this.discounts.listEligibleDiscounts(
+      tenantId,
+      studentId,
+      academicYearId,
+    );
   }
 
   async listExpenses(tenantId: string, status?: string) {
-    const rows: any[] = await this.expenses.listExpenses(tenantId, status ? status.toUpperCase() : undefined);
+    const rows: any[] = await this.expenses.listExpenses(
+      tenantId,
+      status ? status.toUpperCase() : undefined,
+    );
     return rows.map((e: any) => ({
       id: e.id,
       categoryId: e.categoryId,
@@ -1884,9 +2499,14 @@ export class FinancePortalService {
     }));
   }
 
-  private async resolveExpenseCategory(tenantId: string, name: string): Promise<string> {
+  private async resolveExpenseCategory(
+    tenantId: string,
+    name: string,
+  ): Promise<string> {
     const cat: any = await this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.expenseCategory.findFirst({ where: { tenantId, name } });
+      const existing = await tx.expenseCategory.findFirst({
+        where: { tenantId, name },
+      });
       if (existing) return existing;
       return tx.expenseCategory.create({ data: { tenantId, name } });
     });
@@ -1895,14 +2515,26 @@ export class FinancePortalService {
 
   async createExpense(
     tenantId: string,
-    dto: { category: string; amount: number; title?: string; description?: string; vendor?: string; date?: string },
+    dto: {
+      category: string;
+      amount: number;
+      title?: string;
+      description?: string;
+      vendor?: string;
+      date?: string;
+    },
   ) {
-    if (!dto.category?.trim()) throw new BadRequestException('Category is required');
-    if (!(dto.amount > 0)) throw new BadRequestException('Amount must be greater than zero');
+    if (!dto.category?.trim())
+      throw new BadRequestException('Category is required');
+    if (!(dto.amount > 0))
+      throw new BadRequestException('Amount must be greater than zero');
     const tenant = await this.prisma.withTenantRead(tenantId, (tx) =>
       tx.tenant.findUnique({ where: { id: tenantId } }),
     );
-    const categoryId = await this.resolveExpenseCategory(tenantId, dto.category.trim());
+    const categoryId = await this.resolveExpenseCategory(
+      tenantId,
+      dto.category.trim(),
+    );
     const title = dto.title?.trim() || dto.description?.trim() || '';
     // Backward compat: legacy callers send only `description`; it doubles as the payee.
     const vendor = dto.vendor?.trim() || title;
@@ -1920,13 +2552,23 @@ export class FinancePortalService {
   async updateExpense(
     tenantId: string,
     id: string,
-    dto: { category?: string; amount?: number; title?: string; vendor?: string; date?: string },
+    dto: {
+      category?: string;
+      amount?: number;
+      title?: string;
+      vendor?: string;
+      date?: string;
+    },
   ) {
     if (dto.amount !== undefined && !(dto.amount > 0)) {
       throw new BadRequestException('Amount must be greater than zero');
     }
     const patch: any = {};
-    if (dto.category?.trim()) patch.categoryId = await this.resolveExpenseCategory(tenantId, dto.category.trim());
+    if (dto.category?.trim())
+      patch.categoryId = await this.resolveExpenseCategory(
+        tenantId,
+        dto.category.trim(),
+      );
     if (dto.amount !== undefined) patch.amount = dto.amount;
     if (dto.title !== undefined) patch.description = dto.title.trim();
     if (dto.vendor !== undefined) patch.vendor = dto.vendor.trim();
@@ -1951,70 +2593,85 @@ export class FinancePortalService {
 
   async listRefunds(tenantId: string) {
     const rows: any[] = await this.expenses.listRefunds(tenantId);
-    return Promise.all(rows.map(async (r: any) => {
-      const payment = await this.prisma.withTenantRead(tenantId, (tx) =>
-        tx.payment.findUnique({
-          where: { id: r.paymentId },
-          include: { student: { select: { firstName: true, lastName: true } } },
-        }),
-      );
-      return {
-        id: r.id,
-        paymentId: r.paymentId,
-        studentId: (payment as any)?.studentId ?? '',
-        studentName: (payment as any)?.student ? this.fullName((payment as any).student) : '',
-        amount: num(r.amount),
-        reason: r.reason,
-        status: lower(r.status),
-        createdAt: new Date().toISOString(),
-      };
-    }));
+    return Promise.all(
+      rows.map(async (r: any) => {
+        const payment = await this.prisma.withTenantRead(tenantId, (tx) =>
+          tx.payment.findUnique({
+            where: { id: r.paymentId },
+            include: {
+              student: { select: { firstName: true, lastName: true } },
+            },
+          }),
+        );
+        return {
+          id: r.id,
+          paymentId: r.paymentId,
+          studentId: (payment as any)?.studentId ?? '',
+          studentName: (payment as any)?.student
+            ? this.fullName((payment as any).student)
+            : '',
+          amount: num(r.amount),
+          reason: r.reason,
+          status: lower(r.status),
+          createdAt: new Date().toISOString(),
+        };
+      }),
+    );
   }
 
   async listAccounts(tenantId: string) {
     const accounts: any[] = await this.cash.listAccounts(tenantId);
-    return Promise.all(accounts.map(async (a: any) => {
-      const txns: any[] = await this.cash.listTransactions(tenantId, a.id);
-      const credits = txns.filter((t) => t.type === 'CREDIT').reduce((s, t) => s + num(t.amount), 0);
-      const debits = txns.filter((t) => t.type === 'DEBIT').reduce((s, t) => s + num(t.amount), 0);
-      return {
-        id: a.id,
-        name: a.name,
-        type: lower(a.type),
-        balance: Math.round((num(a.openingBalance) + credits - debits) * 100) / 100,
-        currency: a.currency,
-      };
-    }));
+    return Promise.all(
+      accounts.map(async (a: any) => {
+        const txns: any[] = await this.cash.listTransactions(tenantId, a.id);
+        const credits = txns
+          .filter((t) => t.type === 'CREDIT')
+          .reduce((s, t) => s + num(t.amount), 0);
+        const debits = txns
+          .filter((t) => t.type === 'DEBIT')
+          .reduce((s, t) => s + num(t.amount), 0);
+        return {
+          id: a.id,
+          name: a.name,
+          type: lower(a.type),
+          balance:
+            Math.round((num(a.openingBalance) + credits - debits) * 100) / 100,
+          currency: a.currency,
+        };
+      }),
+    );
   }
 
   async listClosings(tenantId: string) {
     const rows: any[] = await this.cash.listClosings(tenantId);
-    return Promise.all(rows.map(async (c: any) => {
-      let cashierName = '';
-      try {
-        const u: any = await this.prisma.withTenantRead(tenantId, (tx) =>
-          tx.user.findUnique({
-            where: { id: c.closedBy },
-            select: { firstName: true, lastName: true },
-          }),
-        );
-        if (u) cashierName = this.fullName(u);
-      } catch {
-        cashierName = '';
-      }
-      const variance = num(c.discrepancy);
-      return {
-        id: c.id,
-        accountId: c.accountId,
-        accountName: c.account?.name ?? '',
-        date: new Date(c.date).toISOString(),
-        expected: num(c.closingAmount),
-        counted: num(c.countedAmount),
-        variance,
-        status: variance === 0 ? 'CLOSED' : 'FLAGGED_REVIEW',
-        cashierName,
-      };
-    }));
+    return Promise.all(
+      rows.map(async (c: any) => {
+        let cashierName = '';
+        try {
+          const u: any = await this.prisma.withTenantRead(tenantId, (tx) =>
+            tx.user.findUnique({
+              where: { id: c.closedBy },
+              select: { firstName: true, lastName: true },
+            }),
+          );
+          if (u) cashierName = this.fullName(u);
+        } catch {
+          cashierName = '';
+        }
+        const variance = num(c.discrepancy);
+        return {
+          id: c.id,
+          accountId: c.accountId,
+          accountName: c.account?.name ?? '',
+          date: new Date(c.date).toISOString(),
+          expected: num(c.closingAmount),
+          counted: num(c.countedAmount),
+          variance,
+          status: variance === 0 ? 'CLOSED' : 'FLAGGED_REVIEW',
+          cashierName,
+        };
+      }),
+    );
   }
 
   async getExpectedCash(tenantId: string, accountId: string, _date?: string) {
@@ -2025,20 +2682,28 @@ export class FinancePortalService {
   async createClosing(
     tenantId: string,
     userId: string,
-    dto: { accountId: string; date?: string; countedAmount: number; notes?: string },
+    dto: {
+      accountId: string;
+      date?: string;
+      countedAmount: number;
+      notes?: string;
+    },
   ) {
-    if (!(dto.countedAmount >= 0)) throw new BadRequestException('Counted amount cannot be negative');
+    if (!(dto.countedAmount >= 0))
+      throw new BadRequestException('Counted amount cannot be negative');
     const expected = await this.cash.getExpectedCash(tenantId, dto.accountId);
     const variance = Math.round((dto.countedAmount - expected) * 100) / 100;
     if (variance !== 0 && !dto.notes?.trim()) {
-      throw new BadRequestException('Notes are required when the counted cash differs from the system amount');
+      throw new BadRequestException(
+        'Notes are required when the counted cash differs from the system amount',
+      );
     }
     const created: any = await this.cash.dailyClosing(tenantId, userId, {
       accountId: dto.accountId,
       date: dto.date || new Date().toISOString().slice(0, 10),
       countedAmount: dto.countedAmount,
       notes: dto.notes?.trim(),
-    } as any);
+    });
     return { id: created.id, variance };
   }
 
@@ -2050,7 +2715,10 @@ export class FinancePortalService {
     const names = new Map(accounts.map((a: any) => [a.id, a.name]));
     const byToken = new Map<string, any[]>();
     for (const t of txns) {
-      if (typeof t.referenceType === 'string' && t.referenceType.startsWith('XFER:')) {
+      if (
+        typeof t.referenceType === 'string' &&
+        t.referenceType.startsWith('XFER:')
+      ) {
         const legs = byToken.get(t.referenceType) ?? [];
         legs.push(t);
         byToken.set(t.referenceType, legs);
@@ -2061,7 +2729,12 @@ export class FinancePortalService {
       const debit = legs.find((l) => l.type === 'DEBIT');
       const credit = legs.find((l) => l.type === 'CREDIT');
       if (!debit || !credit) continue;
-      const at = new Date(Math.max(new Date(debit.occurredAt).getTime(), new Date(credit.occurredAt).getTime()));
+      const at = new Date(
+        Math.max(
+          new Date(debit.occurredAt).getTime(),
+          new Date(credit.occurredAt).getTime(),
+        ),
+      );
       rows.push({
         id: token,
         date: at.toISOString(),
@@ -2079,7 +2752,13 @@ export class FinancePortalService {
   async createTransfer(
     tenantId: string,
     userId: string,
-    dto: { fromAccountId: string; toAccountId: string; amount: number; reference?: string; notes?: string },
+    dto: {
+      fromAccountId: string;
+      toAccountId: string;
+      amount: number;
+      reference?: string;
+      notes?: string;
+    },
   ) {
     return this.cash.transferFunds(tenantId, userId, dto);
   }
@@ -2114,14 +2793,25 @@ export class FinancePortalService {
 
   async listPaymentMethods(tenantId: string) {
     const rows: any[] = await this.controls.listPaymentMethods(tenantId);
-    return rows.map((m: any) => ({ id: m.id, name: m.name, type: lower(m.code), active: m.isActive }));
+    return rows.map((m: any) => ({
+      id: m.id,
+      name: m.name,
+      type: lower(m.code),
+      active: m.isActive,
+    }));
   }
 
   async getSettings(tenantId: string) {
     const finance = await this.controls.getFinanceSettings(tenantId);
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const year = await tx.academicYear.findFirst({ where: { tenantId }, orderBy: { createdAt: 'desc' } });
-      const period = await tx.financialPeriod.findFirst({ where: { tenantId, isClosed: false }, orderBy: { startDate: 'desc' } });
+      const year = await tx.academicYear.findFirst({
+        where: { tenantId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const period = await tx.financialPeriod.findFirst({
+        where: { tenantId, isClosed: false },
+        orderBy: { startDate: 'desc' },
+      });
       return {
         ...finance,
         academicYear: (year as any)?.name ?? '',
@@ -2132,15 +2822,31 @@ export class FinancePortalService {
     });
   }
 
-  async updateSettings(tenantId: string, dto: { currency?: string; receiptPrefix?: string; voucherPrefix?: string; graceDays?: number }) {
+  async updateSettings(
+    tenantId: string,
+    dto: {
+      currency?: string;
+      receiptPrefix?: string;
+      voucherPrefix?: string;
+      graceDays?: number;
+    },
+  ) {
     return this.controls.updateFinanceSettings(tenantId, dto);
   }
 
-  async createPeriod(tenantId: string, dto: { name: string; startDate: string; endDate: string }) {
+  async createPeriod(
+    tenantId: string,
+    dto: { name: string; startDate: string; endDate: string },
+  ) {
     return this.controls.createPeriod(tenantId, dto);
   }
 
-  async setPeriodLock(tenantId: string, userId: string, id: string, locked: boolean) {
+  async setPeriodLock(
+    tenantId: string,
+    userId: string,
+    id: string,
+    locked: boolean,
+  ) {
     return this.controls.setPeriodLock(tenantId, userId, id, locked);
   }
 
@@ -2148,7 +2854,11 @@ export class FinancePortalService {
     return this.controls.setMethodActive(tenantId, id, isActive);
   }
 
-  async setMethodDetails(tenantId: string, id: string, dto: { accountName?: string; accountNumber?: string }) {
+  async setMethodDetails(
+    tenantId: string,
+    id: string,
+    dto: { accountName?: string; accountNumber?: string },
+  ) {
     return this.controls.setMethodDetails(tenantId, id, dto);
   }
 
@@ -2156,11 +2866,23 @@ export class FinancePortalService {
     return this.controls.listThresholds(tenantId);
   }
 
-  async createThreshold(tenantId: string, dto: { module: string; threshold: number; approverRole: string }) {
+  async createThreshold(
+    tenantId: string,
+    dto: { module: string; threshold: number; approverRole: string },
+  ) {
     return this.controls.createThreshold(tenantId, dto);
   }
 
-  async updateThreshold(tenantId: string, id: string, dto: { module?: string; threshold?: number; approverRole?: string; isActive?: boolean }) {
+  async updateThreshold(
+    tenantId: string,
+    id: string,
+    dto: {
+      module?: string;
+      threshold?: number;
+      approverRole?: string;
+      isActive?: boolean;
+    },
+  ) {
     return this.controls.updateThreshold(tenantId, id, dto);
   }
 
@@ -2195,7 +2917,9 @@ export class FinancePortalService {
         },
       );
     } catch (err) {
-      this.logger.warn(`Unable to compute outstanding fee balance: ${String(err)}`);
+      this.logger.warn(
+        `Unable to compute outstanding fee balance: ${String(err)}`,
+      );
       stats.outstandingFeeBalance = null;
     }
     return stats;
@@ -2209,7 +2933,11 @@ export class FinancePortalService {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const next = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
         const agg = await tx.payment.aggregate({
-          where: { tenantId, status: 'COMPLETED', paidAt: { gte: d, lt: next } },
+          where: {
+            tenantId,
+            status: 'COMPLETED',
+            paidAt: { gte: d, lt: next },
+          },
           _sum: { amount: true },
         });
         months.push({
@@ -2226,7 +2954,13 @@ export class FinancePortalService {
       const [students, paidGroups, credits] = await Promise.all([
         tx.student.findMany({
           where: { tenantId },
-          select: { id: true, firstName: true, lastName: true, educationLevel: true, grade: true },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            educationLevel: true,
+            grade: true,
+          },
           orderBy: { firstName: 'asc' },
           take: 500,
         }),
@@ -2238,10 +2972,16 @@ export class FinancePortalService {
         tx.studentCreditBalance.findMany({ where: { tenantId } }),
       ]);
       const paidBy = new Map<string, number>(
-        paidGroups.map((g: any) => [g.studentId, Math.round(num(g._sum.amount) * 100) / 100]),
+        paidGroups.map((g: any) => [
+          g.studentId,
+          Math.round(num(g._sum.amount) * 100) / 100,
+        ]),
       );
       const creditBy = new Map<string, number>(
-        credits.map((c: any) => [c.studentId, Math.round(num(c.balance) * 100) / 100]),
+        credits.map((c: any) => [
+          c.studentId,
+          Math.round(num(c.balance) * 100) / 100,
+        ]),
       );
       return students.map((s: any) => ({
         id: s.id,
@@ -2264,7 +3004,12 @@ export class FinancePortalService {
     method: string;
     paidAt: Date;
     receiptIssuedAt: Date;
-    allocations: { kind: string; installmentNo: number | null; amount: number; installmentName: string }[];
+    allocations: {
+      kind: string;
+      installmentNo: number | null;
+      amount: number;
+      installmentName: string;
+    }[];
     discounts: { label: string; amount: number }[];
     totalDiscount: number;
     notes: string | null;
@@ -2281,7 +3026,11 @@ export class FinancePortalService {
     const money = (n: number) => `${data.currencyCode} ${n.toFixed(2)}`;
     // Explicit locale, matching the payslip renderer — never the server default.
     const fmtDate = (d: Date) =>
-      d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      d.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
 
     // Header
     doc.fontSize(18).text('Payment Receipt');
@@ -2293,7 +3042,9 @@ export class FinancePortalService {
     doc.text(`Student: ${data.studentName} (${data.studentId})`);
     doc.text(`Payment Date: ${fmtDate(data.paidAt)}`);
     doc.text(`Receipt Issued: ${fmtDate(data.receiptIssuedAt)}`);
-    doc.text(`Method: ${data.method}${data.paymentReference ? ` • Ref: ${data.paymentReference}` : ''}`);
+    doc.text(
+      `Method: ${data.method}${data.paymentReference ? ` • Ref: ${data.paymentReference}` : ''}`,
+    );
     doc.moveDown();
 
     // Allocations table
@@ -2305,7 +3056,12 @@ export class FinancePortalService {
     doc.text('Allocation', 48, y);
     doc.text('Amount', 400, y, { width: 100, align: 'right' });
     y += 18;
-    doc.strokeColor('#cccccc').lineWidth(1).moveTo(48, y - 4).lineTo(595 - 48, y - 4).stroke();
+    doc
+      .strokeColor('#cccccc')
+      .lineWidth(1)
+      .moveTo(48, y - 4)
+      .lineTo(595 - 48, y - 4)
+      .stroke();
     y += 2;
 
     doc.fillColor('#000000').fontSize(11);
@@ -2319,7 +3075,12 @@ export class FinancePortalService {
     }
 
     // Subtotal line
-    doc.strokeColor('#cccccc').lineWidth(1).moveTo(48, y - 4).lineTo(595 - 48, y - 4).stroke();
+    doc
+      .strokeColor('#cccccc')
+      .lineWidth(1)
+      .moveTo(48, y - 4)
+      .lineTo(595 - 48, y - 4)
+      .stroke();
     y += 4;
     doc.fontSize(11).text('Total', 48, y);
     doc.text(money(subtotal), 400, y, { width: 100, align: 'right' });
@@ -2332,7 +3093,10 @@ export class FinancePortalService {
       doc.fillColor('#000000').fontSize(11);
       for (const d of data.discounts) {
         doc.text(d.label, 48, y, { width: 340 });
-        doc.text(`− ${money(d.amount)}`, 400, y, { width: 100, align: 'right' });
+        doc.text(`− ${money(d.amount)}`, 400, y, {
+          width: 100,
+          align: 'right',
+        });
         y += 18;
       }
       y += 6;
@@ -2346,11 +3110,11 @@ export class FinancePortalService {
     // Footer — print time of this copy, distinct from the stable issue date above.
     doc.moveDown(2);
     doc.fontSize(9).fillColor('#777777');
-    doc.text(`Printed ${new Date().toLocaleString('en-GB')} · System-generated receipt.`);
+    doc.text(
+      `Printed ${new Date().toLocaleString('en-GB')} · System-generated receipt.`,
+    );
 
     doc.end();
     return done;
   }
 }
-
-

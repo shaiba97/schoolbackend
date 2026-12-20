@@ -17,7 +17,15 @@ import { Roles } from '../auth/roles.decorator';
 import { CurrentTenant } from '../common/tenant/current-tenant.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { StaffService } from './staff.service';
-import { CreateStaffDto, UpdateStaffDto, UpdateStaffStatusDto, UpdateMeProfileDto, ChangeMyPasswordDto, StaffQueryDto, ResetStaffPasswordDto } from './dto/staff.dto';
+import {
+  CreateStaffDto,
+  UpdateStaffDto,
+  UpdateStaffStatusDto,
+  UpdateMeProfileDto,
+  ChangeMyPasswordDto,
+  StaffQueryDto,
+  ResetStaffPasswordDto,
+} from './dto/staff.dto';
 
 @ApiTags('Staff')
 @ApiBearerAuth()

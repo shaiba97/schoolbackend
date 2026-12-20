@@ -63,7 +63,10 @@ export class TeachersController {
     @CurrentTenant('tenantId') tenantId: string,
     @Query('departmentId') departmentId?: string,
   ) {
-    return this.service.previewEmployeeNumber(tenantId, departmentId || undefined);
+    return this.service.previewEmployeeNumber(
+      tenantId,
+      departmentId || undefined,
+    );
   }
 
   @Get(':id')
@@ -99,10 +102,7 @@ export class TeachersController {
   @Delete(':id')
   @UseGuards(RolesGuard)
   @Roles('ADMIN', 'ACADEMIC_ADMIN')
-  delete(
-    @CurrentTenant('tenantId') tenantId: string,
-    @Param('id') id: string,
-  ) {
+  delete(@CurrentTenant('tenantId') tenantId: string, @Param('id') id: string) {
     return this.service.delete(tenantId, id);
   }
 

@@ -62,7 +62,10 @@ export class TeacherMarkBulkDto {
 }
 
 export class TeacherExamsQueryDto {
-  @ApiPropertyOptional({ enum: ['authored', 'assigned', 'all'], default: 'all' })
+  @ApiPropertyOptional({
+    enum: ['authored', 'assigned', 'all'],
+    default: 'all',
+  })
   @IsOptional()
   @IsIn(['authored', 'assigned', 'all'])
   scope?: 'authored' | 'assigned' | 'all';
@@ -75,14 +78,19 @@ export class TeacherStudentsQueryDto {
   @MaxLength(150)
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Optional filter; must be a class this teacher teaches' })
+  @ApiPropertyOptional({
+    description: 'Optional filter; must be a class this teacher teaches',
+  })
   @IsOptional()
   @IsUUID()
   classId?: string;
 }
 
 export class CreateTeacherAnnouncementDto {
-  @ApiProperty({ description: 'Class this announcement is scoped to; must be one the teacher teaches' })
+  @ApiProperty({
+    description:
+      'Class this announcement is scoped to; must be one the teacher teaches',
+  })
   @IsUUID()
   classId: string;
 
@@ -100,7 +108,9 @@ export class CreateTeacherAnnouncementDto {
 }
 
 export class TeacherDashboardQueryDto {
-  @ApiPropertyOptional({ description: 'Academic year override; defaults to the current year' })
+  @ApiPropertyOptional({
+    description: 'Academic year override; defaults to the current year',
+  })
   @IsOptional()
   @IsUUID()
   yearId?: string;

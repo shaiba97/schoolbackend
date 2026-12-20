@@ -68,8 +68,8 @@ type PreparedProvisioning = {
 function isUniqueViolation(error: unknown): boolean {
   return Boolean(
     error &&
-      typeof error === 'object' &&
-      (error as { code?: unknown }).code === 'P2002',
+    typeof error === 'object' &&
+    (error as { code?: unknown }).code === 'P2002',
   );
 }
 
@@ -341,7 +341,7 @@ export class PublicOnboardingService {
         tenantId: tenant.id,
         levels: payload.levels,
         secondaryTypes: payload.secondaryTypes ?? [],
-        gradeCounts: (payload.gradeCounts ?? {}) as Prisma.InputJsonValue,
+        gradeCounts: payload.gradeCounts ?? {},
         trackStartGrade: prepared.trackStartGrade,
       },
     });
@@ -418,7 +418,7 @@ export class PublicOnboardingService {
       data: {
         status: 'COMPLETED',
         tenantId: tenant.id,
-        responseJson: response as unknown as Prisma.InputJsonValue,
+        responseJson: response,
         completedAt: new Date(),
       },
     });

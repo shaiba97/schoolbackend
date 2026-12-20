@@ -20,7 +20,10 @@ const VALID_SESSION_FILTER: Prisma.AttendanceRecordWhereInput = {
   tenantId,
   studentId,
   status: { in: ['PRESENT', 'LATE'] },
-  attendanceSession: { classId, attendanceDate: { gte: new Date(), lte: new Date() } },
+  attendanceSession: {
+    classId,
+    attendanceDate: { gte: new Date(), lte: new Date() },
+  },
 };
 
 function build(counts: { sessions: number; records: number }) {
@@ -40,17 +43,34 @@ function build(counts: { sessions: number; records: number }) {
     attendanceRecord: { count: attendanceRecordCount },
   };
   const prisma = {
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
-  const realtime = { emitDomainEvent: jest.fn().mockResolvedValue(undefined) } as never;
-  return { service: new AttendanceService(prisma, realtime), tx, attendanceRecordCount, realtime };
+  const realtime = {
+    emitDomainEvent: jest.fn().mockResolvedValue(undefined),
+  } as never;
+  return {
+    service: new AttendanceService(prisma, realtime),
+    tx,
+    attendanceRecordCount,
+    realtime,
+  };
 }
 
 describe('AttendanceService.getStudentAttendance', () => {
   it('filters present records through the attendanceSession relation', async () => {
-    const { service, attendanceRecordCount } = build({ sessions: 20, records: 15 });
+    const { service, attendanceRecordCount } = build({
+      sessions: 20,
+      records: 15,
+    });
 
-    const result = await service.getStudentAttendance(tenantId, studentId, yearId);
+    const result = await service.getStudentAttendance(
+      tenantId,
+      studentId,
+      yearId,
+    );
 
     expect(result).toEqual({ total: 20, present: 15, percentage: 75 });
     const where = attendanceRecordCount.mock.calls[0][0].where;
@@ -63,7 +83,10 @@ describe('AttendanceService.getStudentAttendance', () => {
   });
 
   it('counts LATE as present, matching the school rule', async () => {
-    const { service, attendanceRecordCount } = build({ sessions: 4, records: 3 });
+    const { service, attendanceRecordCount } = build({
+      sessions: 4,
+      records: 3,
+    });
 
     await service.getStudentAttendance(tenantId, studentId, yearId);
 
@@ -76,7 +99,9 @@ describe('AttendanceService.getStudentAttendance', () => {
     const { service, tx } = build({ sessions: 10, records: 10 });
     tx.studentEnrollment.findFirst.mockResolvedValue(null);
 
-    await expect(service.getStudentAttendance(tenantId, studentId, yearId)).resolves.toEqual({
+    await expect(
+      service.getStudentAttendance(tenantId, studentId, yearId),
+    ).resolves.toEqual({
       total: 0,
       present: 0,
       percentage: 0,
@@ -87,7 +112,9 @@ describe('AttendanceService.getStudentAttendance', () => {
     const { service, tx } = build({ sessions: 0, records: 0 });
     tx.studentEnrollment.findFirst.mockResolvedValue({ id: 'enr-1', classId });
 
-    await expect(service.getStudentAttendance(tenantId, studentId, yearId)).resolves.toEqual({
+    await expect(
+      service.getStudentAttendance(tenantId, studentId, yearId),
+    ).resolves.toEqual({
       total: 0,
       present: 0,
       percentage: 0,
@@ -98,9 +125,9 @@ describe('AttendanceService.getStudentAttendance', () => {
     const { service, tx } = build({ sessions: 1, records: 1 });
     tx.academicYear.findFirst.mockResolvedValue(null);
 
-    await expect(service.getStudentAttendance(tenantId, studentId, yearId)).rejects.toThrow(
-      'Academic year not found',
-    );
+    await expect(
+      service.getStudentAttendance(tenantId, studentId, yearId),
+    ).rejects.toThrow('Academic year not found');
   });
 
   it('keeps the typed filter in step with the schema', async () => {
@@ -114,14 +141,22 @@ describe('AttendanceService.markBulk realtime', () => {
   function markBulkBuild() {
     const tx = {
       attendanceSession: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'sess-9', classId, attendanceDate: new Date() }),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'sess-9',
+          classId,
+          attendanceDate: new Date(),
+        }),
       },
       attendanceRecord: { upsert: jest.fn().mockResolvedValue({ id: 'ar-9' }) },
     };
     const prisma = {
-      withTenant: jest.fn(async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx)),
+      withTenant: jest.fn(
+        async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
+      ),
     } as unknown as PrismaService;
-    const realtime = { emitDomainEvent: jest.fn().mockResolvedValue(undefined) } as unknown as RealtimeGateway;
+    const realtime = {
+      emitDomainEvent: jest.fn().mockResolvedValue(undefined),
+    } as unknown as RealtimeGateway;
     return { service: new AttendanceService(prisma, realtime), realtime };
   }
 
@@ -130,7 +165,7 @@ describe('AttendanceService.markBulk realtime', () => {
 
     await service.markBulk(tenantId, 'sess-9', {
       records: [{ studentId, status: 'PRESENT' }],
-    } as never);
+    });
 
     expect(realtime.emitDomainEvent).toHaveBeenCalledWith({
       kind: 'attendance.marked',
@@ -144,7 +179,7 @@ describe('AttendanceService.markBulk realtime', () => {
 
     await service.markBulk(tenantId, 'sess-9', {
       records: [{ studentId, status: 'PRESENT' }],
-    } as never);
+    });
 
     expect(realtime.emitDomainEvent).toHaveBeenCalledWith({
       kind: 'attendance_updated',
@@ -163,60 +198,80 @@ describe('AttendanceService.listMatrix', () => {
   function matrixBuild() {
     const tx = {
       attendanceRecord: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'r1',
-              status: 'PRESENT',
-              remarks: null,
-              student: { id: studentId, firstName: 'Zaid', lastName: 'Ali', roleNumber: '12' },
-              attendanceSession: {
-                id: 's1',
-                classId,
-                attendanceDate: new Date('2026-10-15T00:00:00.000Z'),
-                schoolClass: { className: '1 CSA' },
-              },
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'r1',
+            status: 'PRESENT',
+            remarks: null,
+            student: {
+              id: studentId,
+              firstName: 'Zaid',
+              lastName: 'Ali',
+              roleNumber: '12',
             },
-            {
-              id: 'r2',
-              status: 'ABSENT',
-              remarks: 'No response',
-              student: { id: studentId, firstName: 'Ahmed', lastName: 'Kuku', roleNumber: null },
-              attendanceSession: {
-                id: 's2',
-                classId,
-                attendanceDate: new Date('2026-10-13T00:00:00.000Z'),
-                schoolClass: { className: '1st Boys A' },
-              },
+            attendanceSession: {
+              id: 's1',
+              classId,
+              attendanceDate: new Date('2026-10-15T00:00:00.000Z'),
+              schoolClass: { className: '1 CSA' },
             },
-          ]),
+          },
+          {
+            id: 'r2',
+            status: 'ABSENT',
+            remarks: 'No response',
+            student: {
+              id: studentId,
+              firstName: 'Ahmed',
+              lastName: 'Kuku',
+              roleNumber: null,
+            },
+            attendanceSession: {
+              id: 's2',
+              classId,
+              attendanceDate: new Date('2026-10-13T00:00:00.000Z'),
+              schoolClass: { className: '1st Boys A' },
+            },
+          },
+        ]),
       },
     };
     const prisma = {
-      withTenantRead: jest.fn(async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx)),
+      withTenantRead: jest.fn(
+        async (_t: string, cb: (t: unknown) => Promise<unknown>) => cb(tx),
+      ),
     } as unknown as PrismaService;
-    const realtime = { emitDomainEvent: jest.fn().mockResolvedValue(undefined) } as never;
+    const realtime = {
+      emitDomainEvent: jest.fn().mockResolvedValue(undefined),
+    } as never;
     return { service: new AttendanceService(prisma, realtime), tx };
   }
 
   it('queries records through the attendanceSession relation over the date range', async () => {
     const { service, tx } = matrixBuild();
 
-    const rows = await service.listMatrix(tenantId, { from: '2026-10-12', to: '2026-10-16' });
+    const rows = await service.listMatrix(tenantId, {
+      from: '2026-10-12',
+      to: '2026-10-16',
+    });
 
     const call = tx.attendanceRecord.findMany.mock.calls[0][0];
     expect(call.where).toEqual({
       tenantId,
       attendanceSession: {
         tenantId,
-        attendanceDate: { gte: new Date('2026-10-12'), lte: new Date('2026-10-16T23:59:59.999Z') },
+        attendanceDate: {
+          gte: new Date('2026-10-12'),
+          lte: new Date('2026-10-16T23:59:59.999Z'),
+        },
       },
     });
     expect(call.include).toEqual(
       expect.objectContaining({
         student: expect.objectContaining({ select: expect.anything() }),
-        attendanceSession: expect.objectContaining({ select: expect.anything() }),
+        attendanceSession: expect.objectContaining({
+          select: expect.anything(),
+        }),
       }),
     );
     expect(rows).toHaveLength(2);
@@ -225,7 +280,10 @@ describe('AttendanceService.listMatrix', () => {
   it('flattens rows into member/day view entries with plain dates', async () => {
     const { service } = matrixBuild();
 
-    const rows = await service.listMatrix(tenantId, { from: '2026-10-12', to: '2026-10-16' });
+    const rows = await service.listMatrix(tenantId, {
+      from: '2026-10-12',
+      to: '2026-10-16',
+    });
 
     expect(rows[0]).toEqual({
       attendanceDate: '2026-10-13',
@@ -238,22 +296,36 @@ describe('AttendanceService.listMatrix', () => {
       remarks: 'No response',
     });
     expect(rows[1]).toEqual(
-      expect.objectContaining({ attendanceDate: '2026-10-15', className: '1 CSA', status: 'PRESENT' }),
+      expect.objectContaining({
+        attendanceDate: '2026-10-15',
+        className: '1 CSA',
+        status: 'PRESENT',
+      }),
     );
   });
 
   it('sorts by date, then class name, then student first name', async () => {
     const { service } = matrixBuild();
 
-    const rows = await service.listMatrix(tenantId, { from: '2026-10-12', to: '2026-10-16' });
+    const rows = await service.listMatrix(tenantId, {
+      from: '2026-10-12',
+      to: '2026-10-16',
+    });
 
-    expect(rows.map((r: any) => r.attendanceDate)).toEqual(['2026-10-13', '2026-10-15']);
+    expect(rows.map((r: any) => r.attendanceDate)).toEqual([
+      '2026-10-13',
+      '2026-10-15',
+    ]);
   });
 
   it('scopes to a single class when classId is provided', async () => {
     const { service, tx } = matrixBuild();
 
-    await service.listMatrix(tenantId, { from: '2026-10-12', to: '2026-10-16', classId });
+    await service.listMatrix(tenantId, {
+      from: '2026-10-12',
+      to: '2026-10-16',
+      classId,
+    });
 
     const where = tx.attendanceRecord.findMany.mock.calls[0][0].where;
     expect(where.attendanceSession).toEqual(

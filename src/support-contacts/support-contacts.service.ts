@@ -1,7 +1,14 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, type ContactType, type InquiryRegion } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CreateSupportContactDto, UpdateSupportContactDto } from './dto/support-contact.dto';
+import type {
+  CreateSupportContactDto,
+  UpdateSupportContactDto,
+} from './dto/support-contact.dto';
 
 const LIST_SELECT = {
   id: true,
@@ -22,15 +29,23 @@ export type ListSupportContactsResult = {
 export class SupportContactsService {
   constructor(private prisma: PrismaService) {}
 
-  async list(query: { region?: string; contactType?: string; isActive?: string }) {
+  async list(query: {
+    region?: string;
+    contactType?: string;
+    isActive?: string;
+  }) {
     const where: Prisma.SupportContactWhereInput = {
-      region: ((query.region && /\S/.test(query.region))
-        ? (query.region as InquiryRegion)
-        : undefined),
-      contactType: ((query.contactType && /\S/.test(query.contactType))
-        ? (query.contactType as ContactType)
-        : undefined),
-      ...(query.isActive === undefined || query.isActive === '' ? {} : { isActive: query.isActive === 'true' }),
+      region:
+        query.region && /\S/.test(query.region)
+          ? (query.region as InquiryRegion)
+          : undefined,
+      contactType:
+        query.contactType && /\S/.test(query.contactType)
+          ? (query.contactType as ContactType)
+          : undefined,
+      ...(query.isActive === undefined || query.isActive === ''
+        ? {}
+        : { isActive: query.isActive === 'true' }),
     };
 
     const items = await this.prisma.supportContact.findMany({
@@ -64,7 +79,8 @@ export class SupportContactsService {
       where: { id },
       select: LIST_SELECT,
     });
-    if (!supportContact) throw new NotFoundException('Support contact not found');
+    if (!supportContact)
+      throw new NotFoundException('Support contact not found');
     return supportContact;
   }
 

@@ -31,7 +31,11 @@ function txBase(over: any = {}) {
     },
     role: { findMany: jest.fn(async () => []) },
     tenant: {
-      findUnique: jest.fn(async () => ({ id: TENANT, currencyCode: 'SDG', settings: {} })),
+      findUnique: jest.fn(async () => ({
+        id: TENANT,
+        currencyCode: 'SDG',
+        settings: {},
+      })),
       update: jest.fn(async (args: any) => ({ id: TENANT, ...args.data })),
     },
     ...over,
@@ -48,16 +52,22 @@ describe('period lock/unlock', () => {
     });
     const out: any = await harness(tx).setPeriodLock(TENANT, USER, 'p1', true);
     expect(tx.financialPeriod.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isClosed: true, closedBy: USER }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ isClosed: true, closedBy: USER }),
+      }),
     );
     expect(out.isClosed).toBe(true);
   });
 
   it('400s locking an already-locked period', async () => {
     const tx = txBase({
-      financialPeriod: { findFirst: jest.fn(async () => ({ id: 'p1', isClosed: true })) },
+      financialPeriod: {
+        findFirst: jest.fn(async () => ({ id: 'p1', isClosed: true })),
+      },
     });
-    await expect(harness(tx).setPeriodLock(TENANT, USER, 'p1', true)).rejects.toThrow(/already locked/i);
+    await expect(
+      harness(tx).setPeriodLock(TENANT, USER, 'p1', true),
+    ).rejects.toThrow(/already locked/i);
   });
 
   it('unlocks a locked period and clears audit fields', async () => {
@@ -69,12 +79,20 @@ describe('period lock/unlock', () => {
     });
     await harness(tx).setPeriodLock(TENANT, USER, 'p1', false);
     expect(tx.financialPeriod.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ isClosed: false, closedBy: null, closedAt: null }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          isClosed: false,
+          closedBy: null,
+          closedAt: null,
+        }),
+      }),
     );
   });
 
   it('404s an unknown period', async () => {
-    await expect(harness(txBase()).setPeriodLock(TENANT, USER, 'nope', true)).rejects.toThrow();
+    await expect(
+      harness(txBase()).setPeriodLock(TENANT, USER, 'nope', true),
+    ).rejects.toThrow();
   });
 });
 
@@ -97,9 +115,17 @@ describe('payment method controls', () => {
         update: jest.fn(async (args: any) => ({ id: 'm1', ...args.data })),
       },
     });
-    await harness(tx).setMethodDetails(TENANT, 'm1', { accountName: 'Bankak Ops', accountNumber: '12345' });
+    await harness(tx).setMethodDetails(TENANT, 'm1', {
+      accountName: 'Bankak Ops',
+      accountNumber: '12345',
+    });
     expect(tx.financialPaymentMethod.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ accountName: 'Bankak Ops', accountNumber: '12345' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          accountName: 'Bankak Ops',
+          accountNumber: '12345',
+        }),
+      }),
     );
   });
 });
@@ -107,17 +133,26 @@ describe('payment method controls', () => {
 describe('approval thresholds', () => {
   function rolesTx(slugs: string[]) {
     const tx = txBase();
-    (tx.role.findMany as jest.Mock).mockResolvedValue(slugs.map((slug) => ({ slug })));
+    (tx.role.findMany as jest.Mock).mockResolvedValue(
+      slugs.map((slug) => ({ slug })),
+    );
     return tx;
   }
 
   it('creates a threshold for a real role slug', async () => {
     const tx = rolesTx(['ACCOUNTANT', 'PRINCIPAL']);
     const out: any = await harness(tx).createThreshold(TENANT, {
-      module: 'expenses', threshold: 500, approverRole: 'PRINCIPAL',
+      module: 'expenses',
+      threshold: 500,
+      approverRole: 'PRINCIPAL',
     });
     expect(tx.approvalThreshold.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ module: 'expenses', approverRole: 'PRINCIPAL' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          module: 'expenses',
+          approverRole: 'PRINCIPAL',
+        }),
+      }),
     );
     expect(out.approverRole).toBe('PRINCIPAL');
   });
@@ -125,7 +160,9 @@ describe('approval thresholds', () => {
   it('400s an unknown approver role', async () => {
     await expect(
       harness(rolesTx(['ACCOUNTANT'])).createThreshold(TENANT, {
-        module: 'expenses', threshold: 500, approverRole: 'NOPE',
+        module: 'expenses',
+        threshold: 500,
+        approverRole: 'NOPE',
       }),
     ).rejects.toThrow(/unknown role/i);
   });
@@ -133,7 +170,9 @@ describe('approval thresholds', () => {
   it('400s a negative threshold', async () => {
     await expect(
       harness(rolesTx(['PRINCIPAL'])).createThreshold(TENANT, {
-        module: 'expenses', threshold: -5, approverRole: 'PRINCIPAL',
+        module: 'expenses',
+        threshold: -5,
+        approverRole: 'PRINCIPAL',
       }),
     ).rejects.toThrow();
   });
@@ -157,7 +196,9 @@ describe('approval thresholds', () => {
       },
     });
     await harness(tx).deleteThreshold(TENANT, 't1');
-    expect(tx.approvalThreshold.delete).toHaveBeenCalledWith({ where: { id: 't1' } });
+    expect(tx.approvalThreshold.delete).toHaveBeenCalledWith({
+      where: { id: 't1' },
+    });
   });
 });
 
@@ -165,26 +206,44 @@ describe('financial settings', () => {
   it('reads currency plus finance settings bag with defaults', async () => {
     const out: any = await harness(txBase()).getFinanceSettings(TENANT);
     expect(out).toMatchObject({
-      currency: 'SDG', receiptPrefix: 'SCH-REC-', voucherPrefix: 'SCH-EXP-', graceDays: 7,
+      currency: 'SDG',
+      receiptPrefix: 'SCH-REC-',
+      voucherPrefix: 'SCH-EXP-',
+      graceDays: 7,
     });
   });
 
   it('writes currency and merges the finance bag without clobbering other keys', async () => {
     const tx = txBase({
       tenant: {
-        findUnique: jest.fn(async () => ({ id: TENANT, currencyCode: 'SDG', settings: { other: { x: 1 } } })),
+        findUnique: jest.fn(async () => ({
+          id: TENANT,
+          currencyCode: 'SDG',
+          settings: { other: { x: 1 } },
+        })),
         update: jest.fn(async (args: any) => ({ id: TENANT, ...args.data })),
       },
     });
-    await harness(tx).updateFinanceSettings(TENANT, { currency: 'USD', receiptPrefix: 'R-', graceDays: 3 });
+    await harness(tx).updateFinanceSettings(TENANT, {
+      currency: 'USD',
+      receiptPrefix: 'R-',
+      graceDays: 3,
+    });
     const data = (tx.tenant.update as jest.Mock).mock.calls[0][0].data;
     expect(data.currencyCode).toBe('USD');
-    expect(data.settings).toMatchObject({ other: { x: 1 }, finance: { receiptPrefix: 'R-', graceDays: 3 } });
+    expect(data.settings).toMatchObject({
+      other: { x: 1 },
+      finance: { receiptPrefix: 'R-', graceDays: 3 },
+    });
   });
 
   it('400s a bad currency code or negative grace days', async () => {
     const svc = harness(txBase());
-    await expect(svc.updateFinanceSettings(TENANT, { currency: 'SD' })).rejects.toThrow();
-    await expect(svc.updateFinanceSettings(TENANT, { graceDays: -1 })).rejects.toThrow();
+    await expect(
+      svc.updateFinanceSettings(TENANT, { currency: 'SD' }),
+    ).rejects.toThrow();
+    await expect(
+      svc.updateFinanceSettings(TENANT, { graceDays: -1 }),
+    ).rejects.toThrow();
   });
 });

@@ -40,7 +40,9 @@ describe('PlatformHealthService.report', () => {
 
   it('marks the platform degraded when the database does not answer', async () => {
     const { service } = build({
-      $queryRawUnsafe: jest.fn().mockRejectedValue(new Error('connection refused')),
+      $queryRawUnsafe: jest
+        .fn()
+        .mockRejectedValue(new Error('connection refused')),
     });
 
     const report = await service.report();

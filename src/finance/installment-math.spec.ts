@@ -45,21 +45,36 @@ describe('normalizeInstallmentCount', () => {
 
 describe('buildInstallmentPlan', () => {
   it('meets the 2,000,000 over three installments criterion', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 2000000, installmentCount: 3 });
-    expect(plan.map((p) => p.amount)).toEqual([666666.67, 666666.67, 666666.66]);
+    const plan = buildInstallmentPlan({
+      grossAmount: 2000000,
+      installmentCount: 3,
+    });
+    expect(plan.map((p) => p.amount)).toEqual([
+      666666.67, 666666.67, 666666.66,
+    ]);
     expect(sumPlan(plan)).toBe(2000000);
     expect(plan.map((p) => p.installmentNumber)).toEqual([1, 2, 3]);
     expect(plan.every((p) => p.installmentTotal === 3)).toBe(true);
   });
 
   it('spreads a 15% sibling discount proportionally and totals exactly 1,700,000', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 2000000, discount: 300000, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 2000000,
+      discount: 300000,
+      installmentCount: 3,
+    });
     expect(sumPlan(plan)).toBe(1700000);
-    expect(plan.map((p) => p.amount)).toEqual([566666.67, 566666.67, 566666.66]);
+    expect(plan.map((p) => p.amount)).toEqual([
+      566666.67, 566666.67, 566666.66,
+    ]);
   });
 
   it('does not double-subtract the discount', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 2000000, discount: 300000, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 2000000,
+      discount: 300000,
+      installmentCount: 3,
+    });
     expect(sumPlan(plan)).toBe(1700000);
   });
 
@@ -69,12 +84,18 @@ describe('buildInstallmentPlan', () => {
       installmentCount: 3,
       registrationToFirst: 200000,
     });
-    expect(plan.map((p) => p.amount)).toEqual([866666.67, 666666.67, 666666.66]);
+    expect(plan.map((p) => p.amount)).toEqual([
+      866666.67, 666666.67, 666666.66,
+    ]);
     expect(sumPlan(plan)).toBe(2200000);
   });
 
   it('only ever differs between installments by the absorbed remainder', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 2000000, discount: 300000, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 2000000,
+      discount: 300000,
+      installmentCount: 3,
+    });
     const amounts = plan.map((p) => toCents(p.amount));
     expect(Math.max(...amounts) - Math.min(...amounts)).toBeLessThanOrEqual(1);
   });
@@ -85,42 +106,76 @@ describe('buildInstallmentPlan', () => {
       installmentCount: 3,
       dueDates: ['2026-01-01', '2026-05-01', '2026-09-01'],
     });
-    expect(plan.map((p) => p.dueDate?.slice(0, 10))).toEqual(['2026-01-01', '2026-05-01', '2026-09-01']);
+    expect(plan.map((p) => p.dueDate?.slice(0, 10))).toEqual([
+      '2026-01-01',
+      '2026-05-01',
+      '2026-09-01',
+    ]);
   });
 
   it('handles a single installment with registration', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 1000000, registrationToFirst: 50000 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 1000000,
+      registrationToFirst: 50000,
+    });
     expect(plan).toHaveLength(1);
     expect(plan[0].amount).toBe(1050000);
     expect(plan[0].installmentTotal).toBe(1);
   });
 
   it('never produces zero-amount installments for tiny fees', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 0.01, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 0.01,
+      installmentCount: 3,
+    });
     expect(plan).toHaveLength(1);
     expect(plan[0].amount).toBe(0.01);
   });
 
   it('treats a 100% discount as zero without going negative', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 2000000, discount: 2000000, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 2000000,
+      discount: 2000000,
+      installmentCount: 3,
+    });
     expect(sumPlan(plan)).toBe(0);
     expect(plan.every((p) => p.amount >= 0)).toBe(true);
   });
 
   it('clamps a discount larger than the amount instead of producing negative installments', () => {
-    const plan = buildInstallmentPlan({ grossAmount: 100, discount: 500, installmentCount: 3 });
+    const plan = buildInstallmentPlan({
+      grossAmount: 100,
+      discount: 500,
+      installmentCount: 3,
+    });
     expect(sumPlan(plan)).toBe(0);
     expect(plan.every((p) => p.amount >= 0)).toBe(true);
   });
 
   it('survives undefined and non-finite inputs', () => {
-    expect(sumPlan(buildInstallmentPlan({ grossAmount: undefined, installmentCount: 3 }))).toBe(0);
-    expect(sumPlan(buildInstallmentPlan({ grossAmount: Number.NaN, installmentCount: 3 }))).toBe(0);
+    expect(
+      sumPlan(
+        buildInstallmentPlan({ grossAmount: undefined, installmentCount: 3 }),
+      ),
+    ).toBe(0);
+    expect(
+      sumPlan(
+        buildInstallmentPlan({ grossAmount: Number.NaN, installmentCount: 3 }),
+      ),
+    ).toBe(0);
   });
 
   it('is deterministic for the same input', () => {
-    const a = buildInstallmentPlan({ grossAmount: 2000000, installmentCount: 3, registrationToFirst: 200000 });
-    const b = buildInstallmentPlan({ grossAmount: 2000000, installmentCount: 3, registrationToFirst: 200000 });
+    const a = buildInstallmentPlan({
+      grossAmount: 2000000,
+      installmentCount: 3,
+      registrationToFirst: 200000,
+    });
+    const b = buildInstallmentPlan({
+      grossAmount: 2000000,
+      installmentCount: 3,
+      registrationToFirst: 200000,
+    });
     expect(a).toEqual(b);
   });
 });

@@ -44,7 +44,12 @@ import { Roles } from '../auth/roles.decorator';
 @ApiBearerAuth()
 @ApiSecurity('X-Tenant-Id')
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
-@Roles('ADMIN', 'ACADEMIC_ADMIN', 'CUSTOM_ACADEMIC_ADMIN', 'TRANSPORT_COORDINATOR')
+@Roles(
+  'ADMIN',
+  'ACADEMIC_ADMIN',
+  'CUSTOM_ACADEMIC_ADMIN',
+  'TRANSPORT_COORDINATOR',
+)
 @Controller('transport')
 export class TransportController {
   constructor(private service: TransportService) {}

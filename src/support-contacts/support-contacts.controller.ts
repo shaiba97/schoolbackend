@@ -12,9 +12,15 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PlatformAdminGuard } from '../platform/platform-admin.guard';
-import { PlatformRoleGuard, PlatformRoles } from '../platform/platform-role.guard';
+import {
+  PlatformRoleGuard,
+  PlatformRoles,
+} from '../platform/platform-role.guard';
 import { SupportContactsService } from './support-contacts.service';
-import { CreateSupportContactDto, UpdateSupportContactDto } from './dto/support-contact.dto';
+import {
+  CreateSupportContactDto,
+  UpdateSupportContactDto,
+} from './dto/support-contact.dto';
 
 /**
  * Regional support contacts directory (email/phone per market). Console
@@ -55,7 +61,10 @@ export class SupportContactsController {
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN')
   @ApiOperation({ summary: 'Update a support contact' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() input: UpdateSupportContactDto) {
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: UpdateSupportContactDto,
+  ) {
     return this.supportContactsService.update(id, input);
   }
 

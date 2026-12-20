@@ -443,7 +443,9 @@ describe('AuthService.login blocked tenants', () => {
       .login({ phone, tenantId, password: 'secret' })
       .catch((caught: unknown) => caught);
 
-    const body = (error as { getResponse: () => Record<string, unknown> }).getResponse();
+    const body = (
+      error as { getResponse: () => Record<string, unknown> }
+    ).getResponse();
     expect(body).toMatchObject({
       statusCode: 403,
       code: 'TENANT_LOCKED',

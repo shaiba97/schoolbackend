@@ -92,7 +92,11 @@ export class TenantsService {
     return memberships.map((m) => ({
       ...m.tenant,
       membershipId: m.id,
-      roles: m.roles.map((mr) => ({ id: mr.role.id, name: mr.role.name, slug: mr.role.slug })),
+      roles: m.roles.map((mr) => ({
+        id: mr.role.id,
+        name: mr.role.name,
+        slug: mr.role.slug,
+      })),
     }));
   }
 
@@ -117,7 +121,11 @@ export class TenantsService {
 
     return {
       ...membership.tenant,
-      roles: membership.roles.map((mr) => ({ id: mr.role.id, name: mr.role.name, slug: mr.role.slug })),
+      roles: membership.roles.map((mr) => ({
+        id: mr.role.id,
+        name: mr.role.name,
+        slug: mr.role.slug,
+      })),
     };
   }
 

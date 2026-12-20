@@ -45,7 +45,11 @@ export class PlatformPartnersController {
     @Body() dto: UpdatePartnerDto,
     @Req() request: Request,
   ) {
-    return this.platformOpsService.updatePartner(id, dto, platformActor(request));
+    return this.platformOpsService.updatePartner(
+      id,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Delete(':id')

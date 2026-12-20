@@ -30,7 +30,13 @@ export class PlatformSearchService {
           ],
         },
         take,
-        select: { id: true, name: true, nameAr: true, slug: true, status: true },
+        select: {
+          id: true,
+          name: true,
+          nameAr: true,
+          slug: true,
+          status: true,
+        },
       }),
       this.prisma.platformCoupon.findMany({
         where: {

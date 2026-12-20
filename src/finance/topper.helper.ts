@@ -44,7 +44,10 @@ export function computeClassToppers(
     totals.set(key, (totals.get(key) ?? 0) + row.marks);
   }
 
-  const byClass = new Map<string, Array<{ studentId: string; total: number }>>();
+  const byClass = new Map<
+    string,
+    Array<{ studentId: string; total: number }>
+  >();
   for (const [key, total] of totals) {
     const sep = key.indexOf('|');
     const classId = key.slice(0, sep);

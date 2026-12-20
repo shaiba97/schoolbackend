@@ -26,10 +26,7 @@ export class TenantsController {
   constructor(private tenantsService: TenantsService) {}
 
   @Post()
-  create(
-    @CurrentUser('userId') userId: string,
-    @Body() dto: CreateTenantDto,
-  ) {
+  create(@CurrentUser('userId') userId: string, @Body() dto: CreateTenantDto) {
     return this.tenantsService.create(userId, dto);
   }
 
@@ -39,10 +36,7 @@ export class TenantsController {
   }
 
   @Get(':id')
-  findOne(
-    @CurrentUser('userId') userId: string,
-    @Param('id') id: string,
-  ) {
+  findOne(@CurrentUser('userId') userId: string, @Param('id') id: string) {
     return this.tenantsService.findOne(userId, id);
   }
 

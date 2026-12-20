@@ -33,7 +33,11 @@ export function renderResultSlip(data: ResultSlipData): Promise<Buffer> {
   });
 
   const date = data.examDate
-    ? data.examDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? data.examDate.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
     : '—';
 
   doc.fontSize(18).text(data.examName);
@@ -50,7 +54,12 @@ export function renderResultSlip(data: ResultSlipData): Promise<Buffer> {
   let y = doc.y;
 
   const rule = (at: number) => {
-    doc.strokeColor('#cccccc').lineWidth(1).moveTo(MARGIN, at).lineTo(595 - MARGIN, at).stroke();
+    doc
+      .strokeColor('#cccccc')
+      .lineWidth(1)
+      .moveTo(MARGIN, at)
+      .lineTo(595 - MARGIN, at)
+      .stroke();
   };
 
   doc.fontSize(11).fillColor('#555555');
@@ -77,10 +86,16 @@ export function renderResultSlip(data: ResultSlipData): Promise<Buffer> {
   y += 6;
 
   doc.fontSize(12);
-  doc.text(`Average: ${data.average === null ? '—' : `${data.average}%`}`, colSubject, y);
+  doc.text(
+    `Average: ${data.average === null ? '—' : `${data.average}%`}`,
+    colSubject,
+    y,
+  );
   doc.moveDown(2);
   doc.fontSize(9).fillColor('#777777');
-  doc.text(`Generated ${new Date().toLocaleString('en-GB')} · For the student named above only.`);
+  doc.text(
+    `Generated ${new Date().toLocaleString('en-GB')} · For the student named above only.`,
+  );
 
   doc.end();
   return done;

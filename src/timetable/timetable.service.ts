@@ -5,10 +5,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  BatchTimetableDto,
-  TimetableQueryDto,
-} from './dto/timetable.dto';
+import { BatchTimetableDto, TimetableQueryDto } from './dto/timetable.dto';
 import { SportQueryDto } from './dto/sport-timetable.dto';
 import { safeUserSelect } from '../common/safe-user.select';
 
@@ -51,14 +48,18 @@ export class TimetableService {
       select: { id: true },
     });
     if (!fallback) {
-      throw new BadRequestException('No academic year is configured — set a current year first');
+      throw new BadRequestException(
+        'No academic year is configured — set a current year first',
+      );
     }
     return fallback.id;
   }
 
   private validateTimeRange(startTime: string, endTime: string): void {
     if (timeToMinutes(endTime) <= timeToMinutes(startTime)) {
-      throw new BadRequestException('Timetable end time must be after start time');
+      throw new BadRequestException(
+        'Timetable end time must be after start time',
+      );
     }
   }
 
@@ -71,22 +72,34 @@ export class TimetableService {
    * day may be thinner than the school minimum. Extra days (legacy data) are
    * left alone, they just are not counted towards the rule.
    */
-  private assertWeekIsComplete(byDay: Map<string, unknown[]>, minimum: number, unit: string): void {
+  private assertWeekIsComplete(
+    byDay: Map<string, unknown[]>,
+    minimum: number,
+    unit: string,
+  ): void {
     const counts = SCHOOL_WEEK_DAYS.map((day) => {
       const rows = (byDay.get(day) ?? []) as Array<{ isBreak?: boolean }>;
       return [day, rows.filter((row) => !row.isBreak).length] as const;
     });
     if (counts.every(([, count]) => count >= minimum)) return;
 
-    const detail = counts.map(([day, count]) => `${dayName(day)} ${count}/${minimum}`).join(', ');
+    const detail = counts
+      .map(([day, count]) => `${dayName(day)} ${count}/${minimum}`)
+      .join(', ');
     throw new BadRequestException(
       `This week is not complete (${detail} ${unit}). Every school day needs at least ${minimum} ${unit} before it can be saved.`,
     );
   }
 
   /** Two cells may sit in different periods, but they can never run at the same time. */
-  private assertNoCellOverlap(day: string, cells: { periodNo: number; startTime: string; endTime: string }[]): void {
-    const ordered = [...cells].sort((left, right) => timeToMinutes(left.startTime) - timeToMinutes(right.startTime));
+  private assertNoCellOverlap(
+    day: string,
+    cells: { periodNo: number; startTime: string; endTime: string }[],
+  ): void {
+    const ordered = [...cells].sort(
+      (left, right) =>
+        timeToMinutes(left.startTime) - timeToMinutes(right.startTime),
+    );
     for (let index = 1; index < ordered.length; index += 1) {
       const previous = ordered[index - 1];
       const current = ordered[index];
@@ -111,7 +124,12 @@ export class TimetableService {
       classId: string;
       academicYearId: string;
       termId?: string | null;
-      cells: { day: string; startTime: string; endTime: string; teacherId?: string | null }[];
+      cells: {
+        day: string;
+        startTime: string;
+        endTime: string;
+        teacherId?: string | null;
+      }[];
     },
   ): Promise<void> {
     const teaching = input.cells.filter((cell) => Boolean(cell.teacherId));
@@ -130,9 +148,17 @@ export class TimetableService {
           endTime: { gt: cell.startTime },
         })),
       },
-      select: { dayOfWeek: true, startTime: true, endTime: true, teacherId: true, termId: true },
+      select: {
+        dayOfWeek: true,
+        startTime: true,
+        endTime: true,
+        teacherId: true,
+        termId: true,
+      },
     });
-    const clash = stored.find((entry: any) => this.termsOverlap(entry.termId, input.termId));
+    const clash = stored.find((entry: any) =>
+      this.termsOverlap(entry.termId, input.termId),
+    );
     if (clash) {
       throw new ConflictException(
         `That teacher already teaches another class on ${dayName(clash.dayOfWeek)} at that time.`,
@@ -143,17 +169,28 @@ export class TimetableService {
   async findAll(tenantId: string, query: TimetableQueryDto) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       // Omitted year means the current year: same rule the wizard used client-side.
-      const academicYearId = query.academicYearId ?? (await this.resolveYearId(tx, tenantId));
+      const academicYearId =
+        query.academicYearId ?? (await this.resolveYearId(tx, tenantId));
       return tx.timetableEntry.findMany({
         where: {
           tenantId,
           academicYearId,
           ...(query.termId ? { termId: query.termId } : {}),
-          ...(query.timetableType ? { timetableType: query.timetableType } : {}),
+          ...(query.timetableType
+            ? { timetableType: query.timetableType }
+            : {}),
           ...(query.examName != null ? { examName: query.examName } : {}),
         },
         include: {
-          academicYear: { select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } },
+          academicYear: {
+            select: {
+              id: true,
+              name: true,
+              startsOn: true,
+              endsOn: true,
+              isCurrent: true,
+            },
+          },
           term: { select: { id: true, name: true, sequenceNo: true } },
           // Direct class/subject/teacher relations so rows group without extra calls.
           schoolClass: { select: { id: true, className: true } },
@@ -165,10 +202,23 @@ export class TimetableService {
     });
   }
 
-  async findByClass(tenantId: string, classId: string, yearId?: string, timetableType?: string, examName?: string) {
+  async findByClass(
+    tenantId: string,
+    classId: string,
+    yearId?: string,
+    timetableType?: string,
+    examName?: string,
+  ) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const academicYearId = yearId ?? (await this.resolveYearId(tx, tenantId));
-      return this.readClass(tx, tenantId, classId, academicYearId, timetableType, examName);
+      return this.readClass(
+        tx,
+        tenantId,
+        classId,
+        academicYearId,
+        timetableType,
+        examName,
+      );
     });
   }
 
@@ -220,7 +270,8 @@ export class TimetableService {
       });
       if (!schoolClass) throw new NotFoundException('Class not found');
 
-      const academicYearId = dto.academicYearId ?? (await this.resolveYearId(tx, tenantId));
+      const academicYearId =
+        dto.academicYearId ?? (await this.resolveYearId(tx, tenantId));
       const year = await tx.academicYear.findFirst({
         where: { id: academicYearId, tenantId },
         select: { id: true },
@@ -230,7 +281,9 @@ export class TimetableService {
       const timetableType = dto.timetableType;
       const examName = dto.examName?.trim() ?? '';
       if (timetableType === 'EXAMINATION' && !examName) {
-        throw new BadRequestException('An examination timetable needs an exam name');
+        throw new BadRequestException(
+          'An examination timetable needs an exam name',
+        );
       }
 
       if (dto.termId) {
@@ -238,29 +291,41 @@ export class TimetableService {
           where: { id: dto.termId, academicYearId, tenantId },
           select: { id: true },
         });
-        if (!term) throw new NotFoundException('Academic term not found for the selected year');
+        if (!term)
+          throw new NotFoundException(
+            'Academic term not found for the selected year',
+          );
       }
 
       const seen = new Set<string>();
       const byDay = new Map<string, typeof dto.cells>();
-      const assignments = new Map<string, { subjectId: string; teacherId: string }>();
+      const assignments = new Map<
+        string,
+        { subjectId: string; teacherId: string }
+      >();
       for (const cell of dto.cells) {
         this.validateTimeRange(cell.startTime, cell.endTime);
         const key = `${cell.day}:${cell.periodNo}`;
         if (seen.has(key)) {
-          throw new BadRequestException(`Duplicate cell for ${dayName(cell.day)} period ${cell.periodNo}`);
+          throw new BadRequestException(
+            `Duplicate cell for ${dayName(cell.day)} period ${cell.periodNo}`,
+          );
         }
         seen.add(key);
         byDay.set(cell.day, [...(byDay.get(cell.day) ?? []), cell]);
 
         if (cell.isBreak) {
           if (cell.subjectId || cell.teacherId) {
-            throw new BadRequestException('A break cannot carry a subject or teacher');
+            throw new BadRequestException(
+              'A break cannot carry a subject or teacher',
+            );
           }
           continue;
         }
         if (!cell.subjectId || !cell.teacherId) {
-          throw new BadRequestException('A class needs both a subject and a teacher in every lesson cell');
+          throw new BadRequestException(
+            'A class needs both a subject and a teacher in every lesson cell',
+          );
         }
         assignments.set(`${cell.subjectId}:${cell.teacherId}`, {
           subjectId: cell.subjectId,
@@ -269,7 +334,13 @@ export class TimetableService {
       }
 
       for (const pair of assignments.values()) {
-        await this.assertAssignment(tx, tenantId, dto.classId, pair.subjectId, pair.teacherId);
+        await this.assertAssignment(
+          tx,
+          tenantId,
+          dto.classId,
+          pair.subjectId,
+          pair.teacherId,
+        );
       }
 
       // An empty payload is the one supported way to empty a week; anything else
@@ -286,12 +357,19 @@ export class TimetableService {
       }
 
       // Scoped to the week being saved: a save must never reach into another type's, exam's, or year's week.
-      const scope = { tenantId, classId: dto.classId, timetableType, examName, academicYearId };
+      const scope = {
+        tenantId,
+        classId: dto.classId,
+        timetableType,
+        examName,
+        academicYearId,
+      };
       await tx.timetableEntry.deleteMany({ where: scope });
 
       if (dto.cells.length > 0) {
         const bySlot = new Map<string, (typeof dto.cells)[number]>();
-        for (const cell of dto.cells) bySlot.set(`${cell.day}:${cell.periodNo}`, cell);
+        for (const cell of dto.cells)
+          bySlot.set(`${cell.day}:${cell.periodNo}`, cell);
 
         await tx.timetableEntry.createMany({
           data: [...bySlot.values()].map((cell) => ({
@@ -312,7 +390,14 @@ export class TimetableService {
         });
       }
 
-      return this.readClass(tx, tenantId, dto.classId, academicYearId, timetableType, examName);
+      return this.readClass(
+        tx,
+        tenantId,
+        dto.classId,
+        academicYearId,
+        timetableType,
+        examName,
+      );
     });
   }
 
@@ -329,7 +414,9 @@ export class TimetableService {
       select: { id: true },
     });
     if (!assignment) {
-      throw new BadRequestException('Teacher is not assigned to that subject for this class');
+      throw new BadRequestException(
+        'Teacher is not assigned to that subject for this class',
+      );
     }
   }
 
@@ -338,7 +425,9 @@ export class TimetableService {
   // rules (two slots a day, never the same sport twice) don't apply to lessons.
 
   async findSport(tenantId: string, query: SportQueryDto) {
-    return this.prisma.withTenantRead(tenantId, (tx) => this.readSport(tx, tenantId, query));
+    return this.prisma.withTenantRead(tenantId, (tx) =>
+      this.readSport(tx, tenantId, query),
+    );
   }
 
   private async readSport(tx: any, tenantId: string, query: SportQueryDto) {
@@ -348,5 +437,4 @@ export class TimetableService {
       orderBy: [{ day: 'asc' }, { slotNo: 'asc' }],
     });
   }
-
 }

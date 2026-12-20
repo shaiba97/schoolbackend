@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PlatformAdminGuard } from '../platform/platform-admin.guard';
-import { PlatformRoleGuard, PlatformRoles } from '../platform/platform-role.guard';
+import {
+  PlatformRoleGuard,
+  PlatformRoles,
+} from '../platform/platform-role.guard';
 import { InquiriesService } from './inquiries.service';
 import { ListInquiriesDto, UpdateInquiryDto } from './dto/inquiries.dto';
 
@@ -43,7 +46,10 @@ export class InquiriesController {
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN', 'SUPPORT')
   @ApiOperation({ summary: 'Update inquiry status/subject' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() input: UpdateInquiryDto) {
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: UpdateInquiryDto,
+  ) {
     return this.inquiriesService.update(id, input);
   }
 

@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,17 +27,15 @@ export class ParentsMeService {
     private financePortal: FinancePortalService,
   ) {}
 
-  private async resolveGuardian(
-    db: Db,
-    tenantId: string,
-    userId: string,
-  ) {
+  private async resolveGuardian(db: Db, tenantId: string, userId: string) {
     const guardian = await db.guardian.findFirst({
       where: { tenantId, userId },
       select: { id: true, userId: true },
     });
     if (!guardian) {
-      throw new ForbiddenException('No guardian profile exists for this account in this school');
+      throw new ForbiddenException(
+        'No guardian profile exists for this account in this school',
+      );
     }
     return guardian;
   }
@@ -48,7 +50,8 @@ export class ParentsMeService {
       where: { tenantId, guardianId, studentId },
       select: { studentId: true },
     });
-    if (!link) throw new ForbiddenException('This student is not one of your wards');
+    if (!link)
+      throw new ForbiddenException('This student is not one of your wards');
     const student = await db.student.findFirst({
       where: { id: studentId, tenantId },
       select: { id: true },
@@ -82,7 +85,9 @@ export class ParentsMeService {
         },
       });
       if (!record) {
-        throw new ForbiddenException('No guardian profile exists for this account in this school');
+        throw new ForbiddenException(
+          'No guardian profile exists for this account in this school',
+        );
       }
       const links = await db.studentGuardian.findMany({
         where: { tenantId, guardianId: record.id },
@@ -135,7 +140,9 @@ export class ParentsMeService {
     return {
       children: links.map((link) => ({
         id: link.student.id,
-        fullName: [link.student.firstName, link.student.lastName].filter(Boolean).join(' '),
+        fullName: [link.student.firstName, link.student.lastName]
+          .filter(Boolean)
+          .join(' '),
         roleNumber: link.student.roleNumber,
         className: link.student.enrollments[0]?.schoolClass.className ?? null,
       })),
@@ -145,7 +152,12 @@ export class ParentsMeService {
   async getWardResults(tenantId: string, userId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.studentsMe.resultsForStudent(db, tenantId, student.id);
     });
   }
@@ -153,7 +165,12 @@ export class ParentsMeService {
   async getWardAttendance(tenantId: string, userId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.studentsMe.attendanceForStudent(db, tenantId, student.id);
     });
   }
@@ -161,7 +178,12 @@ export class ParentsMeService {
   async getWardTimetable(tenantId: string, userId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.studentsMe.timetableForStudent(db, tenantId, student.id);
     });
   }
@@ -169,7 +191,12 @@ export class ParentsMeService {
   async getWardCases(tenantId: string, userId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.studentsMe.casesForStudent(db, tenantId, student.id);
     });
   }
@@ -178,11 +205,19 @@ export class ParentsMeService {
     tenantId: string,
     userId: string,
     studentId: string,
-    query: { metric: 'results' | 'attendance'; window: 'week' | 'month' | '3m' | '6m' | '1y' },
+    query: {
+      metric: 'results' | 'attendance';
+      window: 'week' | 'month' | '3m' | '6m' | '1y';
+    },
   ) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.studentsMe.trendForStudent(db, tenantId, student.id, query);
     });
   }
@@ -194,7 +229,12 @@ export class ParentsMeService {
   async getWardFinance(tenantId: string, userId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (db) => {
       const guardian = await this.resolveGuardian(db, tenantId, userId);
-      const student = await this.requireWard(db, tenantId, guardian.id, studentId);
+      const student = await this.requireWard(
+        db,
+        tenantId,
+        guardian.id,
+        studentId,
+      );
       return this.financePortal.getStudentLedger(tenantId, student.id);
     });
   }

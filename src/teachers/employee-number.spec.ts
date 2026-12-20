@@ -65,7 +65,6 @@ describe('formatEmployeeNumber', () => {
   });
 });
 
-
 describe('generateTeacherEmployeeNumber', () => {
   function teacherRows(employeeNumbers: string[]) {
     return employeeNumbers.map((employeeNumber) => ({ employeeNumber }));
@@ -78,17 +77,28 @@ describe('generateTeacherEmployeeNumber', () => {
   ) {
     return {
       department: {
-        findFirst: jest.fn().mockResolvedValue(departmentName ? { name: departmentName } : null),
+        findFirst: jest
+          .fn()
+          .mockResolvedValue(departmentName ? { name: departmentName } : null),
       },
       teacher: {
         findMany: options.honourPrefixFilter
-          ? jest.fn().mockImplementation(({ where }: { where: { employeeNumber: { startsWith: string } } }) =>
-              Promise.resolve(
-                teacherRows(employeeNumbers).filter((row) =>
-                  row.employeeNumber.startsWith(where.employeeNumber.startsWith),
-                ),
-              ),
-            )
+          ? jest
+              .fn()
+              .mockImplementation(
+                ({
+                  where,
+                }: {
+                  where: { employeeNumber: { startsWith: string } };
+                }) =>
+                  Promise.resolve(
+                    teacherRows(employeeNumbers).filter((row) =>
+                      row.employeeNumber.startsWith(
+                        where.employeeNumber.startsWith,
+                      ),
+                    ),
+                  ),
+              )
           : jest.fn().mockResolvedValue(teacherRows(employeeNumbers)),
       },
     };
@@ -97,9 +107,9 @@ describe('generateTeacherEmployeeNumber', () => {
   it('uses the school code, department letter and the next sequence', async () => {
     const tx = txFor('Mathematics', [`${year}CPM001`]);
 
-    await expect(generateTeacherEmployeeNumber(tx, tenantId, 'dept-1')).resolves.toBe(
-      `${year}CPM002`,
-    );
+    await expect(
+      generateTeacherEmployeeNumber(tx, tenantId, 'dept-1'),
+    ).resolves.toBe(`${year}CPM002`);
     expect(tx.teacher.findMany).toHaveBeenCalledWith({
       where: { tenantId, employeeNumber: { startsWith: `${year}CPM` } },
       select: { employeeNumber: true },
@@ -115,7 +125,11 @@ describe('generateTeacherEmployeeNumber', () => {
     ];
     for (const [issued, expected] of cases) {
       await expect(
-        generateTeacherEmployeeNumber(txFor('Mathematics', issued), tenantId, 'dept-1'),
+        generateTeacherEmployeeNumber(
+          txFor('Mathematics', issued),
+          tenantId,
+          'dept-1',
+        ),
       ).resolves.toBe(`${year}CPM${expected}`);
     }
   });
@@ -123,9 +137,9 @@ describe('generateTeacherEmployeeNumber', () => {
   it('numbers two-word departments by the first word only', async () => {
     const tx = txFor('Arabic Language', []);
 
-    await expect(generateTeacherEmployeeNumber(tx, tenantId, 'dept-1')).resolves.toBe(
-      `${year}CPA001`,
-    );
+    await expect(
+      generateTeacherEmployeeNumber(tx, tenantId, 'dept-1'),
+    ).resolves.toBe(`${year}CPA001`);
     expect(tx.teacher.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenantId, employeeNumber: { startsWith: `${year}CPA` } },
@@ -135,16 +149,20 @@ describe('generateTeacherEmployeeNumber', () => {
 
   it('shares one sequence between departments with the same initial', async () => {
     await expect(
-      generateTeacherEmployeeNumber(txFor('Art', [`${year}CPA001`]), tenantId, 'dept-1'),
+      generateTeacherEmployeeNumber(
+        txFor('Art', [`${year}CPA001`]),
+        tenantId,
+        'dept-1',
+      ),
     ).resolves.toBe(`${year}CPA002`);
   });
 
   it('marks a teacher with no department as X and starts at 001', async () => {
     const tx = txFor(null, []);
 
-    await expect(generateTeacherEmployeeNumber(tx, tenantId, null)).resolves.toBe(
-      `${year}CPX001`,
-    );
+    await expect(
+      generateTeacherEmployeeNumber(tx, tenantId, null),
+    ).resolves.toBe(`${year}CPX001`);
     expect(tx.department.findFirst).not.toHaveBeenCalled();
   });
 
@@ -169,16 +187,23 @@ describe('generateTeacherEmployeeNumber', () => {
 
     // CPMA003 belongs to a different department letter, so two rows match the
     // prefix and 003 is the next free number.
-    await expect(generateTeacherEmployeeNumber(tx, tenantId, 'dept-1')).resolves.toBe(
-      `${year}CPA003`,
-    );
+    await expect(
+      generateTeacherEmployeeNumber(tx, tenantId, 'dept-1'),
+    ).resolves.toBe(`${year}CPA003`);
   });
 
   it('carries the sequence past 100 rather than capping it', async () => {
-    const issued = Array.from({ length: 100 }, (_v, i) => `${year}CPM${String(i + 1).padStart(3, '0')}`);
+    const issued = Array.from(
+      { length: 100 },
+      (_v, i) => `${year}CPM${String(i + 1).padStart(3, '0')}`,
+    );
 
     await expect(
-      generateTeacherEmployeeNumber(txFor('Mathematics', issued), tenantId, 'dept-1'),
+      generateTeacherEmployeeNumber(
+        txFor('Mathematics', issued),
+        tenantId,
+        'dept-1',
+      ),
     ).resolves.toBe(`${year}CPM101`);
   });
 });

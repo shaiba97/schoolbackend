@@ -12,7 +12,10 @@ describe('CreateSchoolClassDto', () => {
       capacity: 30,
     });
 
-    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
 
     expect(errors).toHaveLength(0);
   });
@@ -25,7 +28,10 @@ describe('CreateSchoolClassDto', () => {
       gender: 'COED',
     });
 
-    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
 
     expect(errors.some((error) => error.property === 'gender')).toBe(true);
   });
@@ -40,7 +46,10 @@ describe('CreateSchoolClassDto', () => {
         [field]: 'x',
       });
 
-      const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+      const errors = await validate(dto, {
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      });
 
       expect(errors.length).toBeGreaterThan(0);
       expect(errors[0].property).toBe(field);

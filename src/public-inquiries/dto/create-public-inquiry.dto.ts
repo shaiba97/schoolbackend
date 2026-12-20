@@ -26,13 +26,21 @@ enum InquiryRegion {
 export { InquiryRegion };
 
 export class CreatePublicInquiryDto {
-  @ApiProperty({ description: 'Prospect full name', minLength: 2, maxLength: 120 })
+  @ApiProperty({
+    description: 'Prospect full name',
+    minLength: 2,
+    maxLength: 120,
+  })
   @IsString()
   @Transform(({ value }) => String(value ?? '').trim())
   @Length(2, 120)
   fullName: string;
 
-  @ApiProperty({ description: 'School or group name', minLength: 2, maxLength: 160 })
+  @ApiProperty({
+    description: 'School or group name',
+    minLength: 2,
+    maxLength: 160,
+  })
   @IsString()
   @Transform(({ value }) => String(value ?? '').trim())
   @Length(2, 160)
@@ -40,16 +48,22 @@ export class CreatePublicInquiryDto {
 
   @ApiProperty({ description: 'Contact email address' })
   @IsEmail()
-  @Transform(({ value }) => String(value ?? '').trim().toLowerCase())
+  @Transform(({ value }) =>
+    String(value ?? '')
+      .trim()
+      .toLowerCase(),
+  )
   email: string;
 
   @ApiProperty({
-    description: 'Phone or WhatsApp number, optionally with a leading country code',
+    description:
+      'Phone or WhatsApp number, optionally with a leading country code',
   })
   @IsString()
   @Transform(({ value }) => String(value ?? '').trim())
   @Matches(/^\+?[0-9][0-9\s-]{6,29}$/, {
-    message: 'phone must be digits, optionally starting with +, with spaces or dashes',
+    message:
+      'phone must be digits, optionally starting with +, with spaces or dashes',
   })
   phone: string;
 
@@ -57,7 +71,11 @@ export class CreatePublicInquiryDto {
   @IsEnum(InquiryRegion)
   region: InquiryRegion;
 
-  @ApiProperty({ description: 'Request details', minLength: 10, maxLength: 2000 })
+  @ApiProperty({
+    description: 'Request details',
+    minLength: 10,
+    maxLength: 2000,
+  })
   @IsString()
   @Transform(({ value }) => String(value ?? '').trim())
   @Length(10, 2000)

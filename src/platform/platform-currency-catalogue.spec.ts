@@ -7,7 +7,9 @@ import {
 
 describe('CURRENCY_CATALOGUE', () => {
   it('covers the base currency and every supported market', () => {
-    expect([...CURRENCY_CATALOGUE.map((currency) => currency.code)].sort()).toEqual([
+    expect(
+      [...CURRENCY_CATALOGUE.map((currency) => currency.code)].sort(),
+    ).toEqual([
       'AED',
       'AOA',
       'BHD',
@@ -89,9 +91,9 @@ describe('CURRENCY_CATALOGUE', () => {
     const marketCurrencies = new Set(
       MARKETS.map((market) => market.currency.code),
     );
-    const otherCurrencies = CURRENCY_CATALOGUE.map((currency) => currency.code).filter(
-      (code) => !marketCurrencies.has(code),
-    );
+    const otherCurrencies = CURRENCY_CATALOGUE.map(
+      (currency) => currency.code,
+    ).filter((code) => !marketCurrencies.has(code));
     // USD and EUR are the two currencies the platform can price in that no
     // market in the list bills in.
     expect(otherCurrencies.sort()).toEqual(['EUR', 'USD']);

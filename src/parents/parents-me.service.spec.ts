@@ -22,8 +22,12 @@ const WARD_ID = 'student-1';
 
 function setup(store: ParentsMockDb) {
   const prisma = {
-    withTenantRead: jest.fn((_tenantId: string, fn: (db: any) => unknown) => fn(store)),
-    withTenant: jest.fn((_tenantId: string, fn: (db: any) => unknown) => fn(store)),
+    withTenantRead: jest.fn((_tenantId: string, fn: (db: any) => unknown) =>
+      fn(store),
+    ),
+    withTenant: jest.fn((_tenantId: string, fn: (db: any) => unknown) =>
+      fn(store),
+    ),
   };
   const studentsMe: StudentsMeMock = {
     resultsForStudent: jest.fn(),
@@ -34,7 +38,9 @@ function setup(store: ParentsMockDb) {
   };
   const jwt = { signAsync: jest.fn().mockResolvedValue('ticket-abc') };
   const financePortal: any = {
-    getStudentLedger: jest.fn(async (_t: string, studentId: string) => ({ ledger: studentId })),
+    getStudentLedger: jest.fn(async (_t: string, studentId: string) => ({
+      ledger: studentId,
+    })),
   };
   const service = new ParentsMeService(
     prisma as never,
@@ -67,8 +73,8 @@ describe('ParentsMeService ward scoping', () => {
           id: WARD_ID,
           firstName: 'Alaa',
           lastName: 'Din',
-              roleNumber: '26CS1R01',
-              enrollments: [{ schoolClass: { className: 'CS 1' } }],
+          roleNumber: '26CS1R01',
+          enrollments: [{ schoolClass: { className: 'CS 1' } }],
         },
       },
     ]);
@@ -77,7 +83,14 @@ describe('ParentsMeService ward scoping', () => {
     const result = await service.listChildren(TENANT, GUARDIAN_USER);
 
     expect(result).toEqual({
-      children: [{ id: WARD_ID, fullName: 'Alaa Din', roleNumber: '26CS1R01', className: 'CS 1' }],
+      children: [
+        {
+          id: WARD_ID,
+          fullName: 'Alaa Din',
+          roleNumber: '26CS1R01',
+          className: 'CS 1',
+        },
+      ],
     });
   });
 
@@ -86,9 +99,9 @@ describe('ParentsMeService ward scoping', () => {
     store.guardian.findFirst.mockResolvedValue(null);
     const { service } = setup(store);
 
-    await expect(service.listChildren(TENANT, 'stranger')).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.listChildren(TENANT, 'stranger'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it("reads published results for the caller's own ward", async () => {
@@ -102,7 +115,11 @@ describe('ParentsMeService ward scoping', () => {
     const result = await service.getWardResults(TENANT, GUARDIAN_USER, WARD_ID);
 
     expect(result).toEqual(rows);
-    expect(studentsMe.resultsForStudent).toHaveBeenCalledWith(expect.anything(), TENANT, WARD_ID);
+    expect(studentsMe.resultsForStudent).toHaveBeenCalledWith(
+      expect.anything(),
+      TENANT,
+      WARD_ID,
+    );
   });
 
   it("403s results for another family's child", async () => {
@@ -122,23 +139,20 @@ describe('ParentsMeService ward scoping', () => {
     ['cases', 'getWardCases', 'casesForStudent'],
   ])('ward %s', (_label, serviceMethod, studentsMeMethod) => {
     const wardCalls = {
-      getWardAttendance: (
-        service: ParentsMeService,
-        wardId: string,
-      ) => service.getWardAttendance(TENANT, GUARDIAN_USER, wardId),
-      getWardTimetable: (
-        service: ParentsMeService,
-        wardId: string,
-      ) => service.getWardTimetable(TENANT, GUARDIAN_USER, wardId),
-      getWardCases: (
-        service: ParentsMeService,
-        wardId: string,
-      ) => service.getWardCases(TENANT, GUARDIAN_USER, wardId),
+      getWardAttendance: (service: ParentsMeService, wardId: string) =>
+        service.getWardAttendance(TENANT, GUARDIAN_USER, wardId),
+      getWardTimetable: (service: ParentsMeService, wardId: string) =>
+        service.getWardTimetable(TENANT, GUARDIAN_USER, wardId),
+      getWardCases: (service: ParentsMeService, wardId: string) =>
+        service.getWardCases(TENANT, GUARDIAN_USER, wardId),
     } as const;
     const studentsMeMocks = {
-      attendanceForStudent: (studentsMe: StudentsMeMock) => studentsMe.attendanceForStudent,
-      timetableForStudent: (studentsMe: StudentsMeMock) => studentsMe.timetableForStudent,
-      casesForStudent: (studentsMe: StudentsMeMock) => studentsMe.casesForStudent,
+      attendanceForStudent: (studentsMe: StudentsMeMock) =>
+        studentsMe.attendanceForStudent,
+      timetableForStudent: (studentsMe: StudentsMeMock) =>
+        studentsMe.timetableForStudent,
+      casesForStudent: (studentsMe: StudentsMeMock) =>
+        studentsMe.casesForStudent,
     } as const;
 
     it("delegates for the caller's own ward", async () => {
@@ -147,15 +161,20 @@ describe('ParentsMeService ward scoping', () => {
       store.student.findFirst.mockResolvedValue({ id: WARD_ID });
       const { service, studentsMe } = setup(store);
       const payload = { ok: true };
-      studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](studentsMe).mockResolvedValue(
-        payload,
-      );
+      studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](
+        studentsMe,
+      ).mockResolvedValue(payload);
 
-      const result = await wardCalls[serviceMethod as keyof typeof wardCalls](service, WARD_ID);
+      const result = await wardCalls[serviceMethod as keyof typeof wardCalls](
+        service,
+        WARD_ID,
+      );
 
       expect(result).toEqual(payload);
       expect(
-        studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](studentsMe),
+        studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](
+          studentsMe,
+        ),
       ).toHaveBeenCalledWith(expect.anything(), TENANT, WARD_ID);
     });
 
@@ -165,10 +184,15 @@ describe('ParentsMeService ward scoping', () => {
       const { service, studentsMe } = setup(store);
 
       await expect(
-        wardCalls[serviceMethod as keyof typeof wardCalls](service, 'other-child'),
+        wardCalls[serviceMethod as keyof typeof wardCalls](
+          service,
+          'other-child',
+        ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(
-        studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](studentsMe),
+        studentsMeMocks[studentsMeMethod as keyof typeof studentsMeMocks](
+          studentsMe,
+        ),
       ).not.toHaveBeenCalled();
     });
   });
@@ -184,16 +208,26 @@ describe('ParentsMeService ward scoping', () => {
       const payload = { delta: null };
       studentsMe.trendForStudent.mockResolvedValue(payload);
 
-      const result = await service.getWardTrend(TENANT, GUARDIAN_USER, WARD_ID, {
-        metric: query.metric,
-        window: query.window,
-      });
+      const result = await service.getWardTrend(
+        TENANT,
+        GUARDIAN_USER,
+        WARD_ID,
+        {
+          metric: query.metric,
+          window: query.window,
+        },
+      );
 
       expect(result).toEqual(payload);
-      expect(studentsMe.trendForStudent).toHaveBeenCalledWith(expect.anything(), TENANT, WARD_ID, {
-        metric: 'results',
-        window: 'month',
-      });
+      expect(studentsMe.trendForStudent).toHaveBeenCalledWith(
+        expect.anything(),
+        TENANT,
+        WARD_ID,
+        {
+          metric: 'results',
+          window: 'month',
+        },
+      );
     });
 
     it("403s another family's child without touching student data", async () => {
@@ -221,11 +255,20 @@ describe('ParentsMeService ward scoping', () => {
 
     it("returns the ledger of the caller's own ward via the finance portal", async () => {
       const { service, financePortal } = setup(wardOk());
-      financePortal.getStudentLedger.mockResolvedValue({ totals: { balance: 42 } });
+      financePortal.getStudentLedger.mockResolvedValue({
+        totals: { balance: 42 },
+      });
 
-      const result = await service.getWardFinance(TENANT, GUARDIAN_USER, WARD_ID);
+      const result = await service.getWardFinance(
+        TENANT,
+        GUARDIAN_USER,
+        WARD_ID,
+      );
 
-      expect(financePortal.getStudentLedger).toHaveBeenCalledWith(TENANT, WARD_ID);
+      expect(financePortal.getStudentLedger).toHaveBeenCalledWith(
+        TENANT,
+        WARD_ID,
+      );
       expect(result).toEqual({ totals: { balance: 42 } });
     });
 
@@ -259,9 +302,9 @@ describe('ParentsMeService ward scoping', () => {
     store.guardian.findFirst.mockResolvedValue(null);
     const { service, jwt } = setup(store);
 
-    await expect(service.mintSocketTicket(TENANT, 'stranger')).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.mintSocketTicket(TENANT, 'stranger'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(jwt.signAsync).not.toHaveBeenCalled();
   });
 
@@ -302,8 +345,18 @@ describe('ParentsMeService ward scoping', () => {
         guardianNumber: '26CPG0001',
       });
       expect(result.relationships).toEqual([
-        { studentId: 's-1', studentName: 'Alaa Din', relationship: 'Mother', isPrimary: true },
-        { studentId: 's-2', studentName: 'Omer', relationship: 'Aunt', isPrimary: false },
+        {
+          studentId: 's-1',
+          studentName: 'Alaa Din',
+          relationship: 'Mother',
+          isPrimary: true,
+        },
+        {
+          studentId: 's-2',
+          studentName: 'Omer',
+          relationship: 'Aunt',
+          isPrimary: false,
+        },
       ]);
     });
 
@@ -312,9 +365,9 @@ describe('ParentsMeService ward scoping', () => {
       store.guardian.findFirst.mockResolvedValue(null);
       const { service } = setup(store);
 
-      await expect(service.getProfile(TENANT, 'stranger')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        service.getProfile(TENANT, 'stranger'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

@@ -1,16 +1,34 @@
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateStudentDto, UpdateStudentDto } from './dto/student.dto';
 import { StudentQueryDto } from './dto/student-query.dto';
-import { CreateStudentGuardianDto, LinkGuardianDto, STUDENT_STATUSES, UpdateStudentGuardianDto, UpdateStudentStatusDto } from './dto/guardian.dto';
+import {
+  CreateStudentGuardianDto,
+  LinkGuardianDto,
+  STUDENT_STATUSES,
+  UpdateStudentGuardianDto,
+  UpdateStudentStatusDto,
+} from './dto/guardian.dto';
 import { EnrollStudentDto, UpdateEnrollmentDto } from './dto/enrollment.dto';
-import type { CreateAdmissionDto, AdmissionDocumentDto } from './dto/admission.dto';
+import type {
+  CreateAdmissionDto,
+  AdmissionDocumentDto,
+} from './dto/admission.dto';
 import { PaginatedResult } from '../common/pagination/pagination.dto';
-import { isStorageKey, StorageService, type StoredObject } from '../storage/storage.service';
+import {
+  isStorageKey,
+  StorageService,
+  type StoredObject,
+} from '../storage/storage.service';
 import { generateGuardianNumber } from './guardian-number';
 
 const SCIENCE_FIELDS = ['COMPUTER', 'BIOLOGY', 'ENGINEERING'];
@@ -29,7 +47,10 @@ const safeUserSelect = {
 
 @Injectable()
 export class StudentsService {
-  constructor(private prisma: PrismaService, private storage: StorageService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+  ) {}
 
   /**
    * Field-of-study rule for 2nd/3rd grade Secondary: SCIENCE track takes
@@ -38,7 +59,11 @@ export class StudentsService {
    * must be absent.
    */
   private assertEnrollmentFieldValid(
-    schoolClass: { educationLevel: string; grade: string; track: string | null },
+    schoolClass: {
+      educationLevel: string;
+      grade: string;
+      track: string | null;
+    },
     field?: string | null,
   ): void {
     const isFieldSecondary =
@@ -46,12 +71,18 @@ export class StudentsService {
       (schoolClass.grade === 'SECOND' || schoolClass.grade === 'THIRD');
     if (!isFieldSecondary) {
       if (field) {
-        throw new BadRequestException('Field of study applies to 2nd/3rd grade Secondary only');
+        throw new BadRequestException(
+          'Field of study applies to 2nd/3rd grade Secondary only',
+        );
       }
       return;
     }
     const allowed =
-      schoolClass.track === 'SCIENCE' ? SCIENCE_FIELDS : schoolClass.track === 'ART' ? ART_FIELDS : [];
+      schoolClass.track === 'SCIENCE'
+        ? SCIENCE_FIELDS
+        : schoolClass.track === 'ART'
+          ? ART_FIELDS
+          : [];
     const gradeLabel = schoolClass.grade === 'SECOND' ? '2nd' : '3rd';
     if (!field) {
       throw new BadRequestException(
@@ -70,7 +101,11 @@ export class StudentsService {
    * are auto-designed. A concurrent duplicate still surfaces via the unique
    * constraint mapped by the callers.
    */
-  private async resolveGuardianNumber(tx: any, tenantId: string, explicit?: string): Promise<string> {
+  private async resolveGuardianNumber(
+    tx: any,
+    tenantId: string,
+    explicit?: string,
+  ): Promise<string> {
     const trimmed = explicit?.trim() || undefined;
     if (trimmed) {
       const clash = await tx.guardian.findFirst({
@@ -84,7 +119,9 @@ export class StudentsService {
       return await generateGuardianNumber(tx, tenantId);
     } catch (error) {
       throw new ConflictException(
-        error instanceof Error ? error.message : 'Could not assign a guardian number',
+        error instanceof Error
+          ? error.message
+          : 'Could not assign a guardian number',
       );
     }
   }
@@ -94,15 +131,24 @@ export class StudentsService {
       throw new BadRequestException('X-Tenant-Id must be a valid UUID');
     }
     const linkingGuardian = !!dto.guardian.guardianId;
-    if (!dto.student.firstName?.trim() || (!linkingGuardian && !dto.guardian.firstName?.trim())) {
+    if (
+      !dto.student.firstName?.trim() ||
+      (!linkingGuardian && !dto.guardian.firstName?.trim())
+    ) {
       throw new BadRequestException('Student and guardian names are required');
     }
     this.validateAdmissionDocuments(tenantId, dto);
 
     await this.prisma.withTenantRead(tenantId, async (tx) => {
       const [academicYear, schoolClass] = await Promise.all([
-        tx.academicYear.findFirst({ where: { id: dto.enrollment.academicYearId, tenantId }, select: { id: true } }),
-        tx.schoolClass.findFirst({ where: { id: dto.enrollment.classId, tenantId }, select: { id: true, educationLevel: true, grade: true, track: true } }),
+        tx.academicYear.findFirst({
+          where: { id: dto.enrollment.academicYearId, tenantId },
+          select: { id: true },
+        }),
+        tx.schoolClass.findFirst({
+          where: { id: dto.enrollment.classId, tenantId },
+          select: { id: true, educationLevel: true, grade: true, track: true },
+        }),
       ]);
       if (!academicYear) throw new NotFoundException('Academic year not found');
       if (!schoolClass) throw new NotFoundException('Class not found');
@@ -111,11 +157,18 @@ export class StudentsService {
 
     const [studentPasswordHash, guardianPasswordHash] = await Promise.all([
       bcrypt.hash(dto.student.password, 12),
-      linkingGuardian ? Promise.resolve('') : bcrypt.hash(dto.guardian.password, 12),
+      linkingGuardian
+        ? Promise.resolve('')
+        : bcrypt.hash(dto.guardian.password, 12),
     ]);
     const studentId = randomUUID();
-    let guardianId = linkingGuardian ? (dto.guardian.guardianId as string) : randomUUID();
-    const movedDocuments: Array<{ input: AdmissionDocumentDto; stored: StoredObject }> = [];
+    let guardianId = linkingGuardian
+      ? (dto.guardian.guardianId as string)
+      : randomUUID();
+    const movedDocuments: Array<{
+      input: AdmissionDocumentDto;
+      stored: StoredObject;
+    }> = [];
 
     try {
       for (const document of dto.documents) {
@@ -127,7 +180,9 @@ export class StudentsService {
         });
         movedDocuments.push({ input: document, stored });
         if (stored.size !== document.size) {
-          throw new BadRequestException(`Uploaded file size changed for ${document.originalName}`);
+          throw new BadRequestException(
+            `Uploaded file size changed for ${document.originalName}`,
+          );
         }
       }
 
@@ -144,12 +199,19 @@ export class StudentsService {
           },
           select: { id: true },
         });
-        const studentRole = await this.ensureRole(tx, tenantId, 'STUDENT', 'Student');
+        const studentRole = await this.ensureRole(
+          tx,
+          tenantId,
+          'STUDENT',
+          'Student',
+        );
         const studentMembership = await tx.tenantMembership.create({
           data: { tenantId, userId: studentUser.id, status: 'ACTIVE' },
           select: { id: true },
         });
-        await tx.membershipRole.create({ data: { membershipId: studentMembership.id, roleId: studentRole.id } });
+        await tx.membershipRole.create({
+          data: { membershipId: studentMembership.id, roleId: studentRole.id },
+        });
         let guardianUserId: string | null = null;
         if (!linkingGuardian) {
           const guardianUser = await tx.user.create({
@@ -163,12 +225,22 @@ export class StudentsService {
             select: { id: true },
           });
           guardianUserId = guardianUser.id;
-          const guardianRole = await this.ensureRole(tx, tenantId, 'PARENT', 'Parent');
+          const guardianRole = await this.ensureRole(
+            tx,
+            tenantId,
+            'PARENT',
+            'Parent',
+          );
           const guardianMembership = await tx.tenantMembership.create({
             data: { tenantId, userId: guardianUser.id, status: 'ACTIVE' },
             select: { id: true },
           });
-          await tx.membershipRole.create({ data: { membershipId: guardianMembership.id, roleId: guardianRole.id } });
+          await tx.membershipRole.create({
+            data: {
+              membershipId: guardianMembership.id,
+              roleId: guardianRole.id,
+            },
+          });
         }
 
         const student = await tx.student.create({
@@ -182,7 +254,9 @@ export class StudentsService {
             lastName: dto.student.lastName?.trim() || undefined,
             motherFullname: dto.student.motherFullname?.trim() || undefined,
             fatherFullname: dto.student.fatherFullname?.trim() || undefined,
-            dateOfBirth: dto.student.dateOfBirth ? new Date(dto.student.dateOfBirth) : undefined,
+            dateOfBirth: dto.student.dateOfBirth
+              ? new Date(dto.student.dateOfBirth)
+              : undefined,
             gender: dto.student.gender as any,
             educationLevel: dto.student.educationLevel as any,
             grade: dto.student.grade,
@@ -191,8 +265,12 @@ export class StudentsService {
             address: dto.student.address,
             isTransferred: dto.student.isTransferred ?? false,
             formerSchoolName: dto.student.formerSchoolName?.trim() || undefined,
-            admissionDate: dto.student.admissionDate ? new Date(dto.student.admissionDate) : new Date(),
-            photoUrl: movedDocuments.find(({ input }) => input.documentType === 'PROFILE_IMAGE')?.stored.objectKey,
+            admissionDate: dto.student.admissionDate
+              ? new Date(dto.student.admissionDate)
+              : new Date(),
+            photoUrl: movedDocuments.find(
+              ({ input }) => input.documentType === 'PROFILE_IMAGE',
+            )?.stored.objectKey,
             status: 'ACTIVE',
           },
           select: {
@@ -229,7 +307,15 @@ export class StudentsService {
           email: true,
           address: true,
         } as const;
-        let guardian: { id: string; guardianNumber: string | null; firstName: string; lastName: string | null; phone: string | null; email: string | null; address: string | null };
+        let guardian: {
+          id: string;
+          guardianNumber: string | null;
+          firstName: string;
+          lastName: string | null;
+          phone: string | null;
+          email: string | null;
+          address: string | null;
+        };
         if (linkingGuardian) {
           const existing = await tx.guardian.findFirst({
             where: { id: dto.guardian.guardianId, tenantId },
@@ -244,7 +330,11 @@ export class StudentsService {
               id: guardianId,
               tenantId,
               userId: guardianUserId as string,
-              guardianNumber: await this.resolveGuardianNumber(tx, tenantId, dto.guardian.guardianNumber),
+              guardianNumber: await this.resolveGuardianNumber(
+                tx,
+                tenantId,
+                dto.guardian.guardianNumber,
+              ),
               firstName: dto.guardian.firstName.trim(),
               lastName: dto.guardian.lastName?.trim() || undefined,
               phone: dto.guardian.phone,
@@ -269,7 +359,16 @@ export class StudentsService {
             isPrimary: true,
             canPickup: true,
             emergencyContact: true,
-            guardian: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, guardianNumber: true } },
+            guardian: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                phone: true,
+                email: true,
+                guardianNumber: true,
+              },
+            },
           },
         });
         const enrollment = await tx.studentEnrollment.create({
@@ -284,7 +383,15 @@ export class StudentsService {
           select: {
             id: true,
             status: true,
-            academicYear: { select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } },
+            academicYear: {
+              select: {
+                id: true,
+                name: true,
+                startsOn: true,
+                endsOn: true,
+                isCurrent: true,
+              },
+            },
             schoolClass: {
               select: {
                 id: true,
@@ -308,7 +415,8 @@ export class StudentsService {
               studentId,
               documentType: input.documentType,
               objectKey: stored.objectKey,
-              originalName: input.originalName.split(/[\\/]/).pop() || input.originalName,
+              originalName:
+                input.originalName.split(/[\\/]/).pop() || input.originalName,
               contentType: input.contentType,
               size: stored.size,
             },
@@ -324,17 +432,26 @@ export class StudentsService {
           documents.push(document);
         }
         return {
-          student: { ...student, enrollments: [enrollment], guardians: [guardianLink], documents },
+          student: {
+            ...student,
+            enrollments: [enrollment],
+            guardians: [guardianLink],
+            documents,
+          },
           guardian,
           enrollment,
         };
       });
     } catch (error) {
       await Promise.all(
-        movedDocuments.map(({ stored }) => this.storage.deleteObject(stored.objectKey).catch(() => undefined)),
+        movedDocuments.map(({ stored }) =>
+          this.storage.deleteObject(stored.objectKey).catch(() => undefined),
+        ),
       );
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('An admission with this role number or account already exists');
+        throw new ConflictException(
+          'An admission with this role number or account already exists',
+        );
       }
       throw error;
     }
@@ -352,10 +469,19 @@ export class StudentsService {
           passwordHash,
         },
       });
-      const membership = await tx.tenantMembership.create({ data: { tenantId, userId: user.id, status: 'ACTIVE' } });
-      let role = await tx.role.findFirst({ where: { tenantId, slug: 'STUDENT' } });
-      if (!role) role = await tx.role.create({ data: { tenantId, name: 'Student', slug: 'STUDENT', scope: 'TENANT' } });
-      await tx.membershipRole.create({ data: { membershipId: membership.id, roleId: role.id } });
+      const membership = await tx.tenantMembership.create({
+        data: { tenantId, userId: user.id, status: 'ACTIVE' },
+      });
+      let role = await tx.role.findFirst({
+        where: { tenantId, slug: 'STUDENT' },
+      });
+      if (!role)
+        role = await tx.role.create({
+          data: { tenantId, name: 'Student', slug: 'STUDENT', scope: 'TENANT' },
+        });
+      await tx.membershipRole.create({
+        data: { membershipId: membership.id, roleId: role.id },
+      });
       return tx.student.create({
         data: {
           tenantId,
@@ -375,28 +501,44 @@ export class StudentsService {
           address: dto.address,
           isTransferred: dto.isTransferred,
           formerSchoolName: dto.formerSchoolName,
-          admissionDate: dto.admissionDate ? new Date(dto.admissionDate) : undefined,
+          admissionDate: dto.admissionDate
+            ? new Date(dto.admissionDate)
+            : undefined,
         },
-        select: { id: true, roleNumber: true, firstName: true, lastName: true, status: true, user: { select: safeUserSelect } },
+        select: {
+          id: true,
+          roleNumber: true,
+          firstName: true,
+          lastName: true,
+          status: true,
+          user: { select: safeUserSelect },
+        },
       });
     });
   }
 
-  async findAll(tenantId: string, query: StudentQueryDto): Promise<PaginatedResult<any>> {
+  async findAll(
+    tenantId: string,
+    query: StudentQueryDto,
+  ): Promise<PaginatedResult<any>> {
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
     const search = query.search?.trim();
-  const where: any = {
-    tenantId,
-    ...(query.status ? { status: query.status } : {}),
-    ...(query.educationLevel ? { educationLevel: query.educationLevel } : {}),
-    ...(query.grade !== undefined ? { grade: query.grade } : {}),
-    ...(query.isTransferred !== undefined ? { isTransferred: query.isTransferred } : {}),
+    const where: any = {
+      tenantId,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.educationLevel ? { educationLevel: query.educationLevel } : {}),
+      ...(query.grade !== undefined ? { grade: query.grade } : {}),
+      ...(query.isTransferred !== undefined
+        ? { isTransferred: query.isTransferred }
+        : {}),
       ...(query.academicYearId || query.classId
         ? {
             enrollments: {
               some: {
-                ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
+                ...(query.academicYearId
+                  ? { academicYearId: query.academicYearId }
+                  : {}),
                 ...(query.classId ? { classId: query.classId } : {}),
               },
             },
@@ -441,7 +583,9 @@ export class StudentsService {
               select: {
                 relationship: true,
                 isPrimary: true,
-                guardian: { select: { firstName: true, lastName: true, phone: true } },
+                guardian: {
+                  select: { firstName: true, lastName: true, phone: true },
+                },
               },
             },
             enrollments: {
@@ -451,10 +595,20 @@ export class StudentsService {
                 id: true,
                 status: true,
                 academicYear: { select: { id: true, name: true } },
-                schoolClass: { select: { id: true, className: true, educationLevel: true, grade: true, track: true } },
+                schoolClass: {
+                  select: {
+                    id: true,
+                    className: true,
+                    educationLevel: true,
+                    grade: true,
+                    track: true,
+                  },
+                },
               },
             },
-            _count: { select: { enrollments: true, guardians: true, documents: true } },
+            _count: {
+              select: { enrollments: true, guardians: true, documents: true },
+            },
           },
           orderBy: { createdAt: 'desc' },
           skip,
@@ -494,13 +648,42 @@ export class StudentsService {
           createdAt: true,
           updatedAt: true,
           user: { select: safeUserSelect },
-          guardians: { include: { guardian: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, guardianNumber: true } } } },
+          guardians: {
+            include: {
+              guardian: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  phone: true,
+                  email: true,
+                  guardianNumber: true,
+                },
+              },
+            },
+          },
           documents: true,
           enrollments: {
             orderBy: { enrolledOn: 'desc' },
             include: {
-              academicYear: { select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } },
-              schoolClass: { select: { id: true, className: true, educationLevel: true, grade: true, track: true } },
+              academicYear: {
+                select: {
+                  id: true,
+                  name: true,
+                  startsOn: true,
+                  endsOn: true,
+                  isCurrent: true,
+                },
+              },
+              schoolClass: {
+                select: {
+                  id: true,
+                  className: true,
+                  educationLevel: true,
+                  grade: true,
+                  track: true,
+                },
+              },
             },
           },
         },
@@ -513,8 +696,28 @@ export class StudentsService {
   async referenceData(tenantId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const [years, classes] = await Promise.all([
-        tx.academicYear.findMany({ where: { tenantId }, orderBy: { startsOn: 'desc' }, select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } }),
-        tx.schoolClass.findMany({ where: { tenantId }, orderBy: { className: 'asc' }, select: { id: true, className: true, educationLevel: true, grade: true, track: true } }),
+        tx.academicYear.findMany({
+          where: { tenantId },
+          orderBy: { startsOn: 'desc' },
+          select: {
+            id: true,
+            name: true,
+            startsOn: true,
+            endsOn: true,
+            isCurrent: true,
+          },
+        }),
+        tx.schoolClass.findMany({
+          where: { tenantId },
+          orderBy: { className: 'asc' },
+          select: {
+            id: true,
+            className: true,
+            educationLevel: true,
+            grade: true,
+            track: true,
+          },
+        }),
       ]);
       return { years, classes };
     });
@@ -529,7 +732,14 @@ export class StudentsService {
           id: true,
           status: true,
           enrolledOn: true,
-          student: { select: { id: true, roleNumber: true, firstName: true, lastName: true } },
+          student: {
+            select: {
+              id: true,
+              roleNumber: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
           academicYear: { select: { id: true, name: true } },
           schoolClass: { select: { id: true, className: true } },
         },
@@ -596,7 +806,15 @@ export class StudentsService {
           address: true,
           students: {
             include: {
-              student: { select: { id: true, firstName: true, lastName: true, roleNumber: true, status: true } },
+              student: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  roleNumber: true,
+                  status: true,
+                },
+              },
             },
             orderBy: { student: { firstName: 'asc' } },
           },
@@ -609,7 +827,10 @@ export class StudentsService {
 
   async update(tenantId: string, id: string, dto: UpdateStudentDto) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.student.findFirst({ where: { id, tenantId }, select: { id: true, userId: true } });
+      const existing = await tx.student.findFirst({
+        where: { id, tenantId },
+        select: { id: true, userId: true },
+      });
       if (!existing) throw new NotFoundException('Student not found');
       const data: any = {
         firstName: dto.firstName,
@@ -630,16 +851,25 @@ export class StudentsService {
       };
       const student = await tx.student.update({ where: { id }, data });
       if (existing.userId && (dto.firstName || dto.lastName)) {
-        await tx.user.update({ where: { id: existing.userId }, data: { firstName: dto.firstName, lastName: dto.lastName } });
+        await tx.user.update({
+          where: { id: existing.userId },
+          data: { firstName: dto.firstName, lastName: dto.lastName },
+        });
       }
       return student;
     });
   }
 
   async remove(tenantId: string, id: string, confirm?: string) {
-    if (confirm !== 'true') throw new BadRequestException('Destructive action requires confirm=true query parameter');
+    if (confirm !== 'true')
+      throw new BadRequestException(
+        'Destructive action requires confirm=true query parameter',
+      );
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.student.findFirst({ where: { id, tenantId }, select: { id: true } });
+      const existing = await tx.student.findFirst({
+        where: { id, tenantId },
+        select: { id: true },
+      });
       if (!existing) throw new NotFoundException('Student not found');
       await tx.student.delete({ where: { id } });
       return { deleted: true };
@@ -648,9 +878,14 @@ export class StudentsService {
 
   async enroll(tenantId: string, studentId: string, dto: EnrollStudentDto) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
-      const year = await tx.academicYear.findFirst({ where: { id: dto.academicYearId, tenantId } });
+      const year = await tx.academicYear.findFirst({
+        where: { id: dto.academicYearId, tenantId },
+      });
       if (!year) throw new NotFoundException('Academic year not found');
       const schoolClass = await tx.schoolClass.findFirst({
         where: { id: dto.classId, tenantId },
@@ -658,38 +893,95 @@ export class StudentsService {
       });
       if (!schoolClass) throw new NotFoundException('Class not found');
       this.assertEnrollmentFieldValid(schoolClass, dto.field);
-      const existing = await tx.studentEnrollment.findFirst({ where: { studentId, academicYearId: dto.academicYearId, tenantId } });
-      if (existing) throw new ConflictException('Student already enrolled in this academic year');
-      return tx.studentEnrollment.create({ data: { tenantId, studentId, academicYearId: dto.academicYearId, classId: dto.classId, status: (dto.status as any) || 'ACTIVE', field: (dto.field as any) || undefined }, include: { academicYear: true, schoolClass: true } });
+      const existing = await tx.studentEnrollment.findFirst({
+        where: { studentId, academicYearId: dto.academicYearId, tenantId },
+      });
+      if (existing)
+        throw new ConflictException(
+          'Student already enrolled in this academic year',
+        );
+      return tx.studentEnrollment.create({
+        data: {
+          tenantId,
+          studentId,
+          academicYearId: dto.academicYearId,
+          classId: dto.classId,
+          status: (dto.status as any) || 'ACTIVE',
+          field: (dto.field as any) || undefined,
+        },
+        include: { academicYear: true, schoolClass: true },
+      });
     });
   }
 
   async transferStudent(tenantId: string, studentId: string, classId: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
-      const schoolClass = await tx.schoolClass.findFirst({ where: { id: classId, tenantId }, select: { id: true } });
+      const schoolClass = await tx.schoolClass.findFirst({
+        where: { id: classId, tenantId },
+        select: { id: true },
+      });
       if (!schoolClass) throw new NotFoundException('Class not found');
-      const enrollment = await tx.studentEnrollment.findFirst({ where: { studentId, tenantId, status: 'ACTIVE' }, select: { id: true, classId: true } });
-      if (!enrollment) throw new BadRequestException('Student has no active enrollment');
-      if (enrollment.classId === classId) throw new BadRequestException('Student is already enrolled in this class');
-      return tx.studentEnrollment.update({ where: { id: enrollment.id }, data: { classId, status: 'ACTIVE' }, include: { academicYear: true, schoolClass: true } });
+      const enrollment = await tx.studentEnrollment.findFirst({
+        where: { studentId, tenantId, status: 'ACTIVE' },
+        select: { id: true, classId: true },
+      });
+      if (!enrollment)
+        throw new BadRequestException('Student has no active enrollment');
+      if (enrollment.classId === classId)
+        throw new BadRequestException(
+          'Student is already enrolled in this class',
+        );
+      return tx.studentEnrollment.update({
+        where: { id: enrollment.id },
+        data: { classId, status: 'ACTIVE' },
+        include: { academicYear: true, schoolClass: true },
+      });
     });
   }
 
   async graduateStudent(tenantId: string, studentId: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
-      await tx.student.update({ where: { id: studentId }, data: { status: 'GRADUATED' } });
-      await tx.studentEnrollment.updateMany({ where: { studentId, tenantId, status: 'ACTIVE' }, data: { status: 'COMPLETED' } });
-      return tx.student.findUnique({ where: { id: studentId }, select: { id: true, roleNumber: true, firstName: true, lastName: true, status: true } });
+      await tx.student.update({
+        where: { id: studentId },
+        data: { status: 'GRADUATED' },
+      });
+      await tx.studentEnrollment.updateMany({
+        where: { studentId, tenantId, status: 'ACTIVE' },
+        data: { status: 'COMPLETED' },
+      });
+      return tx.student.findUnique({
+        where: { id: studentId },
+        select: {
+          id: true,
+          roleNumber: true,
+          firstName: true,
+          lastName: true,
+          status: true,
+        },
+      });
     });
   }
 
-  async updateEnrollment(tenantId: string, studentId: string, enrollmentId: string, dto: UpdateEnrollmentDto) {
+  async updateEnrollment(
+    tenantId: string,
+    studentId: string,
+    enrollmentId: string,
+    dto: UpdateEnrollmentDto,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const enrollment = await tx.studentEnrollment.findFirst({ where: { id: enrollmentId, studentId, tenantId } });
+      const enrollment = await tx.studentEnrollment.findFirst({
+        where: { id: enrollmentId, studentId, tenantId },
+      });
       if (!enrollment) throw new NotFoundException('Enrollment not found');
       if (dto.classId !== undefined || dto.field !== undefined) {
         const classId = dto.classId ?? enrollment.classId;
@@ -698,26 +990,64 @@ export class StudentsService {
           select: { id: true, educationLevel: true, grade: true, track: true },
         });
         if (!schoolClass) throw new NotFoundException('Class not found');
-        const field = dto.field !== undefined ? dto.field : (enrollment as { field?: string | null }).field;
+        const field =
+          dto.field !== undefined
+            ? dto.field
+            : (enrollment as { field?: string | null }).field;
         this.assertEnrollmentFieldValid(schoolClass, field);
       }
-      return tx.studentEnrollment.update({ where: { id: enrollmentId }, data: { status: dto.status as any, classId: dto.classId, field: dto.field === undefined ? undefined : (dto.field as any) } });
+      return tx.studentEnrollment.update({
+        where: { id: enrollmentId },
+        data: {
+          status: dto.status as any,
+          classId: dto.classId,
+          field: dto.field === undefined ? undefined : (dto.field as any),
+        },
+      });
     });
   }
 
-  async linkGuardian(tenantId: string, studentId: string, dto: LinkGuardianDto) {
+  async linkGuardian(
+    tenantId: string,
+    studentId: string,
+    dto: LinkGuardianDto,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
-      const guardian = await tx.guardian.findFirst({ where: { id: dto.guardianId, tenantId }, select: { id: true } });
+      const guardian = await tx.guardian.findFirst({
+        where: { id: dto.guardianId, tenantId },
+        select: { id: true },
+      });
       if (!guardian) throw new NotFoundException('Guardian not found');
-      const existing = await tx.studentGuardian.findFirst({ where: { studentId, guardianId: dto.guardianId } });
-      if (existing) throw new ConflictException('Guardian already linked to this student');
-      return tx.studentGuardian.create({ data: { studentId, guardianId: dto.guardianId, tenantId, relationship: dto.relationship, isPrimary: dto.isPrimary ?? false, canPickup: dto.canPickup ?? true, emergencyContact: dto.emergencyContact ?? false }, include: { guardian: true } });
+      const existing = await tx.studentGuardian.findFirst({
+        where: { studentId, guardianId: dto.guardianId },
+      });
+      if (existing)
+        throw new ConflictException('Guardian already linked to this student');
+      return tx.studentGuardian.create({
+        data: {
+          studentId,
+          guardianId: dto.guardianId,
+          tenantId,
+          relationship: dto.relationship,
+          isPrimary: dto.isPrimary ?? false,
+          canPickup: dto.canPickup ?? true,
+          emergencyContact: dto.emergencyContact ?? false,
+        },
+        include: { guardian: true },
+      });
     });
   }
 
-  async unlinkGuardian(tenantId: string, studentId: string, guardianId: string) {
+  async unlinkGuardian(
+    tenantId: string,
+    studentId: string,
+    guardianId: string,
+  ) {
     // Legacy unlink path shares the safe semantics: the guardian row itself
     // is deleted only when its last link is gone (see removeStudentGuardian).
     return this.removeStudentGuardian(tenantId, studentId, guardianId);
@@ -725,7 +1055,10 @@ export class StudentsService {
 
   async listStudentResults(tenantId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
       // No status filter here: the visibility rule (Major→PUBLISHED only,
       // Casual→SUBMITTED and beyond, DRAFT never) is presentation policy
@@ -744,10 +1077,31 @@ export class StudentsService {
                   examTypeId: true,
                   startsOn: true,
                   endsOn: true,
-                  academicYear: { select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } },
+                  academicYear: {
+                    select: {
+                      id: true,
+                      name: true,
+                      startsOn: true,
+                      endsOn: true,
+                      isCurrent: true,
+                    },
+                  },
                 },
               },
-              classSubject: { include: { schoolClass: { select: { id: true, className: true, track: true, educationLevel: true, grade: true } }, subject: true } },
+              classSubject: {
+                include: {
+                  schoolClass: {
+                    select: {
+                      id: true,
+                      className: true,
+                      track: true,
+                      educationLevel: true,
+                      grade: true,
+                    },
+                  },
+                  subject: true,
+                },
+              },
               gradingScale: { select: { id: true, name: true } },
             },
           },
@@ -793,10 +1147,31 @@ export class StudentsService {
                   examTypeId: true,
                   startsOn: true,
                   endsOn: true,
-                  academicYear: { select: { id: true, name: true, startsOn: true, endsOn: true, isCurrent: true } },
+                  academicYear: {
+                    select: {
+                      id: true,
+                      name: true,
+                      startsOn: true,
+                      endsOn: true,
+                      isCurrent: true,
+                    },
+                  },
                 },
               },
-              classSubject: { include: { schoolClass: { select: { id: true, className: true, track: true, educationLevel: true, grade: true } }, subject: true } },
+              classSubject: {
+                include: {
+                  schoolClass: {
+                    select: {
+                      id: true,
+                      className: true,
+                      track: true,
+                      educationLevel: true,
+                      grade: true,
+                    },
+                  },
+                  subject: true,
+                },
+              },
               gradingScale: { select: { id: true, name: true } },
             },
           },
@@ -808,12 +1183,17 @@ export class StudentsService {
 
   async listStudentAttendanceRecords(tenantId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
       return tx.attendanceRecord.findMany({
         where: { studentId, tenantId },
         include: {
-          attendanceSession: { select: { id: true, attendanceDate: true, classId: true } },
+          attendanceSession: {
+            select: { id: true, attendanceDate: true, classId: true },
+          },
         },
         orderBy: { attendanceSession: { attendanceDate: 'desc' } },
       });
@@ -822,7 +1202,10 @@ export class StudentsService {
 
   async listStudentGuardians(tenantId: string, studentId: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
       const links = await tx.studentGuardian.findMany({
         where: { studentId, tenantId },
@@ -845,29 +1228,46 @@ export class StudentsService {
       });
       const siblingsByGuardian = new Map<string, typeof siblings>();
       for (const row of siblings) {
-        siblingsByGuardian.set(row.guardianId, [...(siblingsByGuardian.get(row.guardianId) ?? []), row]);
+        siblingsByGuardian.set(row.guardianId, [
+          ...(siblingsByGuardian.get(row.guardianId) ?? []),
+          row,
+        ]);
       }
       return links.map((link) => ({
         ...link,
-        siblingStudents: (siblingsByGuardian.get(link.guardianId) ?? []).map((row) => ({
-          id: row.student.id,
-          firstName: row.student.firstName,
-          lastName: row.student.lastName,
-          relationship: row.relationship,
-        })),
+        siblingStudents: (siblingsByGuardian.get(link.guardianId) ?? []).map(
+          (row) => ({
+            id: row.student.id,
+            firstName: row.student.firstName,
+            lastName: row.student.lastName,
+            relationship: row.relationship,
+          }),
+        ),
       }));
     });
   }
 
-  async createStudentGuardian(tenantId: string, studentId: string, dto: CreateStudentGuardianDto) {
-    if (!dto.firstName?.trim()) throw new BadRequestException('Guardian first name is required');
+  async createStudentGuardian(
+    tenantId: string,
+    studentId: string,
+    dto: CreateStudentGuardianDto,
+  ) {
+    if (!dto.firstName?.trim())
+      throw new BadRequestException('Guardian first name is required');
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: studentId, tenantId }, select: { id: true } });
+      const student = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+        select: { id: true },
+      });
       if (!student) throw new NotFoundException('Student not found');
       const guardian = await tx.guardian.create({
         data: {
           tenantId,
-          guardianNumber: await this.resolveGuardianNumber(tx, tenantId, dto.guardianNumber),
+          guardianNumber: await this.resolveGuardianNumber(
+            tx,
+            tenantId,
+            dto.guardianNumber,
+          ),
           firstName: dto.firstName.trim(),
           lastName: dto.lastName?.trim() || undefined,
           phone: dto.phone?.trim() || undefined,
@@ -896,33 +1296,58 @@ export class StudentsService {
         });
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('Guardian link could not be saved (duplicate or concurrent change)');
+          throw new ConflictException(
+            'Guardian link could not be saved (duplicate or concurrent change)',
+          );
         }
         throw error;
       }
     });
   }
 
-  async updateStudentGuardian(tenantId: string, studentId: string, guardianId: string, dto: UpdateStudentGuardianDto) {
+  async updateStudentGuardian(
+    tenantId: string,
+    studentId: string,
+    guardianId: string,
+    dto: UpdateStudentGuardianDto,
+  ) {
     if (dto.firstName !== undefined && !dto.firstName.trim()) {
       throw new BadRequestException('Guardian first name cannot be blank');
     }
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const link = await tx.studentGuardian.findFirst({ where: { studentId, guardianId, tenantId } });
+      const link = await tx.studentGuardian.findFirst({
+        where: { studentId, guardianId, tenantId },
+      });
       if (!link) throw new NotFoundException('Guardian link not found');
       if (dto.isPrimary) {
         await tx.studentGuardian.updateMany({
-          where: { studentId, tenantId, isPrimary: true, guardianId: { not: guardianId } },
+          where: {
+            studentId,
+            tenantId,
+            isPrimary: true,
+            guardianId: { not: guardianId },
+          },
           data: { isPrimary: false },
         });
       }
-      const { relationship, isPrimary, canPickup, emergencyContact, ...guardianFields } = dto;
+      const {
+        relationship,
+        isPrimary,
+        canPickup,
+        emergencyContact,
+        ...guardianFields
+      } = dto;
       const data: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(guardianFields)) {
-        if (value !== undefined) data[key] = typeof value === 'string' ? value.trim() || undefined : value;
+        if (value !== undefined)
+          data[key] =
+            typeof value === 'string' ? value.trim() || undefined : value;
       }
       if (Object.keys(data).length > 0) {
-        await tx.guardian.update({ where: { id_tenantId: { id: guardianId, tenantId } }, data });
+        await tx.guardian.update({
+          where: { id_tenantId: { id: guardianId, tenantId } },
+          data,
+        });
       }
       try {
         return await tx.studentGuardian.update({
@@ -937,46 +1362,78 @@ export class StudentsService {
         });
       } catch (error) {
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException('Primary contact changed concurrently, please retry');
+          throw new ConflictException(
+            'Primary contact changed concurrently, please retry',
+          );
         }
         throw error;
       }
     });
   }
 
-  async removeStudentGuardian(tenantId: string, studentId: string, guardianId: string) {
+  async removeStudentGuardian(
+    tenantId: string,
+    studentId: string,
+    guardianId: string,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const link = await tx.studentGuardian.findFirst({ where: { studentId, guardianId, tenantId } });
+      const link = await tx.studentGuardian.findFirst({
+        where: { studentId, guardianId, tenantId },
+      });
       if (!link) throw new NotFoundException('Guardian link not found');
-      await tx.studentGuardian.delete({ where: { studentId_guardianId: { studentId, guardianId } } });
+      await tx.studentGuardian.delete({
+        where: { studentId_guardianId: { studentId, guardianId } },
+      });
       // Delete the guardian row itself only when no other student links to it.
       // Linked login accounts are deliberately preserved (re-linkable, possibly
       // holding other roles) — see DECISIONS.md.
-      const remaining = await tx.studentGuardian.count({ where: { guardianId, tenantId } });
+      const remaining = await tx.studentGuardian.count({
+        where: { guardianId, tenantId },
+      });
       if (remaining === 0) {
-        await tx.guardian.delete({ where: { id_tenantId: { id: guardianId, tenantId } } });
+        await tx.guardian.delete({
+          where: { id_tenantId: { id: guardianId, tenantId } },
+        });
       }
       return { deleted: true };
     });
   }
 
-  async updateStatus(tenantId: string, studentId: string, dto: UpdateStudentStatusDto) {
+  async updateStatus(
+    tenantId: string,
+    studentId: string,
+    dto: UpdateStudentStatusDto,
+  ) {
     if (!STUDENT_STATUSES.includes(dto.status as never)) {
-      throw new BadRequestException(`Invalid status (expected one of ${STUDENT_STATUSES.join(', ')})`);
+      throw new BadRequestException(
+        `Invalid status (expected one of ${STUDENT_STATUSES.join(', ')})`,
+      );
     }
-    if ((dto.status === 'POSTPONED' || dto.status === 'FIRED') && !dto.reason?.trim()) {
-      throw new BadRequestException('A reason is required when postponing or firing a student');
+    if (
+      (dto.status === 'POSTPONED' || dto.status === 'FIRED') &&
+      !dto.reason?.trim()
+    ) {
+      throw new BadRequestException(
+        'A reason is required when postponing or firing a student',
+      );
     }
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.student.findFirst({ where: { id: studentId, tenantId } });
+      const existing = await tx.student.findFirst({
+        where: { id: studentId, tenantId },
+      });
       if (!existing) throw new NotFoundException('Student not found');
       const now = new Date().toISOString();
       const reason = dto.reason?.trim() || undefined;
-      const metadata = (existing.metadata ?? {}) as Record<string, Prisma.InputJsonValue>;
+      const metadata = (existing.metadata ?? {}) as Record<
+        string,
+        Prisma.InputJsonValue
+      >;
       const rawHistory = metadata.statusHistory;
       // `undefined` is not a JSON value, so an absent reason is stored as null —
       // otherwise Prisma rejects the whole write.
-      const history: Prisma.InputJsonArray = Array.isArray(rawHistory) ? rawHistory : [];
+      const history: Prisma.InputJsonArray = Array.isArray(rawHistory)
+        ? rawHistory
+        : [];
       const entry = {
         from: existing.status,
         to: dto.status,
@@ -987,34 +1444,53 @@ export class StudentsService {
         where: { id_tenantId: { id: studentId, tenantId } },
         data: {
           status: dto.status as any,
-          metadata: { ...metadata, statusChange: entry, statusHistory: [...history, entry] },
+          metadata: {
+            ...metadata,
+            statusChange: entry,
+            statusHistory: [...history, entry],
+          },
         },
       });
     });
   }
 
-  private validateAdmissionDocuments(tenantId: string, dto: CreateAdmissionDto): void {
-    if (!dto.draftId || !isUUID(dto.draftId)) throw new BadRequestException('draftId must be a valid UUID');
+  private validateAdmissionDocuments(
+    tenantId: string,
+    dto: CreateAdmissionDto,
+  ): void {
+    if (!dto.draftId || !isUUID(dto.draftId))
+      throw new BadRequestException('draftId must be a valid UUID');
     const prefix = `staging/${tenantId}/${dto.draftId}/`;
     const documentTypes = new Set<string>();
     const objectKeys = new Set<string>();
-    const allowedContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+    const allowedContentTypes = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+    ]);
 
     for (const document of dto.documents) {
       if (
         !isStorageKey(document.objectKey) ||
         !document.objectKey.startsWith(`${prefix}${document.documentType}/`)
       ) {
-        throw new BadRequestException('Document object key is outside the admission draft');
+        throw new BadRequestException(
+          'Document object key is outside the admission draft',
+        );
       }
       if (objectKeys.has(document.objectKey)) {
         throw new BadRequestException('Each uploaded document must be unique');
       }
       if (documentTypes.has(document.documentType)) {
-        throw new BadRequestException('Each document type can only be uploaded once');
+        throw new BadRequestException(
+          'Each document type can only be uploaded once',
+        );
       }
       if (!allowedContentTypes.has(document.contentType)) {
-        throw new BadRequestException(`Unsupported file type: ${document.contentType}`);
+        throw new BadRequestException(
+          `Unsupported file type: ${document.contentType}`,
+        );
       }
       if (!document.originalName.trim()) {
         throw new BadRequestException('Document original name is required');
@@ -1023,25 +1499,43 @@ export class StudentsService {
       documentTypes.add(document.documentType);
     }
 
-    const hasIdentityDocument = ['NATIONAL_NUMBER', 'NATIONAL_CARD', 'PASSPORT'].some((documentType) => documentTypes.has(documentType));
+    const hasIdentityDocument = [
+      'NATIONAL_NUMBER',
+      'NATIONAL_CARD',
+      'PASSPORT',
+    ].some((documentType) => documentTypes.has(documentType));
     if (!hasIdentityDocument) {
-      throw new BadRequestException('At least one student identity document is required');
+      throw new BadRequestException(
+        'At least one student identity document is required',
+      );
     }
     if (dto.student.isTransferred && !documentTypes.has('TRANSFER_RESULT')) {
-      throw new BadRequestException('Transfer result is required for a transferred student');
+      throw new BadRequestException(
+        'Transfer result is required for a transferred student',
+      );
     }
     if (!dto.guardian.guardianId && !documentTypes.has('GUARDIAN_ID_PROOF')) {
       throw new BadRequestException('Guardian ID proof is required');
     }
   }
 
-  private async ensureRole(tx: any, tenantId: string, slug: string, name: string) {
+  private async ensureRole(
+    tx: any,
+    tenantId: string,
+    slug: string,
+    name: string,
+  ) {
     const existing = await tx.role.findFirst({ where: { tenantId, slug } });
     if (existing) return existing;
     return tx.role.create({ data: { tenantId, name, slug, scope: 'TENANT' } });
   }
 
   private isUniqueConstraintError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && (error as { code?: unknown }).code === 'P2002';
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error as { code?: unknown }).code === 'P2002'
+    );
   }
 }

@@ -9,30 +9,45 @@ describe('MembershipsService.provisionAcademicAdmin', () => {
     const tx = {
       user: {
         findUnique: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-          id: 'academic-user',
-          email: data.email,
-          firstName: data.firstName,
-          lastName: data.lastName,
-        })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: 'academic-user',
+              email: data.email,
+              firstName: data.firstName,
+              lastName: data.lastName,
+            }),
+          ),
       },
       tenantMembership: {
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-          id: 'academic-membership',
-          ...data,
-        })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: 'academic-membership',
+              ...data,
+            }),
+          ),
       },
       role: {
         findFirst: jest.fn().mockResolvedValue(null),
-        create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) => ({
-          id: 'academic-role',
-          ...data,
-        })),
+        create: jest
+          .fn()
+          .mockImplementation(
+            ({ data }: { data: Record<string, unknown> }) => ({
+              id: 'academic-role',
+              ...data,
+            }),
+          ),
       },
       membershipRole: { create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = {
-      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (value: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
     } as unknown as PrismaService;
     const service = new MembershipsService(prisma);
 
@@ -44,11 +59,21 @@ describe('MembershipsService.provisionAcademicAdmin', () => {
     });
     const userData = tx.user.create.mock.calls[0][0].data;
 
-    expect(await bcrypt.compare('InitialPass123!', userData.passwordHash as string)).toBe(true);
+    expect(
+      await bcrypt.compare('InitialPass123!', userData.passwordHash as string),
+    ).toBe(true);
     expect(userData.passwordHash).not.toBe('InitialPass123!');
-    expect(tx.role.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ slug: 'ACADEMIC_ADMIN' }) }));
-    expect(tx.membershipRole.create).toHaveBeenCalledWith({ data: { membershipId: 'academic-membership', roleId: 'academic-role' } });
-    expect(result).toEqual(expect.objectContaining({ initialPassword: 'InitialPass123!' }));
+    expect(tx.role.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ slug: 'ACADEMIC_ADMIN' }),
+      }),
+    );
+    expect(tx.membershipRole.create).toHaveBeenCalledWith({
+      data: { membershipId: 'academic-membership', roleId: 'academic-role' },
+    });
+    expect(result).toEqual(
+      expect.objectContaining({ initialPassword: 'InitialPass123!' }),
+    );
     expect(result.user).not.toHaveProperty('passwordHash');
   });
 });
@@ -62,14 +87,19 @@ describe('MembershipsService.provisionTeacher', () => {
       },
     };
     const prisma = {
-      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (value: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
     } as unknown as PrismaService;
     const service = new MembershipsService(prisma);
 
-    await expect(service.provisionTeacher(tenantId, {
-      firstName: 'Teacher',
-      email: 'duplicate@example.test',
-    })).rejects.toThrow('Email already registered');
+    await expect(
+      service.provisionTeacher(tenantId, {
+        firstName: 'Teacher',
+        email: 'duplicate@example.test',
+      }),
+    ).rejects.toThrow('Email already registered');
     expect(tx.user.create).not.toHaveBeenCalled();
   });
 
@@ -79,8 +109,16 @@ describe('MembershipsService.provisionTeacher', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'teacher-user' }),
       },
-      tenantMembership: { create: jest.fn().mockResolvedValue({ id: 'teacher-membership' }) },
-      role: { findFirst: jest.fn().mockResolvedValue({ id: 'teacher-role', name: 'Teacher', slug: 'TEACHER' }) },
+      tenantMembership: {
+        create: jest.fn().mockResolvedValue({ id: 'teacher-membership' }),
+      },
+      role: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'teacher-role',
+          name: 'Teacher',
+          slug: 'TEACHER',
+        }),
+      },
       membershipRole: { create: jest.fn().mockResolvedValue({}) },
       teacher: {
         findFirst: jest.fn().mockResolvedValue({ id: 'existing-teacher' }),
@@ -88,31 +126,46 @@ describe('MembershipsService.provisionTeacher', () => {
       },
     };
     const prisma = {
-      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (value: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
     } as unknown as PrismaService;
     const service = new MembershipsService(prisma);
 
-    await expect(service.provisionTeacher(tenantId, {
-      firstName: 'Teacher',
-      email: 'new-teacher@example.test',
-      employeeNumber: 'E2E-T-001',
-    })).rejects.toThrow('Employee number already exists');
+    await expect(
+      service.provisionTeacher(tenantId, {
+        firstName: 'Teacher',
+        email: 'new-teacher@example.test',
+        employeeNumber: 'E2E-T-001',
+      }),
+    ).rejects.toThrow('Employee number already exists');
     expect(tx.teacher.create).not.toHaveBeenCalled();
   });
 });
 
 describe('MembershipsService.update — self-protection', () => {
-  const membership = { id: 'membership-1', tenantId, userId: 'admin-user', status: 'ACTIVE' };
+  const membership = {
+    id: 'membership-1',
+    tenantId,
+    userId: 'admin-user',
+    status: 'ACTIVE',
+  };
 
   function harness(findFirst: any) {
     const tx = {
       tenantMembership: {
-        update: jest.fn().mockResolvedValue({ ...membership, status: 'INACTIVE' }),
+        update: jest
+          .fn()
+          .mockResolvedValue({ ...membership, status: 'INACTIVE' }),
       },
     };
     const prisma = {
       tenantMembership: { findFirst },
-      $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)),
+      $transaction: jest.fn(
+        async (callback: (value: typeof tx) => Promise<unknown>) =>
+          callback(tx),
+      ),
     };
     return { prisma, tx };
   }
@@ -122,7 +175,12 @@ describe('MembershipsService.update — self-protection', () => {
     const service = new MembershipsService(prisma as unknown as PrismaService);
 
     await expect(
-      service.update(tenantId, 'membership-1', { status: 'INACTIVE' }, 'admin-user'),
+      service.update(
+        tenantId,
+        'membership-1',
+        { status: 'INACTIVE' },
+        'admin-user',
+      ),
     ).rejects.toThrow('You cannot change your own membership status');
     expect(tx.tenantMembership.update).not.toHaveBeenCalled();
   });
@@ -131,7 +189,12 @@ describe('MembershipsService.update — self-protection', () => {
     const { prisma, tx } = harness(jest.fn().mockResolvedValue(membership));
     const service = new MembershipsService(prisma as unknown as PrismaService);
 
-    const result = await service.update(tenantId, 'membership-1', { status: 'INACTIVE' }, 'someone-else');
+    const result = await service.update(
+      tenantId,
+      'membership-1',
+      { status: 'INACTIVE' },
+      'someone-else',
+    );
     expect(result.status).toBe('INACTIVE');
     expect(tx.tenantMembership.update).toHaveBeenCalledWith({
       where: { id: 'membership-1' },
@@ -140,16 +203,34 @@ describe('MembershipsService.update — self-protection', () => {
   });
 
   it('rejects changing own status even to INVITED, but allows re-activation', async () => {
-    const { prisma } = harness(jest.fn().mockResolvedValue({ ...membership, status: 'INACTIVE' }));
-    const svcInvited = new MembershipsService(prisma as unknown as PrismaService);
+    const { prisma } = harness(
+      jest.fn().mockResolvedValue({ ...membership, status: 'INACTIVE' }),
+    );
+    const svcInvited = new MembershipsService(
+      prisma as unknown as PrismaService,
+    );
     await expect(
-      svcInvited.update(tenantId, 'membership-1', { status: 'INVITED' }, 'admin-user'),
+      svcInvited.update(
+        tenantId,
+        'membership-1',
+        { status: 'INVITED' },
+        'admin-user',
+      ),
     ).rejects.toThrow('You cannot change your own membership status');
 
-    const { prisma: p2 } = harness(jest.fn().mockResolvedValue({ ...membership, status: 'INVITED' }));
-    const svcReactivate = new MembershipsService(p2 as unknown as PrismaService);
+    const { prisma: p2 } = harness(
+      jest.fn().mockResolvedValue({ ...membership, status: 'INVITED' }),
+    );
+    const svcReactivate = new MembershipsService(
+      p2 as unknown as PrismaService,
+    );
     await expect(
-      svcReactivate.update(tenantId, 'membership-1', { status: 'ACTIVE' }, 'admin-user'),
+      svcReactivate.update(
+        tenantId,
+        'membership-1',
+        { status: 'ACTIVE' },
+        'admin-user',
+      ),
     ).resolves.toBeDefined();
   });
 

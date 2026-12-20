@@ -1,16 +1,30 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { renderPayslip } from './finance-payslip';
-import { composeSiblingDiscount, SiblingRuleLike } from './sibling-discount.helper';
+import {
+  composeSiblingDiscount,
+  SiblingRuleLike,
+} from './sibling-discount.helper';
 import { bridgeFamilyConditionApproval } from './discount-eligibility.bridge';
 
 const num = (v: unknown): number => Number(v ?? 0);
 const round2 = (v: number): number => Math.round(v * 100) / 100;
 const lower = (v: unknown): string => String(v ?? '').toLowerCase();
-const iso = (v: unknown): string | null => (v ? new Date(v as string).toISOString() : null);
+const iso = (v: unknown): string | null =>
+  v ? new Date(v as string).toISOString() : null;
 
 // Never on payroll: students/guardians, nor the admin accounts themselves.
-const STAFF_ROLE_BLOCK = ['STUDENT', 'GUARDIAN', 'ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'];
+const STAFF_ROLE_BLOCK = [
+  'STUDENT',
+  'GUARDIAN',
+  'ADMIN',
+  'SUPER_ADMIN',
+  'SYSTEM_ADMIN',
+];
 // Payroll-scoped extension: parents are never a paid role, so they stay out
 // of the register, the staff-options dropdown (both tabs), salary assignment
 // and auto-linking. listEmployees keeps the narrower STAFF_ROLE_BLOCK.
@@ -49,12 +63,21 @@ export class FinancePayrollService {
     });
   }
 
-  private dedAmount(gross: number, valueType: DeductionValueType, value: number): number {
-    return valueType === 'PERCENTAGE' ? round2((gross * value) / 100) : round2(value);
+  private dedAmount(
+    gross: number,
+    valueType: DeductionValueType,
+    value: number,
+  ): number {
+    return valueType === 'PERCENTAGE'
+      ? round2((gross * value) / 100)
+      : round2(value);
   }
 
   private parseDay(value: unknown, field: string): Date {
-    const day = value instanceof Date ? new Date(value.getTime()) : new Date(value as any);
+    const day =
+      value instanceof Date
+        ? new Date(value.getTime())
+        : new Date(value as any);
     if (Number.isNaN(day.getTime())) {
       throw new BadRequestException(
         `${field} is not a valid date. Expected an ISO date such as 2026-01-31`,
@@ -63,7 +86,10 @@ export class FinancePayrollService {
     return day;
   }
 
-  private parsePeriod(startValue: unknown, endValue: unknown): { start: Date; end: Date } {
+  private parsePeriod(
+    startValue: unknown,
+    endValue: unknown,
+  ): { start: Date; end: Date } {
     const start = this.parseDay(startValue, 'periodStart');
     const end = this.parseDay(endValue, 'periodEnd');
     if (start.getTime() > end.getTime()) {
@@ -95,9 +121,18 @@ export class FinancePayrollService {
   //   role) see only teacher positions.
   // - Everyone else sees all active positions except admin-titled ones — the
   //   ADMIN self is never assignable.
-  private static ADMIN_POSITION_TITLES = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'];
+  private static ADMIN_POSITION_TITLES = [
+    'ADMIN',
+    'SUPER_ADMIN',
+    'SYSTEM_ADMIN',
+  ];
   private static TEACHER_SCOPED_ROLES = ['TEACHER', 'ACADEMIC_AFFAIRS'];
-  private static FULL_SCOPE_ROLES = ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'ACCOUNTANT'];
+  private static FULL_SCOPE_ROLES = [
+    'ADMIN',
+    'SUPER_ADMIN',
+    'SYSTEM_ADMIN',
+    'ACCOUNTANT',
+  ];
 
   async listPositions(tenantId: string, callerUserId?: string) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
@@ -107,16 +142,24 @@ export class FinancePayrollService {
           where: { tenantId, userId: callerUserId, status: 'ACTIVE' },
           include: { roles: { include: { role: { select: { slug: true } } } } },
         });
-        const slugs: string[] = (membership as any)?.roles?.map((r: any) => r.role.slug) ?? [];
-        const hasFull = slugs.some((s) => FinancePayrollService.FULL_SCOPE_ROLES.includes(s));
+        const slugs: string[] =
+          (membership as any)?.roles?.map((r: any) => r.role.slug) ?? [];
+        const hasFull = slugs.some((s) =>
+          FinancePayrollService.FULL_SCOPE_ROLES.includes(s),
+        );
         teacherOnly =
-          !hasFull && slugs.some((s) => FinancePayrollService.TEACHER_SCOPED_ROLES.includes(s));
+          !hasFull &&
+          slugs.some((s) =>
+            FinancePayrollService.TEACHER_SCOPED_ROLES.includes(s),
+          );
       }
       const rows = await tx.position.findMany({
         where: {
           tenantId,
           NOT: { title: { in: FinancePayrollService.ADMIN_POSITION_TITLES } },
-          ...(teacherOnly ? { title: { contains: 'teach', mode: 'insensitive' } } : {}),
+          ...(teacherOnly
+            ? { title: { contains: 'teach', mode: 'insensitive' } }
+            : {}),
         },
         include: {
           department: { select: { name: true } },
@@ -150,7 +193,13 @@ export class FinancePayrollService {
 
   async createPosition(
     tenantId: string,
-    dto: { title: string; baseSalary: number; currencyCode?: string; departmentId?: string; description?: string },
+    dto: {
+      title: string;
+      baseSalary: number;
+      currencyCode?: string;
+      departmentId?: string;
+      description?: string;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
@@ -160,7 +209,9 @@ export class FinancePayrollService {
           title: dto.title,
           baseSalary: dto.baseSalary,
           currencyCode: dto.currencyCode || tenant?.currencyCode || 'SDG',
-          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
           ...(dto.departmentId ? { departmentId: dto.departmentId } : {}),
         },
       });
@@ -171,7 +222,14 @@ export class FinancePayrollService {
   async updatePosition(
     tenantId: string,
     id: string,
-    dto: { title?: string; baseSalary?: number; currencyCode?: string; departmentId?: string; description?: string; isActive?: boolean },
+    dto: {
+      title?: string;
+      baseSalary?: number;
+      currencyCode?: string;
+      departmentId?: string;
+      description?: string;
+      isActive?: boolean;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.position.findFirst({ where: { id, tenantId } });
@@ -180,10 +238,18 @@ export class FinancePayrollService {
         where: { id },
         data: {
           ...(dto.title !== undefined ? { title: dto.title } : {}),
-          ...(dto.baseSalary !== undefined ? { baseSalary: dto.baseSalary } : {}),
-          ...(dto.currencyCode !== undefined ? { currencyCode: dto.currencyCode } : {}),
-          ...(dto.departmentId !== undefined ? { departmentId: dto.departmentId || null } : {}),
-          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.baseSalary !== undefined
+            ? { baseSalary: dto.baseSalary }
+            : {}),
+          ...(dto.currencyCode !== undefined
+            ? { currencyCode: dto.currencyCode }
+            : {}),
+          ...(dto.departmentId !== undefined
+            ? { departmentId: dto.departmentId || null }
+            : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
         },
       });
@@ -193,7 +259,9 @@ export class FinancePayrollService {
 
   async deletePosition(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const active = await tx.staffPositionAssignment.count({ where: { tenantId, positionId: id, endDate: null } });
+      const active = await tx.staffPositionAssignment.count({
+        where: { tenantId, positionId: id, endDate: null },
+      });
       if (active > 0) {
         await tx.position.update({ where: { id }, data: { isActive: false } });
         return { id, deactivated: true };
@@ -233,7 +301,13 @@ export class FinancePayrollService {
 
   async createDeductionRule(
     tenantId: string,
-    dto: { name: string; valueType: DeductionValueType; value: number; description?: string; appliesToPositionId?: string },
+    dto: {
+      name: string;
+      valueType: DeductionValueType;
+      value: number;
+      description?: string;
+      appliesToPositionId?: string;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) =>
       tx.salaryDeductionRule.create({
@@ -242,8 +316,12 @@ export class FinancePayrollService {
           name: dto.name,
           valueType: dto.valueType,
           value: dto.value,
-          ...(dto.description !== undefined ? { description: dto.description } : {}),
-          ...(dto.appliesToPositionId ? { appliesToPositionId: dto.appliesToPositionId } : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
+          ...(dto.appliesToPositionId
+            ? { appliesToPositionId: dto.appliesToPositionId }
+            : {}),
         },
       }),
     );
@@ -252,10 +330,19 @@ export class FinancePayrollService {
   async updateDeductionRule(
     tenantId: string,
     id: string,
-    dto: { name?: string; valueType?: DeductionValueType; value?: number; description?: string; isActive?: boolean; appliesToPositionId?: string | null },
+    dto: {
+      name?: string;
+      valueType?: DeductionValueType;
+      value?: number;
+      description?: string;
+      isActive?: boolean;
+      appliesToPositionId?: string | null;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.salaryDeductionRule.findFirst({ where: { id, tenantId } });
+      const existing = await tx.salaryDeductionRule.findFirst({
+        where: { id, tenantId },
+      });
       if (!existing) throw new NotFoundException('Deduction rule not found');
       await tx.salaryDeductionRule.update({
         where: { id },
@@ -263,9 +350,13 @@ export class FinancePayrollService {
           ...(dto.name !== undefined ? { name: dto.name } : {}),
           ...(dto.valueType !== undefined ? { valueType: dto.valueType } : {}),
           ...(dto.value !== undefined ? { value: dto.value } : {}),
-          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.description !== undefined
+            ? { description: dto.description }
+            : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
-          ...(dto.appliesToPositionId !== undefined ? { appliesToPositionId: dto.appliesToPositionId || null } : {}),
+          ...(dto.appliesToPositionId !== undefined
+            ? { appliesToPositionId: dto.appliesToPositionId || null }
+            : {}),
         },
       });
       return { id };
@@ -274,7 +365,10 @@ export class FinancePayrollService {
 
   async deleteDeductionRule(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      await tx.salaryDeductionRule.update({ where: { id }, data: { isActive: false } });
+      await tx.salaryDeductionRule.update({
+        where: { id },
+        data: { isActive: false },
+      });
       return { id, deactivated: true };
     });
   }
@@ -306,8 +400,12 @@ export class FinancePayrollService {
       const rows = await tx.staffPositionAssignment.findMany({
         where: { tenantId },
         include: {
-          user: { select: { firstName: true, lastName: true, staffNumber: true } },
-          position: { select: { title: true, baseSalary: true, currencyCode: true } },
+          user: {
+            select: { firstName: true, lastName: true, staffNumber: true },
+          },
+          position: {
+            select: { title: true, baseSalary: true, currencyCode: true },
+          },
         },
         orderBy: [{ endDate: 'asc' }, { startDate: 'desc' }],
       });
@@ -317,12 +415,21 @@ export class FinancePayrollService {
 
   async assignStaff(
     tenantId: string,
-    dto: { userId: string; positionId: string; salaryOverride?: number; startDate?: string },
+    dto: {
+      userId: string;
+      positionId: string;
+      salaryOverride?: number;
+      startDate?: string;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const position = await tx.position.findFirst({ where: { id: dto.positionId, tenantId } });
+      const position = await tx.position.findFirst({
+        where: { id: dto.positionId, tenantId },
+      });
       if (!position) throw new NotFoundException('Position not found');
-      const startDate = dto.startDate ? this.parseDay(dto.startDate, 'startDate') : new Date();
+      const startDate = dto.startDate
+        ? this.parseDay(dto.startDate, 'startDate')
+        : new Date();
       await tx.staffPositionAssignment.updateMany({
         where: { tenantId, userId: dto.userId, endDate: null },
         data: { endDate: startDate },
@@ -333,7 +440,9 @@ export class FinancePayrollService {
           userId: dto.userId,
           positionId: dto.positionId,
           startDate,
-          ...(dto.salaryOverride != null ? { salaryOverride: dto.salaryOverride } : {}),
+          ...(dto.salaryOverride != null
+            ? { salaryOverride: dto.salaryOverride }
+            : {}),
         },
       });
       return { id: a.id };
@@ -342,11 +451,15 @@ export class FinancePayrollService {
 
   async endAssignment(tenantId: string, id: string, endDate?: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const a = await tx.staffPositionAssignment.findFirst({ where: { id, tenantId } });
+      const a = await tx.staffPositionAssignment.findFirst({
+        where: { id, tenantId },
+      });
       if (!a) throw new NotFoundException('Assignment not found');
       await tx.staffPositionAssignment.update({
         where: { id },
-        data: { endDate: endDate ? this.parseDay(endDate, 'endDate') : new Date() },
+        data: {
+          endDate: endDate ? this.parseDay(endDate, 'endDate') : new Date(),
+        },
       });
       return { id, ended: true };
     });
@@ -357,19 +470,41 @@ export class FinancePayrollService {
       const memberships = await tx.tenantMembership.findMany({
         where: { tenantId, status: 'ACTIVE' },
         include: {
-          user: { select: { id: true, firstName: true, lastName: true, email: true, staffNumber: true } },
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              staffNumber: true,
+            },
+          },
           roles: { include: { role: { select: { slug: true } } } },
         },
       });
       const assignments = await tx.staffPositionAssignment.findMany({
         where: { tenantId, endDate: null },
-        include: { position: { select: { id: true, title: true, baseSalary: true, currencyCode: true } } },
+        include: {
+          position: {
+            select: {
+              id: true,
+              title: true,
+              baseSalary: true,
+              currencyCode: true,
+            },
+          },
+        },
       });
-      const byUser = new Map<string, any>(assignments.map((a: any) => [a.userId, a]));
+      const byUser = new Map<string, any>(
+        assignments.map((a: any) => [a.userId, a]),
+      );
       return memberships
         .filter((m: any) => {
           const slugs = m.roles.map((r: any) => r.role.slug);
-          return slugs.length === 0 || slugs.some((s: string) => !STAFF_ROLE_BLOCK.includes(s));
+          return (
+            slugs.length === 0 ||
+            slugs.some((s: string) => !STAFF_ROLE_BLOCK.includes(s))
+          );
         })
         .map((m: any) => {
           const a = byUser.get(m.user.id);
@@ -383,8 +518,11 @@ export class FinancePayrollService {
             positionId: a?.positionId ?? null,
             positionTitle: a?.position?.title ?? null,
             baseSalary: a ? num(a.position?.baseSalary) : null,
-            salaryOverride: a && a.salaryOverride != null ? num(a.salaryOverride) : null,
-            effectiveSalary: a ? num(a.salaryOverride ?? a.position?.baseSalary) : null,
+            salaryOverride:
+              a && a.salaryOverride != null ? num(a.salaryOverride) : null,
+            effectiveSalary: a
+              ? num(a.salaryOverride ?? a.position?.baseSalary)
+              : null,
             currencyCode: a?.position?.currencyCode ?? null,
           };
         });
@@ -411,19 +549,36 @@ export class FinancePayrollService {
     const day = d.getUTCDate();
     d.setUTCDate(1);
     d.setUTCMonth(d.getUTCMonth() + months);
-    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    const last = new Date(
+      Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0),
+    ).getUTCDate();
     d.setUTCDate(Math.min(day, last));
     return d;
   }
 
-  computeShortage(absentDays: number, lateDays: number, rates: { absentDaily: number; lateRate: number }): number {
-    return round2(Math.max(0, absentDays) * rates.absentDaily + Math.max(0, lateDays) * rates.lateRate);
+  computeShortage(
+    absentDays: number,
+    lateDays: number,
+    rates: { absentDaily: number; lateRate: number },
+  ): number {
+    return round2(
+      Math.max(0, absentDays) * rates.absentDaily +
+        Math.max(0, lateDays) * rates.lateRate,
+    );
   }
 
   private monthRange(now: Date): { start: Date; end: Date; label: string } {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-    const label = start.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const start = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+    );
+    const end = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999),
+    );
+    const label = start.toLocaleString('en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
     return { start, end, label };
   }
 
@@ -434,33 +589,58 @@ export class FinancePayrollService {
   // Normalizes position identity across every payroll surface: case-insensitive,
   // underscores and spaces treated as equal ('Academic_admin' === 'Academic Admin').
   normTitle(s: unknown): string {
-    return String(s ?? '').toLowerCase().replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    return String(s ?? '')
+      .toLowerCase()
+      .replace(/_/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
   prettySlug(slug: string): string {
-    const clean = String(slug ?? '').replace(/_/g, ' ').toLowerCase().replace(/\s+/g, ' ').trim();
+    const clean = String(slug ?? '')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
     return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : '';
   }
 
-  private async readShortageRates(tx: any, tenantId: string): Promise<{ absentDaily: number; lateRate: number }> {
+  private async readShortageRates(
+    tx: any,
+    tenantId: string,
+  ): Promise<{ absentDaily: number; lateRate: number }> {
     const rows = await tx.salaryDeductionRule.findMany({
       where: {
         tenantId,
-        name: { in: [FinancePayrollService.SHORTAGE_ABSENT_KEY, FinancePayrollService.SHORTAGE_LATE_KEY] },
+        name: {
+          in: [
+            FinancePayrollService.SHORTAGE_ABSENT_KEY,
+            FinancePayrollService.SHORTAGE_LATE_KEY,
+          ],
+        },
       },
     });
-    const byName = new Map<string, number>(rows.map((r: any) => [r.name, num(r.value)]));
+    const byName = new Map<string, number>(
+      rows.map((r: any) => [r.name, num(r.value)]),
+    );
     return {
       absentDaily: byName.get(FinancePayrollService.SHORTAGE_ABSENT_KEY) ?? 0,
       lateRate: byName.get(FinancePayrollService.SHORTAGE_LATE_KEY) ?? 0,
     };
   }
 
-  async getShortageRates(tenantId: string): Promise<{ absentDaily: number; lateRate: number }> {
-    return this.prisma.withTenantRead(tenantId, (tx) => this.readShortageRates(tx, tenantId));
+  async getShortageRates(
+    tenantId: string,
+  ): Promise<{ absentDaily: number; lateRate: number }> {
+    return this.prisma.withTenantRead(tenantId, (tx) =>
+      this.readShortageRates(tx, tenantId),
+    );
   }
 
-  async setShortageRates(tenantId: string, dto: { absentDaily?: number; lateRate?: number }) {
+  async setShortageRates(
+    tenantId: string,
+    dto: { absentDaily?: number; lateRate?: number },
+  ) {
     const entries: Array<[string, number | undefined]> = [
       [FinancePayrollService.SHORTAGE_ABSENT_KEY, dto.absentDaily],
       [FinancePayrollService.SHORTAGE_LATE_KEY, dto.lateRate],
@@ -473,9 +653,14 @@ export class FinancePayrollService {
     return this.prisma.withTenant(tenantId, async (tx) => {
       for (const [name, v] of entries) {
         if (v === undefined) continue;
-        const existing = await tx.salaryDeductionRule.findFirst({ where: { tenantId, name } });
+        const existing = await tx.salaryDeductionRule.findFirst({
+          where: { tenantId, name },
+        });
         if (existing) {
-          await tx.salaryDeductionRule.update({ where: { id: existing.id }, data: { value: v } });
+          await tx.salaryDeductionRule.update({
+            where: { id: existing.id },
+            data: { value: v },
+          });
         } else {
           await tx.salaryDeductionRule.create({
             data: {
@@ -497,7 +682,10 @@ export class FinancePayrollService {
   // positionKey accepts 'TEACHER' / 'Teacher' / 'teacher' etc.; the stored
   // title is title-cased and matched case-insensitively, so the Positions
   // tab, the register, and the DB can never disagree on identity.
-  async upsertPositionSalary(tenantId: string, dto: { positionKey: string; baseSalary: number }) {
+  async upsertPositionSalary(
+    tenantId: string,
+    dto: { positionKey: string; baseSalary: number },
+  ) {
     const amount = Number(dto.baseSalary);
     if (!Number.isFinite(amount) || amount < 0) {
       throw new BadRequestException('Salary must be >= 0');
@@ -505,7 +693,9 @@ export class FinancePayrollService {
     const key = String(dto.positionKey ?? '').trim();
     if (!key) throw new BadRequestException('positionKey is required');
     if (['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(key.toUpperCase())) {
-      throw new BadRequestException('This position cannot be assigned a salary');
+      throw new BadRequestException(
+        'This position cannot be assigned a salary',
+      );
     }
     const title = key.charAt(0).toUpperCase() + key.slice(1).toLowerCase();
     return this.prisma.withTenant(tenantId, async (tx) => {
@@ -513,18 +703,29 @@ export class FinancePayrollService {
         where: { tenantId, title: { equals: title, mode: 'insensitive' } },
       });
       if (existing) {
-        const p = await tx.position.update({ where: { id: existing.id }, data: { baseSalary: amount } });
+        const p = await tx.position.update({
+          where: { id: existing.id },
+          data: { baseSalary: amount },
+        });
         return { id: p.id, title: p.title, baseSalary: num(p.baseSalary) };
       }
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
       const p = await tx.position.create({
-        data: { tenantId, title, baseSalary: amount, currencyCode: (tenant as any)?.currencyCode || 'SDG' },
+        data: {
+          tenantId,
+          title,
+          baseSalary: amount,
+          currencyCode: (tenant as any)?.currencyCode || 'SDG',
+        },
       });
       return { id: p.id, title: p.title, baseSalary: num(p.baseSalary) };
     });
   }
 
-  async setSalaryOverride(tenantId: string, dto: { userId: string; amount: number }) {
+  async setSalaryOverride(
+    tenantId: string,
+    dto: { userId: string; amount: number },
+  ) {
     if (!(Number.isFinite(dto.amount) && dto.amount >= 0)) {
       throw new BadRequestException('Salary must be >= 0');
     }
@@ -533,9 +734,14 @@ export class FinancePayrollService {
         where: { tenantId, userId: dto.userId, endDate: null },
       });
       if (!assignment) {
-        throw new BadRequestException('Staff member has no active position assignment; assign a position first');
+        throw new BadRequestException(
+          'Staff member has no active position assignment; assign a position first',
+        );
       }
-      await tx.staffPositionAssignment.update({ where: { id: assignment.id }, data: { salaryOverride: dto.amount } });
+      await tx.staffPositionAssignment.update({
+        where: { id: assignment.id },
+        data: { salaryOverride: dto.amount },
+      });
       return { id: assignment.id, salaryOverride: dto.amount };
     });
   }
@@ -543,21 +749,49 @@ export class FinancePayrollService {
   async listPayrollRegister(tenantId: string, now: Date = new Date()) {
     const { start, end, label } = this.monthRange(now);
     return this.prisma.withTenantRead(tenantId, async (tx) => {
-      const [memberships, teachers, assignments, payouts, attendance, rates, positions] = await Promise.all([
+      const [
+        memberships,
+        teachers,
+        assignments,
+        payouts,
+        attendance,
+        rates,
+        positions,
+      ] = await Promise.all([
         tx.tenantMembership.findMany({
           where: { tenantId, status: 'ACTIVE' },
           include: {
-            user: { select: { id: true, firstName: true, lastName: true, staffNumber: true } },
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                staffNumber: true,
+              },
+            },
             roles: { include: { role: { select: { slug: true } } } },
           },
         }),
         tx.teacher.findMany({
           where: { tenantId, status: 'ACTIVE' },
-          include: { user: { select: { id: true, firstName: true, lastName: true, staffNumber: true } } },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                staffNumber: true,
+              },
+            },
+          },
         }),
         tx.staffPositionAssignment.findMany({
           where: { tenantId, endDate: null },
-          include: { position: { select: { title: true, baseSalary: true, currencyCode: true } } },
+          include: {
+            position: {
+              select: { title: true, baseSalary: true, currencyCode: true },
+            },
+          },
         }),
         tx.salaryPayout.findMany({
           where: { tenantId, status: 'PAID', paidAt: { gte: start, lte: end } },
@@ -578,13 +812,18 @@ export class FinancePayrollService {
         // Parents (and any other non-payable account) are kept out: role-less
         // memberships and fully-blocked ones never reach the register.
         // Register-scoped only — listEmployees semantics are untouched.
-        if (slugs.length === 0 || slugs.every((s) => REGISTER_ROLE_BLOCK.includes(s))) continue;
+        if (
+          slugs.length === 0 ||
+          slugs.every((s) => REGISTER_ROLE_BLOCK.includes(s))
+        )
+          continue;
         if (!m.user) continue;
         byUser.set(m.user.id, {
           userId: m.user.id,
           name: this.fullName(m.user),
           staffNumber: m.user.staffNumber ?? '',
-          roleLabel: slugs.find((s) => !REGISTER_ROLE_BLOCK.includes(s)) ?? 'Staff',
+          roleLabel:
+            slugs.find((s) => !REGISTER_ROLE_BLOCK.includes(s)) ?? 'Staff',
           isTeacher: false,
         });
       }
@@ -620,8 +859,16 @@ export class FinancePayrollService {
       const absentByTeacher = new Map<string, number>();
       const lateByTeacher = new Map<string, number>();
       for (const row of attendance as any[]) {
-        if (row.status === 'ABSENT') absentByTeacher.set(row.teacherId, (absentByTeacher.get(row.teacherId) ?? 0) + 1);
-        if ((row.status as string) === 'LATE') lateByTeacher.set(row.teacherId, (lateByTeacher.get(row.teacherId) ?? 0) + 1);
+        if (row.status === 'ABSENT')
+          absentByTeacher.set(
+            row.teacherId,
+            (absentByTeacher.get(row.teacherId) ?? 0) + 1,
+          );
+        if ((row.status as string) === 'LATE')
+          lateByTeacher.set(
+            row.teacherId,
+            (lateByTeacher.get(row.teacherId) ?? 0) + 1,
+          );
       }
 
       return [...byUser.values()].map((m) => {
@@ -639,17 +886,26 @@ export class FinancePayrollService {
           base = num(a.position.baseSalary);
           currencyCode = a.position.currencyCode ?? 'SDG';
         } else {
-          const fallbackTitle = m.isTeacher ? 'Teacher' : this.prettySlug(m.roleLabel);
+          const fallbackTitle = m.isTeacher
+            ? 'Teacher'
+            : this.prettySlug(m.roleLabel);
           const match = positionByTitle.get(this.normTitle(fallbackTitle));
-          positionTitle = match?.title ?? (m.isTeacher ? 'Teacher' : m.roleLabel);
+          positionTitle =
+            match?.title ?? (m.isTeacher ? 'Teacher' : m.roleLabel);
           base = match ? num(match.baseSalary) : 0;
           currencyCode = match?.currencyCode ?? 'SDG';
         }
         const teacherId = teacherIdByUser.get(m.userId);
-        const absentDays = teacherId ? absentByTeacher.get(teacherId) ?? 0 : 0;
+        const absentDays = teacherId
+          ? (absentByTeacher.get(teacherId) ?? 0)
+          : 0;
         // StaffAttendanceStatus has no LATE yet — reserved for when it lands.
-        const lateDays = teacherId ? lateByTeacher.get(teacherId) ?? 0 : 0;
-        const deductionAmount = this.computeShortage(absentDays, lateDays, rates);
+        const lateDays = teacherId ? (lateByTeacher.get(teacherId) ?? 0) : 0;
+        const deductionAmount = this.computeShortage(
+          absentDays,
+          lateDays,
+          rates,
+        );
         const paid = paidByUser.get(m.userId);
         const lastPaidAt = paid?.paidAt ? new Date(paid.paidAt) : null;
         return {
@@ -666,7 +922,9 @@ export class FinancePayrollService {
           netPay: round2(base - deductionAmount),
           status: paid ? 'paid' : 'pending',
           lastPaidAt: lastPaidAt ? lastPaidAt.toISOString() : null,
-          nextEligibleDate: lastPaidAt ? this.fmtDay(this.addMonthsClamped(lastPaidAt, 1)) : this.fmtDay(now),
+          nextEligibleDate: lastPaidAt
+            ? this.fmtDay(this.addMonthsClamped(lastPaidAt, 1))
+            : this.fmtDay(now),
           hasAssignment: !!a,
           payable: base > 0,
           cycleLabel: label,
@@ -687,29 +945,51 @@ export class FinancePayrollService {
     });
     if (existing) return existing;
 
-    const teacher = await tx.teacher.findFirst({ where: { tenantId, userId, status: 'ACTIVE' } });
+    const teacher = await tx.teacher.findFirst({
+      where: { tenantId, userId, status: 'ACTIVE' },
+    });
     const membership = await tx.tenantMembership.findFirst({
       where: { tenantId, userId, status: 'ACTIVE' },
       include: { roles: { include: { role: { select: { slug: true } } } } },
     });
-    if (!teacher && !membership) throw new NotFoundException('Staff member not found');
+    if (!teacher && !membership)
+      throw new NotFoundException('Staff member not found');
     const slug: string | undefined = teacher
       ? 'TEACHER'
-      : (membership as any)?.roles?.map((r: any) => r.role.slug)?.find((s: string) => !REGISTER_ROLE_BLOCK.includes(s));
-    if (!slug) throw new BadRequestException('Staff member has no assignable role');
-    if (REGISTER_ROLE_BLOCK.includes(slug)) throw new BadRequestException('This account cannot be assigned a salary');
+      : membership?.roles
+          ?.map((r: any) => r.role.slug)
+          ?.find((s: string) => !REGISTER_ROLE_BLOCK.includes(s));
+    if (!slug)
+      throw new BadRequestException('Staff member has no assignable role');
+    if (REGISTER_ROLE_BLOCK.includes(slug))
+      throw new BadRequestException('This account cannot be assigned a salary');
 
     const title = this.prettySlug(slug);
-    const actives = await tx.position.findMany({ where: { tenantId, isActive: true } });
-    let position = (actives as any[]).find((p) => this.normTitle(p.title) === this.normTitle(title)) ?? null;
+    const actives = await tx.position.findMany({
+      where: { tenantId, isActive: true },
+    });
+    let position =
+      (actives as any[]).find(
+        (p) => this.normTitle(p.title) === this.normTitle(title),
+      ) ?? null;
     if (!position) {
       const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
       position = await tx.position.create({
-        data: { tenantId, title, baseSalary: 0, currencyCode: (tenant as any)?.currencyCode || 'SDG' },
+        data: {
+          tenantId,
+          title,
+          baseSalary: 0,
+          currencyCode: tenant?.currencyCode || 'SDG',
+        },
       });
     }
     return tx.staffPositionAssignment.create({
-      data: { tenantId, userId, positionId: (position as any).id, startDate: new Date() },
+      data: {
+        tenantId,
+        userId,
+        positionId: position.id,
+        startDate: new Date(),
+      },
       include: { position: true },
     });
   }
@@ -721,24 +1001,42 @@ export class FinancePayrollService {
     now: Date = new Date(),
   ) {
     const METHOD = ['CASH', 'BANKAK', 'FAWRY', 'BANK_TRANSFER'];
-    if (!METHOD.includes(dto.method)) throw new BadRequestException('Unknown payment method');
+    if (!METHOD.includes(dto.method))
+      throw new BadRequestException('Unknown payment method');
     const { start, end } = this.monthRange(now);
 
     return this.prisma.withTenant(tenantId, async (tx) => {
       const assignment = await this.ensureAssignment(tx, tenantId, dto.userId);
       const dup = await tx.salaryPayout.findFirst({
-        where: { tenantId, userId: dto.userId, status: 'PAID', paidAt: { gte: start, lte: end } },
+        where: {
+          tenantId,
+          userId: dto.userId,
+          status: 'PAID',
+          paidAt: { gte: start, lte: end },
+        },
       });
-      if (dup) throw new BadRequestException('Salary already paid for the current month cycle');
+      if (dup)
+        throw new BadRequestException(
+          'Salary already paid for the current month cycle',
+        );
 
       const gross = num(assignment.position.baseSalary);
-      if (!(gross > 0)) throw new BadRequestException('Position has no salary set; set it in the Positions tab first');
-      const teacher = await tx.teacher.findFirst({ where: { tenantId, userId: dto.userId, status: 'ACTIVE' } });
+      if (!(gross > 0))
+        throw new BadRequestException(
+          'Position has no salary set; set it in the Positions tab first',
+        );
+      const teacher = await tx.teacher.findFirst({
+        where: { tenantId, userId: dto.userId, status: 'ACTIVE' },
+      });
       let absentDays = 0;
       let lateDays = 0;
       if (teacher) {
         const rows = await tx.staffAttendance.findMany({
-          where: { tenantId, teacherId: teacher.id, attendanceDate: { gte: start, lte: end } },
+          where: {
+            tenantId,
+            teacherId: teacher.id,
+            attendanceDate: { gte: start, lte: end },
+          },
         });
         for (const r of rows as any[]) {
           if (r.status === 'ABSENT') absentDays += 1;
@@ -747,7 +1045,11 @@ export class FinancePayrollService {
       }
       const rates = await this.readShortageRates(tx, tenantId);
       const shortage = this.computeShortage(absentDays, lateDays, rates);
-      const rules = await this.rulesForPosition(tx, tenantId, assignment.positionId);
+      const rules = await this.rulesForPosition(
+        tx,
+        tenantId,
+        assignment.positionId,
+      );
 
       let rulesTotal = 0;
       const ruleLines = (rules as any[]).map((r) => {
@@ -782,22 +1084,26 @@ export class FinancePayrollService {
                 calculatedAmount: l.amount,
               })),
               ...(absentDays > 0
-                ? [{
-                    label: `Absence shortage (${absentDays} day${absentDays === 1 ? '' : 's'})`,
-                    valueType: 'FIXED_AMOUNT' as const,
-                    value: shortage - lateDays * rates.lateRate,
-                    calculatedAmount: round2(absentDays * rates.absentDaily),
-                    note: `${absentDays} unexcused absence(s) x ${rates.absentDaily}`,
-                  }]
+                ? [
+                    {
+                      label: `Absence shortage (${absentDays} day${absentDays === 1 ? '' : 's'})`,
+                      valueType: 'FIXED_AMOUNT' as const,
+                      value: shortage - lateDays * rates.lateRate,
+                      calculatedAmount: round2(absentDays * rates.absentDaily),
+                      note: `${absentDays} unexcused absence(s) x ${rates.absentDaily}`,
+                    },
+                  ]
                 : []),
               ...(lateDays > 0
-                ? [{
-                    label: `Late arrival penalty (${lateDays} late)`,
-                    valueType: 'FIXED_AMOUNT' as const,
-                    value: lateDays * rates.lateRate,
-                    calculatedAmount: round2(lateDays * rates.lateRate),
-                    note: `${lateDays} late arrival(s) x ${rates.lateRate}`,
-                  }]
+                ? [
+                    {
+                      label: `Late arrival penalty (${lateDays} late)`,
+                      valueType: 'FIXED_AMOUNT' as const,
+                      value: lateDays * rates.lateRate,
+                      calculatedAmount: round2(lateDays * rates.lateRate),
+                      note: `${lateDays} late arrival(s) x ${rates.lateRate}`,
+                    },
+                  ]
                 : []),
             ],
           },
@@ -805,11 +1111,29 @@ export class FinancePayrollService {
         include: this.payoutInclude,
       });
 
-      await tx.salaryPayout.update({ where: { id: payout.id }, data: { status: 'APPROVED', approvedBy: approverId } });
-      await this.audit(tx, tenantId, 'PAYOUT_APPROVED', 'SalaryPayout', payout.id, approverId, undefined, { status: 'APPROVED' });
+      await tx.salaryPayout.update({
+        where: { id: payout.id },
+        data: { status: 'APPROVED', approvedBy: approverId },
+      });
+      await this.audit(
+        tx,
+        tenantId,
+        'PAYOUT_APPROVED',
+        'SalaryPayout',
+        payout.id,
+        approverId,
+        undefined,
+        { status: 'APPROVED' },
+      );
 
-      const account = await tx.financialAccount.findFirst({ where: { tenantId }, orderBy: { name: 'asc' } });
-      if (!account) throw new BadRequestException('No financial account available; create one first');
+      const account = await tx.financialAccount.findFirst({
+        where: { tenantId },
+        orderBy: { name: 'asc' },
+      });
+      if (!account)
+        throw new BadRequestException(
+          'No financial account available; create one first',
+        );
       await tx.financialTransaction.create({
         data: {
           tenantId,
@@ -830,13 +1154,25 @@ export class FinancePayrollService {
           reference: dto.reference ?? null,
         },
       });
-      await this.audit(tx, tenantId, 'PAYOUT_PAID', 'SalaryPayout', payout.id, approverId, undefined, {
-        status: 'PAID',
-        netAmount: round2(gross - rulesTotal - shortage),
-        accountId: account.id,
-      });
+      await this.audit(
+        tx,
+        tenantId,
+        'PAYOUT_PAID',
+        'SalaryPayout',
+        payout.id,
+        approverId,
+        undefined,
+        {
+          status: 'PAID',
+          netAmount: round2(gross - rulesTotal - shortage),
+          accountId: account.id,
+        },
+      );
 
-      const full = await tx.salaryPayout.findFirst({ where: { id: payout.id }, include: this.payoutInclude });
+      const full = await tx.salaryPayout.findFirst({
+        where: { id: payout.id },
+        include: this.payoutInclude,
+      });
       return this.mapPayout(full);
     });
   }
@@ -853,13 +1189,17 @@ export class FinancePayrollService {
   // position-driven, so this propagates to every holder instantly.
   // -------------------------------------------------------------------------
 
-  private async callerSlugs(tx: any, tenantId: string, callerUserId?: string): Promise<string[]> {
+  private async callerSlugs(
+    tx: any,
+    tenantId: string,
+    callerUserId?: string,
+  ): Promise<string[]> {
     if (!callerUserId) return [];
     const membership = await tx.tenantMembership.findFirst({
       where: { tenantId, userId: callerUserId, status: 'ACTIVE' },
       include: { roles: { include: { role: { select: { slug: true } } } } },
     });
-    return (membership as any)?.roles?.map((r: any) => r.role.slug) ?? [];
+    return membership?.roles?.map((r: any) => r.role.slug) ?? [];
   }
 
   async listPayrollStaffOptions(tenantId: string, callerUserId?: string) {
@@ -873,14 +1213,30 @@ export class FinancePayrollService {
           ? tx.tenantMembership.findMany({
               where: { tenantId, status: 'ACTIVE' },
               include: {
-                user: { select: { id: true, firstName: true, lastName: true, staffNumber: true } },
+                user: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                    staffNumber: true,
+                  },
+                },
                 roles: { include: { role: { select: { slug: true } } } },
               },
             })
           : [],
         tx.teacher.findMany({
           where: { tenantId, status: 'ACTIVE' },
-          include: { user: { select: { id: true, firstName: true, lastName: true, staffNumber: true } } },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                staffNumber: true,
+              },
+            },
+          },
         }),
       ]);
       const academic = (teachers as any[])
@@ -896,20 +1252,28 @@ export class FinancePayrollService {
         .filter((m) => {
           if (!m.user) return false;
           const rs: string[] = (m.roles ?? []).map((r: any) => r.role.slug);
-          return rs.length > 0 && rs.every((s) => !REGISTER_ROLE_BLOCK.includes(s));
+          return (
+            rs.length > 0 && rs.every((s) => !REGISTER_ROLE_BLOCK.includes(s))
+          );
         })
         .map((m) => ({
           userId: m.user.id,
           name: this.fullName(m.user),
           staffNumber: m.user.staffNumber ?? '',
           group: 'admin' as const,
-          roleLabel: (m.roles as any[]).map((r) => r.role.slug).find((s) => !REGISTER_ROLE_BLOCK.includes(s)) ?? 'Staff',
+          roleLabel:
+            (m.roles as any[])
+              .map((r) => r.role.slug)
+              .find((s) => !REGISTER_ROLE_BLOCK.includes(s)) ?? 'Staff',
         }));
       return { academic, admin };
     });
   }
 
-  async assignStaffSalary(tenantId: string, dto: { userId: string; amount: number }) {
+  async assignStaffSalary(
+    tenantId: string,
+    dto: { userId: string; amount: number },
+  ) {
     if (!(Number.isFinite(dto.amount) && dto.amount >= 0)) {
       throw new BadRequestException('Salary must be >= 0');
     }
@@ -921,13 +1285,22 @@ export class FinancePayrollService {
           roles: { include: { role: { select: { slug: true } } } },
         },
       });
-      const teacher = await tx.teacher.findFirst({ where: { tenantId, userId: dto.userId, status: 'ACTIVE' } });
-      if (!membership && !teacher) throw new NotFoundException('Staff member not found');
+      const teacher = await tx.teacher.findFirst({
+        where: { tenantId, userId: dto.userId, status: 'ACTIVE' },
+      });
+      if (!membership && !teacher)
+        throw new NotFoundException('Staff member not found');
       const roleSlug: string | undefined = teacher
         ? 'TEACHER'
-        : (membership as any)?.roles?.map((r: any) => r.role.slug)?.find((s: string) => !REGISTER_ROLE_BLOCK.includes(s));
-      if (!roleSlug) throw new BadRequestException('Staff member has no assignable role');
-      if (REGISTER_ROLE_BLOCK.includes(roleSlug)) throw new BadRequestException('This account cannot be assigned a salary');
+        : (membership as any)?.roles
+            ?.map((r: any) => r.role.slug)
+            ?.find((s: string) => !REGISTER_ROLE_BLOCK.includes(s));
+      if (!roleSlug)
+        throw new BadRequestException('Staff member has no assignable role');
+      if (REGISTER_ROLE_BLOCK.includes(roleSlug))
+        throw new BadRequestException(
+          'This account cannot be assigned a salary',
+        );
 
       const title = roleSlug.charAt(0) + roleSlug.slice(1).toLowerCase();
       let position = await tx.position.findFirst({
@@ -936,20 +1309,44 @@ export class FinancePayrollService {
       if (!position) {
         const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
         position = await tx.position.create({
-          data: { tenantId, title, baseSalary: dto.amount, currencyCode: (tenant as any)?.currencyCode || 'SDG' },
+          data: {
+            tenantId,
+            title,
+            baseSalary: dto.amount,
+            currencyCode: (tenant as any)?.currencyCode || 'SDG',
+          },
         });
       } else {
-        await tx.position.update({ where: { id: position.id }, data: { baseSalary: dto.amount } });
+        await tx.position.update({
+          where: { id: position.id },
+          data: { baseSalary: dto.amount },
+        });
       }
       let assignment = await tx.staffPositionAssignment.findFirst({
-        where: { tenantId, userId: dto.userId, positionId: position.id, endDate: null },
+        where: {
+          tenantId,
+          userId: dto.userId,
+          positionId: position.id,
+          endDate: null,
+        },
       });
       if (!assignment) {
         assignment = await tx.staffPositionAssignment.create({
-          data: { tenantId, userId: dto.userId, positionId: position.id, startDate: new Date() },
+          data: {
+            tenantId,
+            userId: dto.userId,
+            positionId: position.id,
+            startDate: new Date(),
+          },
         });
       }
-      return { userId: dto.userId, positionId: position.id, positionTitle: position.title, baseSalary: dto.amount, assignmentId: assignment.id };
+      return {
+        userId: dto.userId,
+        positionId: position.id,
+        positionTitle: position.title,
+        baseSalary: dto.amount,
+        assignmentId: assignment.id,
+      };
     });
   }
 
@@ -962,7 +1359,8 @@ export class FinancePayrollService {
       id: p.id,
       userId: p.userId,
       staffName: p.user ? this.fullName(p.user) : '',
-      staffNumber: p.user?.teacherProfile?.employeeNumber ?? p.user?.staffNumber ?? '',
+      staffNumber:
+        p.user?.teacherProfile?.employeeNumber ?? p.user?.staffNumber ?? '',
       staffEmail: p.user?.email ?? '',
       staffPhone: p.user?.phone ?? '',
       staffSubject: p.user?.teacherProfile?.specialization ?? '',
@@ -1021,7 +1419,11 @@ export class FinancePayrollService {
     positionAssignment: {
       include: {
         position: {
-          select: { title: true, currencyCode: true, department: { select: { name: true } } },
+          select: {
+            title: true,
+            currencyCode: true,
+            department: { select: { name: true } },
+          },
         },
       },
     },
@@ -1030,11 +1432,17 @@ export class FinancePayrollService {
   };
 
   async listPayouts(tenantId: string, status?: string, limit?: number) {
-    const requested = Number.isFinite(limit) ? Math.trunc(limit as number) : 300;
-    const take = requested === 0 ? undefined : Math.min(Math.max(requested, 1), 5000);
+    const requested = Number.isFinite(limit)
+      ? Math.trunc(limit as number)
+      : 300;
+    const take =
+      requested === 0 ? undefined : Math.min(Math.max(requested, 1), 5000);
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const rows = await tx.salaryPayout.findMany({
-        where: { tenantId, ...(status ? { status: status.toUpperCase() as any } : {}) },
+        where: {
+          tenantId,
+          ...(status ? { status: status.toUpperCase() as any } : {}),
+        },
         include: this.payoutInclude,
         orderBy: { createdAt: 'desc' },
         ...(take ? { take } : {}),
@@ -1048,7 +1456,11 @@ export class FinancePayrollService {
   // the wire, so a teacher can only see their own payouts. Aggregates follow
   // the same statuses the accountant register uses: PAID counts as confirmed
   // income, DRAFT/APPROVED are still pending.
-  async listMyPayouts(tenantId: string, userId: string, now: Date = new Date()) {
+  async listMyPayouts(
+    tenantId: string,
+    userId: string,
+    now: Date = new Date(),
+  ) {
     return this.prisma.withTenantRead(tenantId, async (tx) => {
       const rows = await tx.salaryPayout.findMany({
         where: { tenantId, userId: userId },
@@ -1065,8 +1477,11 @@ export class FinancePayrollService {
         currencyCode = currencyCode || p.currencyCode || '';
         // mapPayout lower-cases status — compare against the mapped values.
         if (p.status === 'paid') {
-          const paidYear = p.paidAt ? new Date(p.paidAt).getUTCFullYear() : null;
-          if (paidYear === year) paidTotal = round2(paidTotal + num(p.netAmount));
+          const paidYear = p.paidAt
+            ? new Date(p.paidAt).getUTCFullYear()
+            : null;
+          if (paidYear === year)
+            paidTotal = round2(paidTotal + num(p.netAmount));
         } else if (p.status === 'draft' || p.status === 'approved') {
           pendingTotal = round2(pendingTotal + num(p.netAmount));
         }
@@ -1078,12 +1493,19 @@ export class FinancePayrollService {
     });
   }
 
-  private async rulesForPosition(tx: any, tenantId: string, positionId: string) {
+  private async rulesForPosition(
+    tx: any,
+    tenantId: string,
+    positionId: string,
+  ) {
     return tx.salaryDeductionRule.findMany({
       where: {
         tenantId,
         isActive: true,
-        OR: [{ appliesToPositionId: null }, { appliesToPositionId: positionId }],
+        OR: [
+          { appliesToPositionId: null },
+          { appliesToPositionId: positionId },
+        ],
       },
       orderBy: { name: 'asc' },
     });
@@ -1092,7 +1514,13 @@ export class FinancePayrollService {
   async createPayout(
     tenantId: string,
     createdBy: string,
-    dto: { userId: string; periodStart: string; periodEnd: string; financialPeriodId?: string; notes?: string },
+    dto: {
+      userId: string;
+      periodStart: string;
+      periodEnd: string;
+      financialPeriodId?: string;
+      notes?: string;
+    },
   ) {
     const period = this.parsePeriod(dto.periodStart, dto.periodEnd);
 
@@ -1101,11 +1529,20 @@ export class FinancePayrollService {
         where: { tenantId, userId: dto.userId, endDate: null },
         include: { position: true },
       });
-      if (!assignment) throw new BadRequestException('Staff member has no active position assignment');
+      if (!assignment)
+        throw new BadRequestException(
+          'Staff member has no active position assignment',
+        );
 
-      const gross = num(assignment.salaryOverride ?? assignment.position.baseSalary);
+      const gross = num(
+        assignment.salaryOverride ?? assignment.position.baseSalary,
+      );
       const currency = assignment.position.currencyCode;
-      const rules = await this.rulesForPosition(tx, tenantId, assignment.positionId);
+      const rules = await this.rulesForPosition(
+        tx,
+        tenantId,
+        assignment.positionId,
+      );
 
       let total = 0;
       const lines = rules.map((r: any) => {
@@ -1129,7 +1566,9 @@ export class FinancePayrollService {
           currencyCode: currency,
           payslipNo,
           createdBy,
-          ...(dto.financialPeriodId ? { financialPeriodId: dto.financialPeriodId } : {}),
+          ...(dto.financialPeriodId
+            ? { financialPeriodId: dto.financialPeriodId }
+            : {}),
           ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
           deductions: {
             create: lines.map((l) => ({
@@ -1172,8 +1611,14 @@ export class FinancePayrollService {
         });
         if (existing) continue;
 
-        const gross = num(assignment.salaryOverride ?? assignment.position.baseSalary);
-        const rules = await this.rulesForPosition(tx, tenantId, assignment.positionId);
+        const gross = num(
+          assignment.salaryOverride ?? assignment.position.baseSalary,
+        );
+        const rules = await this.rulesForPosition(
+          tx,
+          tenantId,
+          assignment.positionId,
+        );
         let total = 0;
         const lines = rules.map((r: any) => {
           const value = num(r.value);
@@ -1195,7 +1640,9 @@ export class FinancePayrollService {
             currencyCode: assignment.position.currencyCode,
             payslipNo,
             createdBy,
-            ...(dto.financialPeriodId ? { financialPeriodId: dto.financialPeriodId } : {}),
+            ...(dto.financialPeriodId
+              ? { financialPeriodId: dto.financialPeriodId }
+              : {}),
             deductions: {
               create: lines.map((l) => ({
                 ruleId: l.rule.id,
@@ -1214,7 +1661,9 @@ export class FinancePayrollService {
   }
 
   private async recalcTotals(tx: any, tenantId: string, payoutId: string) {
-    const payout = await tx.salaryPayout.findFirst({ where: { id: payoutId, tenantId } });
+    const payout = await tx.salaryPayout.findFirst({
+      where: { id: payoutId, tenantId },
+    });
     if (!payout) throw new NotFoundException('Payout not found');
     const agg = await tx.salaryDeductionApplication.aggregate({
       where: { tenantId, payoutId },
@@ -1231,13 +1680,26 @@ export class FinancePayrollService {
   async addPayoutDeduction(
     tenantId: string,
     payoutId: string,
-    dto: { label: string; valueType: DeductionValueType; value: number; note?: string; ruleId?: string },
+    dto: {
+      label: string;
+      valueType: DeductionValueType;
+      value: number;
+      note?: string;
+      ruleId?: string;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const payout = await tx.salaryPayout.findFirst({ where: { id: payoutId, tenantId } });
+      const payout = await tx.salaryPayout.findFirst({
+        where: { id: payoutId, tenantId },
+      });
       if (!payout) throw new NotFoundException('Payout not found');
-      if (payout.status !== 'DRAFT') throw new BadRequestException('Only draft payouts can be edited');
-      const amount = this.dedAmount(num(payout.grossAmount), dto.valueType, dto.value);
+      if (payout.status !== 'DRAFT')
+        throw new BadRequestException('Only draft payouts can be edited');
+      const amount = this.dedAmount(
+        num(payout.grossAmount),
+        dto.valueType,
+        dto.value,
+      );
       await tx.salaryDeductionApplication.create({
         data: {
           tenantId,
@@ -1251,41 +1713,86 @@ export class FinancePayrollService {
         },
       });
       await this.recalcTotals(tx, tenantId, payoutId);
-      const full = await tx.salaryPayout.findFirst({ where: { id: payoutId }, include: this.payoutInclude });
+      const full = await tx.salaryPayout.findFirst({
+        where: { id: payoutId },
+        include: this.payoutInclude,
+      });
       return this.mapPayout(full);
     });
   }
 
-  async removePayoutDeduction(tenantId: string, payoutId: string, deductionId: string) {
+  async removePayoutDeduction(
+    tenantId: string,
+    payoutId: string,
+    deductionId: string,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const payout = await tx.salaryPayout.findFirst({ where: { id: payoutId, tenantId } });
+      const payout = await tx.salaryPayout.findFirst({
+        where: { id: payoutId, tenantId },
+      });
       if (!payout) throw new NotFoundException('Payout not found');
-      if (payout.status !== 'DRAFT') throw new BadRequestException('Only draft payouts can be edited');
-      await tx.salaryDeductionApplication.deleteMany({ where: { id: deductionId, payoutId, tenantId } });
+      if (payout.status !== 'DRAFT')
+        throw new BadRequestException('Only draft payouts can be edited');
+      await tx.salaryDeductionApplication.deleteMany({
+        where: { id: deductionId, payoutId, tenantId },
+      });
       await this.recalcTotals(tx, tenantId, payoutId);
-      const full = await tx.salaryPayout.findFirst({ where: { id: payoutId }, include: this.payoutInclude });
+      const full = await tx.salaryPayout.findFirst({
+        where: { id: payoutId },
+        include: this.payoutInclude,
+      });
       return this.mapPayout(full);
     });
   }
 
   async approvePayout(tenantId: string, userId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const payout = await tx.salaryPayout.findFirst({ where: { id, tenantId } });
+      const payout = await tx.salaryPayout.findFirst({
+        where: { id, tenantId },
+      });
       if (!payout) throw new NotFoundException('Payout not found');
-      if (payout.status !== 'DRAFT') throw new BadRequestException('Only draft payouts can be approved');
-      await tx.salaryPayout.update({ where: { id }, data: { status: 'APPROVED', approvedBy: userId } });
-      await this.audit(tx, tenantId, 'PAYOUT_APPROVED', 'SalaryPayout', id, userId, undefined, { status: 'APPROVED' });
+      if (payout.status !== 'DRAFT')
+        throw new BadRequestException('Only draft payouts can be approved');
+      await tx.salaryPayout.update({
+        where: { id },
+        data: { status: 'APPROVED', approvedBy: userId },
+      });
+      await this.audit(
+        tx,
+        tenantId,
+        'PAYOUT_APPROVED',
+        'SalaryPayout',
+        id,
+        userId,
+        undefined,
+        { status: 'APPROVED' },
+      );
       return { id, status: 'approved' };
     });
   }
 
   async cancelPayout(tenantId: string, userId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const payout = await tx.salaryPayout.findFirst({ where: { id, tenantId } });
+      const payout = await tx.salaryPayout.findFirst({
+        where: { id, tenantId },
+      });
       if (!payout) throw new NotFoundException('Payout not found');
-      if (payout.status === 'PAID') throw new BadRequestException('Paid payouts cannot be cancelled');
-      await tx.salaryPayout.update({ where: { id }, data: { status: 'CANCELLED' } });
-      await this.audit(tx, tenantId, 'PAYOUT_CANCELLED', 'SalaryPayout', id, userId, undefined, { status: 'CANCELLED' });
+      if (payout.status === 'PAID')
+        throw new BadRequestException('Paid payouts cannot be cancelled');
+      await tx.salaryPayout.update({
+        where: { id },
+        data: { status: 'CANCELLED' },
+      });
+      await this.audit(
+        tx,
+        tenantId,
+        'PAYOUT_CANCELLED',
+        'SalaryPayout',
+        id,
+        userId,
+        undefined,
+        { status: 'CANCELLED' },
+      );
       return { id, status: 'cancelled' };
     });
   }
@@ -1297,18 +1804,30 @@ export class FinancePayrollService {
     dto: { accountId?: string; method?: string; reference?: string },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const payout = await tx.salaryPayout.findFirst({ where: { id, tenantId } });
+      const payout = await tx.salaryPayout.findFirst({
+        where: { id, tenantId },
+      });
       if (!payout) throw new NotFoundException('Payout not found');
-      if (payout.status !== 'APPROVED') throw new BadRequestException('Only approved payouts can be paid');
+      if (payout.status !== 'APPROVED')
+        throw new BadRequestException('Only approved payouts can be paid');
 
       let accountId = dto.accountId;
       if (!accountId) {
-        const account = await tx.financialAccount.findFirst({ where: { tenantId }, orderBy: { name: 'asc' } });
-        if (!account) throw new BadRequestException('No financial account available; create one first');
+        const account = await tx.financialAccount.findFirst({
+          where: { tenantId },
+          orderBy: { name: 'asc' },
+        });
+        if (!account)
+          throw new BadRequestException(
+            'No financial account available; create one first',
+          );
         accountId = account.id;
       } else {
-        const account = await tx.financialAccount.findFirst({ where: { id: accountId, tenantId } });
-        if (!account) throw new NotFoundException('Financial account not found');
+        const account = await tx.financialAccount.findFirst({
+          where: { id: accountId, tenantId },
+        });
+        if (!account)
+          throw new NotFoundException('Financial account not found');
       }
 
       let financialPeriodId = payout.financialPeriodId;
@@ -1342,11 +1861,20 @@ export class FinancePayrollService {
           financialPeriodId,
         },
       });
-      await this.audit(tx, tenantId, 'PAYOUT_PAID', 'SalaryPayout', id, userId, undefined, {
-        status: 'PAID',
-        netAmount: num(payout.netAmount),
-        accountId,
-      });
+      await this.audit(
+        tx,
+        tenantId,
+        'PAYOUT_PAID',
+        'SalaryPayout',
+        id,
+        userId,
+        undefined,
+        {
+          status: 'PAID',
+          netAmount: num(payout.netAmount),
+          accountId,
+        },
+      );
       return { id, status: 'paid' };
     });
   }
@@ -1361,7 +1889,10 @@ export class FinancePayrollService {
         },
       });
       if (!payout) throw new NotFoundException('Payout not found');
-      const tenant = await tx.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+      const tenant = await tx.tenant.findUnique({
+        where: { id: tenantId },
+        select: { name: true },
+      });
       const buffer = await renderPayslip({
         tenantName: tenant?.name ?? '',
         staffName: payout.user ? this.fullName(payout.user) : '',
@@ -1413,7 +1944,15 @@ export class FinancePayrollService {
         include: {
           members: {
             include: {
-              student: { select: { firstName: true, lastName: true, roleNumber: true, educationLevel: true, grade: true } },
+              student: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  roleNumber: true,
+                  educationLevel: true,
+                  grade: true,
+                },
+              },
             },
           },
         },
@@ -1425,10 +1964,16 @@ export class FinancePayrollService {
 
   async createSiblingGroup(
     tenantId: string,
-    dto: { name?: string; relation: 'SISTERS' | 'BROTHERS' | 'SISTERS_AND_BROTHERS'; studentIds: string[] },
+    dto: {
+      name?: string;
+      relation: 'SISTERS' | 'BROTHERS' | 'SISTERS_AND_BROTHERS';
+      studentIds: string[];
+    },
   ) {
     if (!dto.studentIds || dto.studentIds.length < 2) {
-      throw new BadRequestException('A sibling group needs at least two students');
+      throw new BadRequestException(
+        'A sibling group needs at least two students',
+      );
     }
     return this.prisma.withTenant(tenantId, async (tx) => {
       const g = await tx.siblingGroup.create({
@@ -1443,7 +1988,15 @@ export class FinancePayrollService {
         include: {
           members: {
             include: {
-              student: { select: { firstName: true, lastName: true, roleNumber: true, educationLevel: true, grade: true } },
+              student: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  roleNumber: true,
+                  educationLevel: true,
+                  grade: true,
+                },
+              },
             },
           },
         },
@@ -1454,15 +2007,27 @@ export class FinancePayrollService {
 
   async addSiblingMember(tenantId: string, groupId: string, studentId: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const group = await tx.siblingGroup.findFirst({ where: { id: groupId, tenantId } });
+      const group = await tx.siblingGroup.findFirst({
+        where: { id: groupId, tenantId },
+      });
       if (!group) throw new NotFoundException('Sibling group not found');
-      await tx.siblingGroupMember.create({ data: { tenantId, groupId, studentId } });
+      await tx.siblingGroupMember.create({
+        data: { tenantId, groupId, studentId },
+      });
       const g = await tx.siblingGroup.findFirst({
         where: { id: groupId },
         include: {
           members: {
             include: {
-              student: { select: { firstName: true, lastName: true, roleNumber: true, educationLevel: true, grade: true } },
+              student: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  roleNumber: true,
+                  educationLevel: true,
+                  grade: true,
+                },
+              },
             },
           },
         },
@@ -1471,9 +2036,15 @@ export class FinancePayrollService {
     });
   }
 
-  async removeSiblingMember(tenantId: string, groupId: string, studentId: string) {
+  async removeSiblingMember(
+    tenantId: string,
+    groupId: string,
+    studentId: string,
+  ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      await tx.siblingGroupMember.deleteMany({ where: { tenantId, groupId, studentId } });
+      await tx.siblingGroupMember.deleteMany({
+        where: { tenantId, groupId, studentId },
+      });
       return { groupId, studentId, removed: true };
     });
   }
@@ -1509,10 +2080,19 @@ export class FinancePayrollService {
 
   async createSiblingRule(
     tenantId: string,
-    dto: { name: string; relationType: 'SISTERS' | 'BROTHERS' | 'SISTERS_AND_BROTHERS'; minSiblingCount: number; valueType: DeductionValueType; value: number },
+    dto: {
+      name: string;
+      relationType: 'SISTERS' | 'BROTHERS' | 'SISTERS_AND_BROTHERS';
+      minSiblingCount: number;
+      valueType: DeductionValueType;
+      value: number;
+    },
   ) {
     const amount = Number(dto.value);
-    if (!(amount >= 0) || (dto.valueType === 'PERCENTAGE' && !(amount <= 100))) {
+    if (
+      !(amount >= 0) ||
+      (dto.valueType === 'PERCENTAGE' && !(amount <= 100))
+    ) {
       throw new BadRequestException('Value must be >= 0 (percentage <= 100)');
     }
     return this.prisma.withTenant(tenantId, async (tx) =>
@@ -1532,17 +2112,31 @@ export class FinancePayrollService {
   async updateSiblingRule(
     tenantId: string,
     id: string,
-    dto: { name?: string; relationType?: string; minSiblingCount?: number; valueType?: DeductionValueType; value?: number; isActive?: boolean },
+    dto: {
+      name?: string;
+      relationType?: string;
+      minSiblingCount?: number;
+      valueType?: DeductionValueType;
+      value?: number;
+      isActive?: boolean;
+    },
   ) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.siblingDiscountRule.findFirst({ where: { id, tenantId } });
-      if (!existing) throw new NotFoundException('Sibling discount rule not found');
+      const existing = await tx.siblingDiscountRule.findFirst({
+        where: { id, tenantId },
+      });
+      if (!existing)
+        throw new NotFoundException('Sibling discount rule not found');
       await tx.siblingDiscountRule.update({
         where: { id },
         data: {
           ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.relationType !== undefined ? { relationType: dto.relationType as any } : {}),
-          ...(dto.minSiblingCount !== undefined ? { minSiblingCount: dto.minSiblingCount } : {}),
+          ...(dto.relationType !== undefined
+            ? { relationType: dto.relationType as any }
+            : {}),
+          ...(dto.minSiblingCount !== undefined
+            ? { minSiblingCount: dto.minSiblingCount }
+            : {}),
           ...(dto.valueType !== undefined ? { valueType: dto.valueType } : {}),
           ...(dto.value !== undefined ? { value: dto.value } : {}),
           ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
@@ -1554,9 +2148,15 @@ export class FinancePayrollService {
 
   async deleteSiblingRule(tenantId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const existing = await tx.siblingDiscountRule.findFirst({ where: { id, tenantId } });
-      if (!existing) throw new NotFoundException('Sibling discount rule not found');
-      await tx.siblingDiscountRule.update({ where: { id }, data: { isActive: false } });
+      const existing = await tx.siblingDiscountRule.findFirst({
+        where: { id, tenantId },
+      });
+      if (!existing)
+        throw new NotFoundException('Sibling discount rule not found');
+      await tx.siblingDiscountRule.update({
+        where: { id },
+        data: { isActive: false },
+      });
       return { id, deactivated: true };
     });
   }
@@ -1570,7 +2170,9 @@ export class FinancePayrollService {
         where: { tenantId },
         include: { members: { select: { studentId: true } } },
       });
-      const rules = await tx.siblingDiscountRule.findMany({ where: { tenantId, isActive: true } });
+      const rules = await tx.siblingDiscountRule.findMany({
+        where: { tenantId, isActive: true },
+      });
       const ruleInputs: SiblingRuleLike[] = rules.map((r: any) => ({
         id: r.id,
         name: r.name,
@@ -1584,15 +2186,25 @@ export class FinancePayrollService {
       let created = 0;
       let skipped = 0;
       for (const group of groups) {
-        const composed = composeSiblingDiscount(group.relation, group.members.length, ruleInputs);
+        const composed = composeSiblingDiscount(
+          group.relation,
+          group.members.length,
+          ruleInputs,
+        );
         if (!composed) continue;
 
         const isPercentage = composed.valueType === 'PERCENTAGE';
-        const typeName = isPercentage ? 'Sibling Discount (Percentage)' : 'Sibling Discount (Fixed)';
+        const typeName = isPercentage
+          ? 'Sibling Discount (Percentage)'
+          : 'Sibling Discount (Fixed)';
         const kind = isPercentage ? 'percentage' : 'fixed';
-        let type = await tx.discountType.findFirst({ where: { tenantId, name: typeName } });
+        let type = await tx.discountType.findFirst({
+          where: { tenantId, name: typeName },
+        });
         if (!type) {
-          type = await tx.discountType.create({ data: { tenantId, name: typeName, kind } });
+          type = await tx.discountType.create({
+            data: { tenantId, name: typeName, kind },
+          });
         }
 
         for (const member of group.members) {
@@ -1619,7 +2231,14 @@ export class FinancePayrollService {
               status: 'PENDING',
             },
           });
-          await this.audit(tx, tenantId, 'SIBLING_DISCOUNT_SYNCED', 'StudentDiscount', discount.id, userId);
+          await this.audit(
+            tx,
+            tenantId,
+            'SIBLING_DISCOUNT_SYNCED',
+            'StudentDiscount',
+            discount.id,
+            userId,
+          );
           created += 1;
         }
       }
@@ -1661,14 +2280,24 @@ export class FinancePayrollService {
   async createFamilyCondition(
     tenantId: string,
     userId: string,
-    dto: { studentId: string; valueType: DeductionValueType; value: number; reason: string },
+    dto: {
+      studentId: string;
+      valueType: DeductionValueType;
+      value: number;
+      reason: string;
+    },
   ) {
     const amount = Number(dto.value);
-    if (!(amount >= 0) || (dto.valueType === 'PERCENTAGE' && !(amount <= 100))) {
+    if (
+      !(amount >= 0) ||
+      (dto.valueType === 'PERCENTAGE' && !(amount <= 100))
+    ) {
       throw new BadRequestException('Value must be >= 0 (percentage <= 100)');
     }
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const student = await tx.student.findFirst({ where: { id: dto.studentId, tenantId } });
+      const student = await tx.student.findFirst({
+        where: { id: dto.studentId, tenantId },
+      });
       if (!student) throw new NotFoundException('Student not found');
       const d = await tx.familyConditionDiscount.create({
         data: {
@@ -1681,24 +2310,44 @@ export class FinancePayrollService {
         },
         include: { student: { select: { firstName: true, lastName: true } } },
       });
-      await this.audit(tx, tenantId, 'FAMILY_CONDITION_RECORDED', 'FamilyConditionDiscount', d.id, userId);
+      await this.audit(
+        tx,
+        tenantId,
+        'FAMILY_CONDITION_RECORDED',
+        'FamilyConditionDiscount',
+        d.id,
+        userId,
+      );
       return this.mapFamily(d, true);
     });
   }
 
   async approveFamilyCondition(tenantId: string, userId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const d = await tx.familyConditionDiscount.findFirst({ where: { id, tenantId } });
+      const d = await tx.familyConditionDiscount.findFirst({
+        where: { id, tenantId },
+      });
       if (!d) throw new NotFoundException('Record not found');
-      if (d.status !== 'PENDING') throw new BadRequestException('Only pending records can be approved');
-      await tx.familyConditionDiscount.update({ where: { id }, data: { status: 'APPROVED', approvedBy: userId } });
-      await this.audit(tx, tenantId, 'FAMILY_CONDITION_APPROVED', 'FamilyConditionDiscount', id, userId);
+      if (d.status !== 'PENDING')
+        throw new BadRequestException('Only pending records can be approved');
+      await tx.familyConditionDiscount.update({
+        where: { id },
+        data: { status: 'APPROVED', approvedBy: userId },
+      });
+      await this.audit(
+        tx,
+        tenantId,
+        'FAMILY_CONDITION_APPROVED',
+        'FamilyConditionDiscount',
+        id,
+        userId,
+      );
       // Bridge: an approval materialises the payment-time eligibility row
       // (generic label only — the hardship reason is never copied).
       await bridgeFamilyConditionApproval(tx, tenantId, {
         id: d.id,
         studentId: d.studentId,
-        valueType: d.valueType as 'PERCENTAGE' | 'FIXED_AMOUNT',
+        valueType: d.valueType,
         value: d.value,
         reason: d.reason,
       });
@@ -1708,18 +2357,38 @@ export class FinancePayrollService {
 
   async rejectFamilyCondition(tenantId: string, userId: string, id: string) {
     return this.prisma.withTenant(tenantId, async (tx) => {
-      const d = await tx.familyConditionDiscount.findFirst({ where: { id, tenantId } });
+      const d = await tx.familyConditionDiscount.findFirst({
+        where: { id, tenantId },
+      });
       if (!d) throw new NotFoundException('Record not found');
-      if (d.status !== 'PENDING') throw new BadRequestException('Only pending records can be rejected');
-      await tx.familyConditionDiscount.update({ where: { id }, data: { status: 'REJECTED' } });
-      await this.audit(tx, tenantId, 'FAMILY_CONDITION_REJECTED', 'FamilyConditionDiscount', id, userId);
+      if (d.status !== 'PENDING')
+        throw new BadRequestException('Only pending records can be rejected');
+      await tx.familyConditionDiscount.update({
+        where: { id },
+        data: { status: 'REJECTED' },
+      });
+      await this.audit(
+        tx,
+        tenantId,
+        'FAMILY_CONDITION_REJECTED',
+        'FamilyConditionDiscount',
+        id,
+        userId,
+      );
       return { id, status: 'rejected' };
     });
   }
 
   async recordFamilyConditionView(tenantId: string, userId: string) {
     return this.prisma.withTenant(tenantId, (tx) =>
-      this.audit(tx, tenantId, 'FAMILY_CONDITION_VIEWED', 'FamilyConditionDiscount', tenantId, userId),
+      this.audit(
+        tx,
+        tenantId,
+        'FAMILY_CONDITION_VIEWED',
+        'FamilyConditionDiscount',
+        tenantId,
+        userId,
+      ),
     );
   }
 }

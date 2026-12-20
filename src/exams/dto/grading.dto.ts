@@ -1,4 +1,15 @@
-import { IsArray, IsBoolean, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -9,7 +20,9 @@ export class CreateGradingBandDto {
   @Max(100)
   minPercent: number;
 
-  @ApiProperty({ description: 'Inclusive upper bound, 0-100, must be >= minPercent' })
+  @ApiProperty({
+    description: 'Inclusive upper bound, 0-100, must be >= minPercent',
+  })
   @IsNumber()
   @Min(0)
   @Max(100)
@@ -65,7 +78,10 @@ export class UpdateGradingScaleDto {
   @IsBoolean()
   isDefault?: boolean;
 
-  @ApiPropertyOptional({ type: [CreateGradingBandDto], description: 'Replaces all bands when provided' })
+  @ApiPropertyOptional({
+    type: [CreateGradingBandDto],
+    description: 'Replaces all bands when provided',
+  })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

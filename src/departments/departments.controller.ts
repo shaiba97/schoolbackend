@@ -62,10 +62,7 @@ export class DepartmentsController {
   @Delete(':id')
   @UseGuards(RolesGuard)
   @Roles('ADMIN', 'ACADEMIC_ADMIN')
-  remove(
-    @CurrentTenant('tenantId') tenantId: string,
-    @Param('id') id: string,
-  ) {
+  remove(@CurrentTenant('tenantId') tenantId: string, @Param('id') id: string) {
     return this.service.remove(tenantId, id);
   }
 }

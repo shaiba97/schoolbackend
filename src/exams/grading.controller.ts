@@ -10,7 +10,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { GradingService } from './grading.service';
-import { CreateGradingScaleDto, UpdateGradingScaleDto } from './dto/grading.dto';
+import {
+  CreateGradingScaleDto,
+  UpdateGradingScaleDto,
+} from './dto/grading.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
 import { RolesGuard } from '../auth/roles.guard';

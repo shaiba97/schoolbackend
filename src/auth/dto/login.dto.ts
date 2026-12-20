@@ -1,9 +1,18 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class LoginDto {
-  @ApiPropertyOptional({ description: 'Email address. Mutually exclusive with phone, employeeNumber, and studentNumber.' })
+  @ApiPropertyOptional({
+    description:
+      'Email address. Mutually exclusive with phone, employeeNumber, and studentNumber.',
+  })
   @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
@@ -57,7 +66,8 @@ export class LoginDto {
   staffNumber?: string;
 
   @ApiPropertyOptional({
-    description: 'Required with phone, employeeNumber, studentNumber, guardianNumber, or staffNumber: all are unique per tenant, not globally.',
+    description:
+      'Required with phone, employeeNumber, studentNumber, guardianNumber, or staffNumber: all are unique per tenant, not globally.',
   })
   @IsOptional()
   @IsUUID()

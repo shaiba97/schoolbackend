@@ -59,7 +59,10 @@ export function isStorageKey(value: string): boolean {
  * adding the fresh per-area prefix, so stored keys never double-stack UUIDs.
  */
 export function stripKeyUuidPrefixes(name: string): string {
-  return name.replace(/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-)+/i, '');
+  return name.replace(
+    /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-)+/i,
+    '',
+  );
 }
 
 export function buildStagedKey(
@@ -74,7 +77,10 @@ export function buildStudentKey(
   metadata: StorageMetadata & { studentId: string },
   fileName: string,
 ): string {
-  const safeName = stripKeyUuidPrefixes(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = stripKeyUuidPrefixes(fileName).replace(
+    /[^a-zA-Z0-9._-]/g,
+    '_',
+  );
   return `students/${metadata.tenantId}/${metadata.studentId}/${metadata.documentType}/${randomUUID()}-${safeName}`;
 }
 
@@ -82,7 +88,10 @@ export function buildTeacherKey(
   metadata: StorageMetadata & { teacherId: string },
   fileName: string,
 ): string {
-  const safeName = stripKeyUuidPrefixes(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = stripKeyUuidPrefixes(fileName).replace(
+    /[^a-zA-Z0-9._-]/g,
+    '_',
+  );
   return `teachers/${metadata.tenantId}/${metadata.teacherId}/${metadata.documentType}/${randomUUID()}-${safeName}`;
 }
 
@@ -90,7 +99,10 @@ export function buildExamKey(
   metadata: StorageMetadata & { examId: string },
   fileName: string,
 ): string {
-  const safeName = stripKeyUuidPrefixes(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safeName = stripKeyUuidPrefixes(fileName).replace(
+    /[^a-zA-Z0-9._-]/g,
+    '_',
+  );
   return `exams/${metadata.tenantId}/${metadata.examId}/${metadata.documentType}/${randomUUID()}-${safeName}`;
 }
 

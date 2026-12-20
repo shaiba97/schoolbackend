@@ -29,7 +29,9 @@ function authedRequest(params: Record<string, string> = {}) {
 describe('WardGuard', () => {
   it('passes routes without a childId through', async () => {
     const guard = guardWith(null);
-    await expect(guard.canActivate(contextOf(authedRequest()))).resolves.toBe(true);
+    await expect(guard.canActivate(contextOf(authedRequest()))).resolves.toBe(
+      true,
+    );
   });
 
   it('allows a guardian linked to the requested ward', async () => {

@@ -22,7 +22,8 @@ export class CreateCouponDto {
   @ApiProperty({ example: 'LAUNCH20' })
   @IsString()
   @Matches(/^[A-Z0-9][A-Z0-9_-]{1,59}$/, {
-    message: 'Code may only contain uppercase letters, digits, hyphens, underscores',
+    message:
+      'Code may only contain uppercase letters, digits, hyphens, underscores',
   })
   code!: string;
 
@@ -133,7 +134,8 @@ export class UpdateCouponDto {
   @IsOptional()
   @IsString()
   @Matches(/^[A-Z0-9][A-Z0-9_-]{1,59}$/, {
-    message: 'Code may only contain uppercase letters, digits, hyphens, underscores',
+    message:
+      'Code may only contain uppercase letters, digits, hyphens, underscores',
   })
   code?: string;
 

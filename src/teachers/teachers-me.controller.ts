@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { TenantGuard } from '../common/tenant/tenant.guard';
@@ -131,7 +140,12 @@ export class TeachersMeController {
     @Param('sessionId', new ParseUUIDPipe({ version: '4' })) sessionId: string,
     @Body() dto: TeacherMarkBulkDto,
   ) {
-    return this.service.markAttendanceSession(tenantId, userId, sessionId, dto.records);
+    return this.service.markAttendanceSession(
+      tenantId,
+      userId,
+      sessionId,
+      dto.records,
+    );
   }
 
   @Get('attendance')
@@ -174,10 +188,17 @@ export class TeachersMeController {
     @CurrentTenant('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('examId', new ParseUUIDPipe({ version: '4' })) examId: string,
-    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' })) examSubjectId: string,
+    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' }))
+    examSubjectId: string,
     @Body() dto: TeacherBulkMarksDto,
   ) {
-    return this.service.enterMarks(tenantId, userId, examId, examSubjectId, dto.records);
+    return this.service.enterMarks(
+      tenantId,
+      userId,
+      examId,
+      examSubjectId,
+      dto.records,
+    );
   }
 
   @Post('exams/:examId/subjects/:examSubjectId/submit')
@@ -185,9 +206,15 @@ export class TeachersMeController {
     @CurrentTenant('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('examId', new ParseUUIDPipe({ version: '4' })) examId: string,
-    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' })) examSubjectId: string,
+    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' }))
+    examSubjectId: string,
   ) {
-    return this.service.submitSubjectMarks(tenantId, userId, examId, examSubjectId);
+    return this.service.submitSubjectMarks(
+      tenantId,
+      userId,
+      examId,
+      examSubjectId,
+    );
   }
 
   @Get('supervisor/queue')
@@ -213,10 +240,17 @@ export class TeachersMeController {
     @CurrentTenant('tenantId') tenantId: string,
     @CurrentUser('userId') userId: string,
     @Param('classId', new ParseUUIDPipe({ version: '4' })) classId: string,
-    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' })) examSubjectId: string,
+    @Param('examSubjectId', new ParseUUIDPipe({ version: '4' }))
+    examSubjectId: string,
     @Body() dto: ReturnSubjectMarksDto,
   ) {
-    return this.service.returnSubjectMarks(tenantId, userId, classId, examSubjectId, dto.reason);
+    return this.service.returnSubjectMarks(
+      tenantId,
+      userId,
+      classId,
+      examSubjectId,
+      dto.reason,
+    );
   }
 
   @Get('students')
@@ -225,7 +259,12 @@ export class TeachersMeController {
     @CurrentUser('userId') userId: string,
     @Query() query: TeacherStudentsQueryDto,
   ) {
-    return this.service.searchStudents(tenantId, userId, query.search, query.classId);
+    return this.service.searchStudents(
+      tenantId,
+      userId,
+      query.search,
+      query.classId,
+    );
   }
 
   @Get('students/:studentId')

@@ -30,7 +30,7 @@ describe('FinancePaymentsService.recordPayment realtime', () => {
       amount: 1000,
       currencyCode: 'SDG',
       method: 'CASH',
-    } as never);
+    });
 
     expect((created as any).id).toBe('pay-1');
     expect(realtime.emitDomainEvent).toHaveBeenCalledWith({

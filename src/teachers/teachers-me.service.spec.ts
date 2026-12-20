@@ -59,8 +59,12 @@ function makeDb(): DeepMock {
     };
   }
   // Unit tests run the transaction callbacks directly against the same mock.
-  store.withTenant = jest.fn((_tenantId: string, fn: (db: any) => unknown) => fn(store));
-  store.withTenantRead = jest.fn((_tenantId: string, fn: (db: any) => unknown) => fn(store));
+  store.withTenant = jest.fn((_tenantId: string, fn: (db: any) => unknown) =>
+    fn(store),
+  );
+  store.withTenantRead = jest.fn(
+    (_tenantId: string, fn: (db: any) => unknown) => fn(store),
+  );
   return store;
 }
 
@@ -73,8 +77,12 @@ const TEACHER_B = 'teacher-b';
 async function makeService(db: DeepMock) {
   const realtime = { emitDomainEvent: jest.fn().mockResolvedValue(undefined) };
   const exams = { applyReleaseRule: jest.fn().mockResolvedValue(undefined) };
-  const notifications = { notifyUsers: jest.fn().mockResolvedValue({ notified: 1 }) };
-  const payroll: any = { listMyPayouts: jest.fn(async (_t: string, _u: string) => ({ payouts: [] })) };
+  const notifications = {
+    notifyUsers: jest.fn().mockResolvedValue({ notified: 1 }),
+  };
+  const payroll: any = {
+    listMyPayouts: jest.fn(async (_t: string, _u: string) => ({ payouts: [] })),
+  };
   const jwt = {
     signAsync: jest.fn(async () => 'test-ticket'),
     verifyAsync: jest.fn(),
@@ -82,7 +90,7 @@ async function makeService(db: DeepMock) {
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       TeachersMeService,
-      { provide: PrismaService, useValue: db as unknown as PrismaService },
+      { provide: PrismaService, useValue: db },
       { provide: RealtimeGateway, useValue: realtime },
       { provide: ExamsService, useValue: exams },
       { provide: NotificationsService, useValue: notifications },
@@ -91,17 +99,32 @@ async function makeService(db: DeepMock) {
     ],
   }).compile();
 
-  return { service: module.get(TeachersMeService), realtime, exams, notifications, jwt, payroll };
+  return {
+    service: module.get(TeachersMeService),
+    realtime,
+    exams,
+    notifications,
+    jwt,
+    payroll,
+  };
 }
 
 /** teacher.findFirst used by resolveTeacher: route per userId. */
 function mockTeacherProfiles(db: DeepMock) {
   db.teacher.findFirst.mockImplementation(({ where }: any) => {
     if (where?.userId === TEACHER_A_USER) {
-      return Promise.resolve({ id: TEACHER_A, userId: TEACHER_A_USER, status: 'ACTIVE' });
+      return Promise.resolve({
+        id: TEACHER_A,
+        userId: TEACHER_A_USER,
+        status: 'ACTIVE',
+      });
     }
     if (where?.userId === TEACHER_B_USER) {
-      return Promise.resolve({ id: TEACHER_B, userId: TEACHER_B_USER, status: 'ACTIVE' });
+      return Promise.resolve({
+        id: TEACHER_B,
+        userId: TEACHER_B_USER,
+        status: 'ACTIVE',
+      });
     }
     return Promise.resolve(null);
   });
@@ -116,10 +139,7 @@ function mockCurrentYear(db: DeepMock) {
 function mockAssignments(db: DeepMock) {
   db.classSubject.findMany.mockImplementation(({ where }: any) => {
     if (where?.teacherId === TEACHER_A) {
-      return Promise.resolve([
-        { classId: 'class-1' },
-        { classId: 'class-1' },
-      ]);
+      return Promise.resolve([{ classId: 'class-1' }, { classId: 'class-1' }]);
     }
     if (where?.teacherId === TEACHER_B) {
       return Promise.resolve([{ classId: 'class-2' }]);
@@ -188,12 +208,21 @@ describe('TeachersMeService — scoping', () => {
       db.studentEnrollment.findMany.mockResolvedValue([
         {
           enrollmentId: 'e-1',
-          student: { id: 's-1', roleNumber: '101', firstName: 'Adam', lastName: 'One' },
+          student: {
+            id: 's-1',
+            roleNumber: '101',
+            firstName: 'Adam',
+            lastName: 'One',
+          },
         },
       ]);
       db.timetableEntry.findMany.mockResolvedValue([]);
 
-      const detail = await service.getClassDetail(TENANT, TEACHER_A_USER, 'class-1');
+      const detail = await service.getClassDetail(
+        TENANT,
+        TEACHER_A_USER,
+        'class-1',
+      );
       expect(detail.mySubjects).toHaveLength(1);
       expect(detail.mySubjects[0].subjectName).toBe('Mathematics');
       expect(detail.students).toHaveLength(1);
@@ -279,11 +308,17 @@ describe('TeachersMeService — scoping', () => {
     });
 
     function weekdayOf(dateStr: string): string {
-      return ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(`${dateStr}T12:00:00`).getDay()];
+      return ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][
+        new Date(`${dateStr}T12:00:00`).getDay()
+      ];
     }
 
     describe('per-period sessions', () => {
-      function periodEntry(day: string, periodNo: number, subjectId = 'subj-1') {
+      function periodEntry(
+        day: string,
+        periodNo: number,
+        subjectId = 'subj-1',
+      ) {
         return {
           classId: 'class-1',
           dayOfWeek: weekdayOf(day),
@@ -300,13 +335,19 @@ describe('TeachersMeService — scoping', () => {
         db.classSubject.findFirst.mockResolvedValue({ id: 'cs-1' });
         db.timetableEntry.findMany.mockResolvedValue([periodEntry(day, 4)]);
         db.attendanceSession.findFirst.mockResolvedValue(null);
-        db.attendanceSession.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'sess-new', ...data }));
+        db.attendanceSession.create.mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: 'sess-new', ...data }),
+        );
 
-        const result = await service.createAttendanceSession(TENANT, TEACHER_A_USER, {
-          classId: 'class-1',
-          periodNo: 4,
-          date: day,
-        });
+        const result = await service.createAttendanceSession(
+          TENANT,
+          TEACHER_A_USER,
+          {
+            classId: 'class-1',
+            periodNo: 4,
+            date: day,
+          },
+        );
 
         expect(db.attendanceSession.create).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -338,39 +379,103 @@ describe('TeachersMeService — scoping', () => {
         const day = isoDaysAgo(0);
         const dow = weekdayOf(day);
         db.timetableEntry.findMany.mockResolvedValue([
-          { classId: 'class-1', dayOfWeek: dow, periodNo: 1, startTime: '07:00', endTime: '07:50', subjectId: 'subj-1', subject: { id: 'subj-1', name: 'Mathematics' }, schoolClass: { id: 'class-1', className: 'Grade 1' } },
-          { classId: 'class-1', dayOfWeek: dow, periodNo: 2, startTime: '07:50', endTime: '08:40', subjectId: 'subj-1', subject: { id: 'subj-1', name: 'Mathematics' }, schoolClass: { id: 'class-1', className: 'Grade 1' } },
+          {
+            classId: 'class-1',
+            dayOfWeek: dow,
+            periodNo: 1,
+            startTime: '07:00',
+            endTime: '07:50',
+            subjectId: 'subj-1',
+            subject: { id: 'subj-1', name: 'Mathematics' },
+            schoolClass: { id: 'class-1', className: 'Grade 1' },
+          },
+          {
+            classId: 'class-1',
+            dayOfWeek: dow,
+            periodNo: 2,
+            startTime: '07:50',
+            endTime: '08:40',
+            subjectId: 'subj-1',
+            subject: { id: 'subj-1', name: 'Mathematics' },
+            schoolClass: { id: 'class-1', className: 'Grade 1' },
+          },
         ]);
         db.attendanceSession.findMany.mockResolvedValue([
-          { id: 'sess-1', classId: 'class-1', subjectId: 'subj-1', sessionNumber: 1, attendanceDate: new Date(`${day}T00:00:00.000Z`), _count: { records: 2 } },
-          { id: 'sess-old', classId: 'class-1', subjectId: null, sessionNumber: 1, attendanceDate: new Date(`${day}T00:00:00.000Z`), _count: { records: 5 } },
+          {
+            id: 'sess-1',
+            classId: 'class-1',
+            subjectId: 'subj-1',
+            sessionNumber: 1,
+            attendanceDate: new Date(`${day}T00:00:00.000Z`),
+            _count: { records: 2 },
+          },
+          {
+            id: 'sess-old',
+            classId: 'class-1',
+            subjectId: null,
+            sessionNumber: 1,
+            attendanceDate: new Date(`${day}T00:00:00.000Z`),
+            _count: { records: 5 },
+          },
         ]);
-        db.studentEnrollment.groupBy.mockResolvedValue([{ classId: 'class-1', _count: { _all: 2 } }]);
+        db.studentEnrollment.groupBy.mockResolvedValue([
+          { classId: 'class-1', _count: { _all: 2 } },
+        ]);
 
-        const result = await service.listAttendanceSessions(TENANT, TEACHER_A_USER, day);
+        const result = await service.listAttendanceSessions(
+          TENANT,
+          TEACHER_A_USER,
+          day,
+        );
 
         expect(result.rows).toHaveLength(3);
-        expect(result.rows[0]).toMatchObject({ classId: 'class-1', periodNo: 1, subjectId: 'subj-1', subjectName: 'Mathematics', session: expect.objectContaining({ id: 'sess-1' }) });
-        expect(result.rows[1]).toMatchObject({ classId: 'class-1', periodNo: 2, session: null });
-        expect(result.rows[2]).toMatchObject({ classId: 'class-1', periodNo: null, session: expect.objectContaining({ id: 'sess-old' }) });
+        expect(result.rows[0]).toMatchObject({
+          classId: 'class-1',
+          periodNo: 1,
+          subjectId: 'subj-1',
+          subjectName: 'Mathematics',
+          session: expect.objectContaining({ id: 'sess-1' }),
+        });
+        expect(result.rows[1]).toMatchObject({
+          classId: 'class-1',
+          periodNo: 2,
+          session: null,
+        });
+        expect(result.rows[2]).toMatchObject({
+          classId: 'class-1',
+          periodNo: null,
+          session: expect.objectContaining({ id: 'sess-old' }),
+        });
       });
 
       it('allows the same class and day in a different period', async () => {
         const day = isoDaysAgo(0);
         db.classSubject.findFirst.mockResolvedValue({ id: 'cs-1' });
-        db.timetableEntry.findMany.mockResolvedValue([periodEntry(day, 2), periodEntry(day, 5, 'subj-2')]);
+        db.timetableEntry.findMany.mockResolvedValue([
+          periodEntry(day, 2),
+          periodEntry(day, 5, 'subj-2'),
+        ]);
         db.attendanceSession.findFirst.mockResolvedValue(null);
-        db.attendanceSession.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'sess-5', ...data }));
+        db.attendanceSession.create.mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: 'sess-5', ...data }),
+        );
 
-        const result = await service.createAttendanceSession(TENANT, TEACHER_A_USER, {
-          classId: 'class-1',
-          periodNo: 5,
-          date: day,
-        });
+        const result = await service.createAttendanceSession(
+          TENANT,
+          TEACHER_A_USER,
+          {
+            classId: 'class-1',
+            periodNo: 5,
+            date: day,
+          },
+        );
 
         expect(db.attendanceSession.create).toHaveBeenCalledWith(
           expect.objectContaining({
-            data: expect.objectContaining({ subjectId: 'subj-2', sessionNumber: 5 }),
+            data: expect.objectContaining({
+              subjectId: 'subj-2',
+              sessionNumber: 5,
+            }),
           }),
         );
         expect(result).toMatchObject({ id: 'sess-5' });
@@ -387,13 +492,21 @@ describe('TeachersMeService — scoping', () => {
       });
       db.classSubject.findFirst.mockResolvedValue({ id: 'cs-1' });
       db.academicYear.findFirst.mockResolvedValue({ id: 'year-1' });
-      db.studentEnrollment.findMany.mockResolvedValue([{ studentId: 's-1' }, { studentId: 's-2' }]);
+      db.studentEnrollment.findMany.mockResolvedValue([
+        { studentId: 's-1' },
+        { studentId: 's-2' },
+      ]);
       db.attendanceRecord.upsert.mockResolvedValue({ id: 'r-1' });
 
-      const result = await service.markAttendanceSession(TENANT, TEACHER_A_USER, 'sess-1', [
-        { studentId: 's-1', status: 'PRESENT' },
-        { studentId: 's-2', status: 'ABSENT', remarks: 'sick' },
-      ]);
+      const result = await service.markAttendanceSession(
+        TENANT,
+        TEACHER_A_USER,
+        'sess-1',
+        [
+          { studentId: 's-1', status: 'PRESENT' },
+          { studentId: 's-2', status: 'ABSENT', remarks: 'sick' },
+        ],
+      );
       expect(result).toEqual({ saved: 2 });
       expect(db.attendanceRecord.upsert).toHaveBeenCalledTimes(2);
     });
@@ -492,10 +605,21 @@ describe('TeachersMeService — scoping', () => {
         ],
       });
       db.studentEnrollment.findMany.mockResolvedValue([
-        { student: { id: 's-2', roleNumber: '201', firstName: 'Bea', lastName: 'Two' } },
+        {
+          student: {
+            id: 's-2',
+            roleNumber: '201',
+            firstName: 'Bea',
+            lastName: 'Two',
+          },
+        },
       ]);
 
-      const detail = await service.getExamDetail(TENANT, TEACHER_B_USER, 'exam-1');
+      const detail = await service.getExamDetail(
+        TENANT,
+        TEACHER_B_USER,
+        'exam-1',
+      );
       expect(detail.subjects).toHaveLength(1);
       expect(detail.subjects[0].examSubjectId).toBe('es-mine');
       expect(detail.subjects[0].subjectName).toBe('Physics');
@@ -539,7 +663,11 @@ describe('TeachersMeService — scoping', () => {
       });
       db.studentEnrollment.findMany.mockResolvedValue([]);
 
-      const detail = await service.getExamDetail(TENANT, TEACHER_A_USER, 'exam-1');
+      const detail = await service.getExamDetail(
+        TENANT,
+        TEACHER_A_USER,
+        'exam-1',
+      );
       expect(detail.sampleObjectKey).toBeNull();
     });
   });
@@ -549,7 +677,11 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 100 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-1', teacherId: TEACHER_A, classId: 'class-1' },
         gradingScale: null,
       });
@@ -565,12 +697,24 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 100 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-b', teacherId: TEACHER_B, classId: 'class-2' },
         gradingScale: {
           bands: [
-            { grade: 'A', minPercent: { toNumber: () => 90 }, maxPercent: { toNumber: () => 100 } },
-            { grade: 'B', minPercent: { toNumber: () => 80 }, maxPercent: { toNumber: () => 89.99 } },
+            {
+              grade: 'A',
+              minPercent: { toNumber: () => 90 },
+              maxPercent: { toNumber: () => 100 },
+            },
+            {
+              grade: 'B',
+              minPercent: { toNumber: () => 80 },
+              maxPercent: { toNumber: () => 89.99 },
+            },
           ],
         },
       });
@@ -582,8 +726,17 @@ describe('TeachersMeService — scoping', () => {
       ]);
       expect(db.examResult.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { examSubjectId_studentId: { examSubjectId: 'es-1', studentId: 's-2' } },
-          create: expect.objectContaining({ marks: 95, grade: 'A', submittedBy: TEACHER_B_USER }),
+          where: {
+            examSubjectId_studentId: {
+              examSubjectId: 'es-1',
+              studentId: 's-2',
+            },
+          },
+          create: expect.objectContaining({
+            marks: 95,
+            grade: 'A',
+            submittedBy: TEACHER_B_USER,
+          }),
         }),
       );
     });
@@ -624,7 +777,11 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 20 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-b', teacherId: TEACHER_B, classId: 'class-2' },
         gradingScale: null,
       });
@@ -641,7 +798,11 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 100 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-b', teacherId: TEACHER_B, classId: 'class-2' },
         gradingScale: null,
       });
@@ -658,7 +819,11 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 100 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-b', teacherId: TEACHER_B, classId: 'class-2' },
         gradingScale: null,
       });
@@ -689,7 +854,11 @@ describe('TeachersMeService — scoping', () => {
           teacherId: TEACHER_B,
           classId: 'class-2',
           subject: { name: 'Physics' },
-          schoolClass: { id: 'class-2', className: 'Grade 7', classTeacherId: 'teacher-supa' },
+          schoolClass: {
+            id: 'class-2',
+            className: 'Grade 7',
+            classTeacherId: 'teacher-supa',
+          },
         },
         ...overrides,
       };
@@ -698,7 +867,11 @@ describe('TeachersMeService — scoping', () => {
     function mockSupervisorProfiles(db: DeepMock) {
       db.teacher.findFirst.mockImplementation(({ where }: any) => {
         if (where?.userId === TEACHER_B_USER) {
-          return Promise.resolve({ id: TEACHER_B, userId: TEACHER_B_USER, status: 'ACTIVE' });
+          return Promise.resolve({
+            id: TEACHER_B,
+            userId: TEACHER_B_USER,
+            status: 'ACTIVE',
+          });
         }
         if (where?.id === 'teacher-supa') {
           return Promise.resolve({ id: 'teacher-supa', userId: 'supa-user' });
@@ -714,7 +887,12 @@ describe('TeachersMeService — scoping', () => {
       db.examResult.updateMany.mockResolvedValue({ count: 1 });
       mockSupervisorProfiles(db);
 
-      const result = await service.submitSubjectMarks(TENANT, TEACHER_B_USER, 'exam-1', 'es-1');
+      const result = await service.submitSubjectMarks(
+        TENANT,
+        TEACHER_B_USER,
+        'exam-1',
+        'es-1',
+      );
 
       expect(result).toEqual({ submitted: 1 });
       expect(db.examResult.updateMany).toHaveBeenCalledWith({
@@ -732,7 +910,10 @@ describe('TeachersMeService — scoping', () => {
 
     it('rejects submission while roster students are unmarked', async () => {
       db.examSubject.findFirst.mockResolvedValue(submittedSubject());
-      db.studentEnrollment.findMany.mockResolvedValue([{ studentId: 's-2' }, { studentId: 's-3' }]);
+      db.studentEnrollment.findMany.mockResolvedValue([
+        { studentId: 's-2' },
+        { studentId: 's-3' },
+      ]);
       db.examResult.findMany.mockResolvedValue([{ studentId: 's-2' }]);
 
       await expect(
@@ -756,7 +937,11 @@ describe('TeachersMeService — scoping', () => {
             teacherId: TEACHER_A,
             classId: 'class-1',
             subject: { name: 'Math' },
-            schoolClass: { id: 'class-1', className: 'Grade 6', classTeacherId: null },
+            schoolClass: {
+              id: 'class-1',
+              className: 'Grade 6',
+              classTeacherId: null,
+            },
           },
         }),
       );
@@ -817,7 +1002,12 @@ describe('TeachersMeService — scoping', () => {
         { membership: { userId: 'acad-1' } },
       ]);
 
-      const result = await service.approveClassExam(TENANT, TEACHER_B_USER, 'exam-1', 'class-2');
+      const result = await service.approveClassExam(
+        TENANT,
+        TEACHER_B_USER,
+        'exam-1',
+        'class-2',
+      );
 
       expect(result).toEqual({ approved: true });
       expect(db.exam.update).not.toHaveBeenCalled();
@@ -873,7 +1063,12 @@ describe('TeachersMeService — scoping', () => {
       });
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
-        exam: { id: 'exam-1', name: 'Midterm', authorId: 'author-u', status: 'MODERATION' },
+        exam: {
+          id: 'exam-1',
+          name: 'Midterm',
+          authorId: 'author-u',
+          status: 'MODERATION',
+        },
         classSubject: {
           id: 'cs-b',
           teacherId: TEACHER_B,
@@ -883,7 +1078,11 @@ describe('TeachersMeService — scoping', () => {
       });
       db.teacher.findFirst.mockImplementation(({ where }: any) => {
         if (where?.userId === TEACHER_B_USER) {
-          return Promise.resolve({ id: TEACHER_B, userId: TEACHER_B_USER, status: 'ACTIVE' });
+          return Promise.resolve({
+            id: TEACHER_B,
+            userId: TEACHER_B_USER,
+            status: 'ACTIVE',
+          });
         }
         if (where?.id === TEACHER_B) {
           return Promise.resolve({
@@ -905,16 +1104,14 @@ describe('TeachersMeService — scoping', () => {
       );
 
       expect(result).toEqual({ returned: 1 });
-      expect(db.examResult.updateMany).toHaveBeenCalledWith(
-        {
-          where: { examSubjectId: 'es-1', tenantId: TENANT, status: 'SUBMITTED' },
-          data: {
-            status: 'DRAFT',
-            moderationNote: 'Recheck question 3',
-            moderatedByName: 'Bea Two',
-          },
+      expect(db.examResult.updateMany).toHaveBeenCalledWith({
+        where: { examSubjectId: 'es-1', tenantId: TENANT, status: 'SUBMITTED' },
+        data: {
+          status: 'DRAFT',
+          moderationNote: 'Recheck question 3',
+          moderatedByName: 'Bea Two',
         },
-      );
+      });
       expect(db.exam.update).not.toHaveBeenCalled();
       expect(notifications.notifyUsers).toHaveBeenCalledWith(
         TENANT,
@@ -968,12 +1165,18 @@ describe('TeachersMeService — scoping', () => {
       });
       db.studentEnrollment.findMany.mockResolvedValue([]);
 
-      const detail = await service.getExamDetail(TENANT, TEACHER_B_USER, 'exam-1');
+      const detail = await service.getExamDetail(
+        TENANT,
+        TEACHER_B_USER,
+        'exam-1',
+      );
       expect(detail.subjects).toHaveLength(2);
     });
 
     it('lists supervised classes with pending exams and readiness', async () => {
-      db.schoolClass.findMany.mockResolvedValue([{ id: 'class-2', className: 'Grade 7' }]);
+      db.schoolClass.findMany.mockResolvedValue([
+        { id: 'class-2', className: 'Grade 7' },
+      ]);
       db.examSubject.findMany.mockResolvedValue([
         {
           id: 'es-1',
@@ -1065,7 +1268,10 @@ describe('TeachersMeService — scoping', () => {
         {
           student: {
             userId: 'stu-user-1',
-            guardians: [{ guardian: { userId: 'par-user-1' } }, { guardian: { userId: null } }],
+            guardians: [
+              { guardian: { userId: 'par-user-1' } },
+              { guardian: { userId: null } },
+            ],
           },
         },
       ]);
@@ -1080,7 +1286,10 @@ describe('TeachersMeService — scoping', () => {
       expect(db.notification.createMany).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.arrayContaining([
-            expect.objectContaining({ userId: 'stu-user-1', type: 'CLASS_ANNOUNCEMENT' }),
+            expect.objectContaining({
+              userId: 'stu-user-1',
+              type: 'CLASS_ANNOUNCEMENT',
+            }),
             expect.objectContaining({ userId: 'par-user-1' }),
           ]),
         }),
@@ -1091,9 +1300,9 @@ describe('TeachersMeService — scoping', () => {
   describe('teacher profile resolution', () => {
     it('403s a user without a teacher profile', async () => {
       db.teacher.findFirst.mockResolvedValue(null);
-      await expect(service.getProfile(TENANT, 'no-teacher-user')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        service.getProfile(TENANT, 'no-teacher-user'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 
@@ -1102,7 +1311,11 @@ describe('TeachersMeService — scoping', () => {
       db.examSubject.findFirst.mockResolvedValue({
         id: 'es-1',
         maxMarks: { toNumber: () => 100 },
-        exam: { id: 'exam-1', authorId: 'someone-else', academicYearId: 'year-1' },
+        exam: {
+          id: 'exam-1',
+          authorId: 'someone-else',
+          academicYearId: 'year-1',
+        },
         classSubject: { id: 'cs-b', teacherId: TEACHER_B, classId: 'class-2' },
         gradingScale: null,
       });
@@ -1210,9 +1423,9 @@ describe('TeachersMeService — scoping', () => {
     it('refuses a ticket when there is no teacher profile for this account', async () => {
       db.teacher.findFirst.mockResolvedValue(null);
 
-      await expect(service.mintSocketTicket(TENANT, 'no-teacher-user')).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        service.mintSocketTicket(TENANT, 'no-teacher-user'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 });

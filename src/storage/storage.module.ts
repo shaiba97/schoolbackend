@@ -5,7 +5,10 @@ import { StorageController } from './storage.controller';
 
 @Module({
   controllers: [StorageController],
-  providers: [LocalStorageService, { provide: StorageService, useExisting: LocalStorageService }],
+  providers: [
+    LocalStorageService,
+    { provide: StorageService, useExisting: LocalStorageService },
+  ],
   exports: [StorageService],
 })
 export class StorageModule {}

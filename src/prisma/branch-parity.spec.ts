@@ -1,8 +1,17 @@
 import { diffSnapshots, type SchemaSnapshot } from './branch-parity';
 
-function table(columns: string[] = [], indexes: string[] = [], constraints: string[] = []): SchemaSnapshot['tables'][string] {
+function table(
+  columns: string[] = [],
+  indexes: string[] = [],
+  constraints: string[] = [],
+): SchemaSnapshot['tables'][string] {
   return {
-    columns: columns.map((name) => ({ name, type: 'uuid', nullable: true, hasDefault: false })),
+    columns: columns.map((name) => ({
+      name,
+      type: 'uuid',
+      nullable: true,
+      hasDefault: false,
+    })),
     indexes,
     constraints,
   };
@@ -22,10 +31,15 @@ describe('diffSnapshots (branch schema parity)', () => {
       { exam_status: ['DRAFT', 'PUBLISHED'] },
     );
 
-    expect(diffSnapshots(snap, snapshot(
-      { exams: table(['id', 'name'], ['exams_pkey'], []) },
-      { exam_status: ['DRAFT', 'PUBLISHED'] },
-    ))).toEqual([]);
+    expect(
+      diffSnapshots(
+        snap,
+        snapshot(
+          { exams: table(['id', 'name'], ['exams_pkey'], []) },
+          { exam_status: ['DRAFT', 'PUBLISHED'] },
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it('reports a table missing from the test branch', () => {
@@ -62,8 +76,24 @@ describe('diffSnapshots (branch schema parity)', () => {
   });
 
   it('reports a column type mismatch', () => {
-    const prod = snapshot({ exams: { columns: [{ name: 'name', type: 'varchar', nullable: false, hasDefault: false }], indexes: [], constraints: [] } });
-    const test = snapshot({ exams: { columns: [{ name: 'name', type: 'text', nullable: false, hasDefault: false }], indexes: [], constraints: [] } });
+    const prod = snapshot({
+      exams: {
+        columns: [
+          { name: 'name', type: 'varchar', nullable: false, hasDefault: false },
+        ],
+        indexes: [],
+        constraints: [],
+      },
+    });
+    const test = snapshot({
+      exams: {
+        columns: [
+          { name: 'name', type: 'text', nullable: false, hasDefault: false },
+        ],
+        indexes: [],
+        constraints: [],
+      },
+    });
 
     const drift = diffSnapshots(prod, test);
 
@@ -85,7 +115,9 @@ describe('diffSnapshots (branch schema parity)', () => {
 
   it('reports a missing index and a missing constraint', () => {
     const drift = diffSnapshots(
-      snapshot({ exams: table(['id'], ['exams_group_idx'], ['exams_author_id_fkey']) }),
+      snapshot({
+        exams: table(['id'], ['exams_group_idx'], ['exams_author_id_fkey']),
+      }),
       snapshot({ exams: table(['id'], [], []) }),
     );
     const messages = drift.map((d) => d.message);

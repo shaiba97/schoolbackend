@@ -54,16 +54,17 @@ export class PlatformPlansController {
     @Body() dto: UpdateTierDto,
     @Req() request: Request,
   ) {
-    return this.platformPlansService.updateTier(id, dto, platformActor(request));
+    return this.platformPlansService.updateTier(
+      id,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Delete(':id')
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN')
-  deleteTier(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Req() request: Request,
-  ) {
+  deleteTier(@Param('id', ParseUUIDPipe) id: string, @Req() request: Request) {
     return this.platformPlansService.deleteTier(id, platformActor(request));
   }
 
@@ -79,14 +80,21 @@ export class PlatformPlansController {
     @Body() dto: RenewSubscriptionDto,
     @Req() request: Request,
   ) {
-    return this.platformPlansService.renew(tenantId, dto, platformActor(request));
+    return this.platformPlansService.renew(
+      tenantId,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Post('subscriptions/:tenantId/terminate')
   @UseGuards(PlatformRoleGuard)
   @PlatformRoles('SUPER_ADMIN')
   terminate(@Param('tenantId') tenantId: string, @Req() request: Request) {
-    return this.platformPlansService.terminate(tenantId, platformActor(request));
+    return this.platformPlansService.terminate(
+      tenantId,
+      platformActor(request),
+    );
   }
 
   @Post('subscriptions/:tenantId/upgrade')
@@ -97,7 +105,11 @@ export class PlatformPlansController {
     @Body() dto: UpgradeSubscriptionDto,
     @Req() request: Request,
   ) {
-    return this.platformPlansService.upgrade(tenantId, dto, platformActor(request));
+    return this.platformPlansService.upgrade(
+      tenantId,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Get('upgrade-requests')
@@ -112,7 +124,10 @@ export class PlatformPlansController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() request: Request,
   ) {
-    return this.platformPlansService.approveUpgradeRequest(id, platformActor(request));
+    return this.platformPlansService.approveUpgradeRequest(
+      id,
+      platformActor(request),
+    );
   }
 
   @Post('expiration-audit')

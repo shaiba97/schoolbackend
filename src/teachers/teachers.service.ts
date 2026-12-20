@@ -64,7 +64,9 @@ export class TeachersService {
       select: { id: true },
     });
     if (clash) {
-      throw new ConflictException('That phone number is already used by another person in this school');
+      throw new ConflictException(
+        'That phone number is already used by another person in this school',
+      );
     }
   }
 
@@ -88,7 +90,11 @@ export class TeachersService {
       for (const document of dto.documents ?? []) {
         const stored = await this.storage.moveToTeacher(document.objectKey, {
           tenantId,
-          draftId: this.extractDraftId(document.objectKey, tenantId, document.documentType),
+          draftId: this.extractDraftId(
+            document.objectKey,
+            tenantId,
+            document.documentType,
+          ),
           documentType: document.documentType,
           teacherId,
         });
@@ -100,72 +106,87 @@ export class TeachersService {
         }
       }
 
-      return await this.prisma.withTenant(tenantId, async (tx) => {
-        const phone = toE164Phone(dto.phone);
-        await this.assertPhoneAvailable(tx, tenantId, phone);
+      return await this.prisma.withTenant(
+        tenantId,
+        async (tx) => {
+          const phone = toE164Phone(dto.phone);
+          await this.assertPhoneAvailable(tx, tenantId, phone);
 
-        if (dto.departmentId) {
-          const department = await tx.department.findFirst({
-            where: { id: dto.departmentId, tenantId },
+          if (dto.departmentId) {
+            const department = await tx.department.findFirst({
+              where: { id: dto.departmentId, tenantId },
+              select: { id: true },
+            });
+            if (!department)
+              throw new NotFoundException('Department not found');
+          }
+          // Auto-design the employee ID when none is provided (e.g. `26CPM001`).
+          // Explicit numbers keep the exact-check behavior above; generated ones
+          // fall through to the DB unique constraint + P2002 mapping below.
+          const explicitNumber = dto.employeeNumber?.trim() || undefined;
+          if (explicitNumber) {
+            const existingTeacher = await tx.teacher.findFirst({
+              where: { tenantId, employeeNumber: explicitNumber },
+              select: { id: true },
+            });
+            if (existingTeacher)
+              throw new ConflictException('Employee number already exists');
+          }
+          const employeeNumber =
+            explicitNumber ??
+            (await generateTeacherEmployeeNumber(
+              tx,
+              tenantId,
+              dto.departmentId,
+            ));
+
+          const user = await tx.user.create({
+            data: {
+              phone,
+              firstName: toTitleCase(dto.firstName),
+              lastName: dto.lastName?.trim()
+                ? toTitleCase(dto.lastName)
+                : undefined,
+              passwordHash,
+            },
             select: { id: true },
           });
-          if (!department) throw new NotFoundException('Department not found');
-        }
-        // Auto-design the employee ID when none is provided (e.g. `26CPM001`).
-        // Explicit numbers keep the exact-check behavior above; generated ones
-        // fall through to the DB unique constraint + P2002 mapping below.
-        const explicitNumber = dto.employeeNumber?.trim() || undefined;
-        if (explicitNumber) {
-          const existingTeacher = await tx.teacher.findFirst({
-            where: { tenantId, employeeNumber: explicitNumber },
+          const membership = await tx.tenantMembership.create({
+            data: { tenantId, userId: user.id, status: 'ACTIVE' },
             select: { id: true },
           });
-          if (existingTeacher) throw new ConflictException('Employee number already exists');
-        }
-        const employeeNumber =
-          explicitNumber ?? (await generateTeacherEmployeeNumber(tx, tenantId, dto.departmentId));
+          const role = await this.ensureTeacherRole(tx, tenantId);
+          await tx.membershipRole.create({
+            data: { membershipId: membership.id, roleId: role.id },
+          });
 
-        const user = await tx.user.create({
-          data: {
-            phone,
-            firstName: toTitleCase(dto.firstName),
-            lastName: dto.lastName?.trim() ? toTitleCase(dto.lastName) : undefined,
-            passwordHash,
-          },
-          select: { id: true },
-        });
-        const membership = await tx.tenantMembership.create({
-          data: { tenantId, userId: user.id, status: 'ACTIVE' },
-          select: { id: true },
-        });
-        const role = await this.ensureTeacherRole(tx, tenantId);
-        await tx.membershipRole.create({
-          data: { membershipId: membership.id, roleId: role.id },
-        });
+          const teacher = await tx.teacher.create({
+            data: {
+              id: teacherId,
+              tenantId,
+              userId: user.id,
+              employeeNumber,
+              hireDate: dto.hireDate ? new Date(dto.hireDate) : undefined,
+              specialization: dto.specialization,
+              gender: dto.gender,
+              dateOfBirth: dto.dateOfBirth
+                ? new Date(dto.dateOfBirth)
+                : undefined,
+              departmentId: dto.departmentId,
+              status: 'ACTIVE',
+            },
+            select: { id: true },
+          });
 
-        const teacher = await tx.teacher.create({
-          data: {
-            id: teacherId,
-            tenantId,
-            userId: user.id,
-            employeeNumber,
-            hireDate: dto.hireDate ? new Date(dto.hireDate) : undefined,
-            specialization: dto.specialization,
-            gender: dto.gender,
-            dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
-            departmentId: dto.departmentId,
-            status: 'ACTIVE',
-          },
-          select: { id: true },
-        });
+          await this.replaceDocuments(tx, tenantId, teacher.id, movedDocuments);
 
-        await this.replaceDocuments(tx, tenantId, teacher.id, movedDocuments);
-
-        return this.teacherSelect(tx, tenantId, teacher.id);
-        // Teacher create fans out across ~10 sequential statements; the
-        // default 5s interactive-transaction timeout expires over remote
-        // connections (observed P2028 at 6s).
-      }, { timeout: 30_000 });
+          return this.teacherSelect(tx, tenantId, teacher.id);
+          // Teacher create fans out across ~10 sequential statements; the
+          // default 5s interactive-transaction timeout expires over remote
+          // connections (observed P2028 at 6s).
+        },
+        { timeout: 30_000 },
+      );
     } catch (error) {
       await Promise.all(
         movedDocuments.map(({ stored }) =>
@@ -173,13 +194,18 @@ export class TeachersService {
         ),
       );
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('A teacher with this account or employee number already exists');
+        throw new ConflictException(
+          'A teacher with this account or employee number already exists',
+        );
       }
       throw error;
     }
   }
 
-  async findAll(tenantId: string, query: TeacherQueryDto): Promise<PaginatedResult<any>> {
+  async findAll(
+    tenantId: string,
+    query: TeacherQueryDto,
+  ): Promise<PaginatedResult<any>> {
     const { page = 1, limit = 50, search, status, departmentId } = query;
     const skip = (page - 1) * limit;
     const where: any = { tenantId };
@@ -232,7 +258,9 @@ export class TeachersService {
   }
 
   async findOne(tenantId: string, id: string) {
-    return this.prisma.withTenantRead(tenantId, (tx) => this.teacherSelect(tx, tenantId, id));
+    return this.prisma.withTenantRead(tenantId, (tx) =>
+      this.teacherSelect(tx, tenantId, id),
+    );
   }
 
   /**
@@ -253,8 +281,13 @@ export class TeachersService {
   async update(tenantId: string, id: string, dto: UpdateTeacherDto) {
     if (dto.documents) this.validateDocuments(tenantId, dto.documents);
 
-    const passwordHash = dto.password ? await bcrypt.hash(dto.password, 12) : undefined;
-    const movedDocuments: Array<{ input: UploadedTeacherDocumentDto; stored: StoredObject }> = [];
+    const passwordHash = dto.password
+      ? await bcrypt.hash(dto.password, 12)
+      : undefined;
+    const movedDocuments: Array<{
+      input: UploadedTeacherDocumentDto;
+      stored: StoredObject;
+    }> = [];
     const orphanedKeys: string[] = [];
     let committed = false;
 
@@ -268,7 +301,11 @@ export class TeachersService {
         if (!document.objectKey.startsWith(`staging/${tenantId}/`)) continue;
         const stored = await this.storage.moveToTeacher(document.objectKey, {
           tenantId,
-          draftId: this.extractDraftId(document.objectKey, tenantId, document.documentType),
+          draftId: this.extractDraftId(
+            document.objectKey,
+            tenantId,
+            document.documentType,
+          ),
           documentType: document.documentType,
           teacherId: id,
         });
@@ -283,7 +320,9 @@ export class TeachersService {
 
     try {
       const result = await this.prisma.withTenant(tenantId, async (tx) => {
-        const existing = await tx.teacher.findFirst({ where: { id, tenantId } });
+        const existing = await tx.teacher.findFirst({
+          where: { id, tenantId },
+        });
         if (!existing) throw new NotFoundException('Teacher not found');
 
         if (dto.departmentId) {
@@ -297,14 +336,22 @@ export class TeachersService {
         if (dto.phone !== undefined && dto.phone.trim()) {
           const phone = toE164Phone(dto.phone);
           await this.assertPhoneAvailable(tx, tenantId, phone, existing.userId);
-          await tx.user.update({ where: { id: existing.userId }, data: { phone } });
+          await tx.user.update({
+            where: { id: existing.userId },
+            data: { phone },
+          });
         }
         if (dto.employeeNumber !== undefined && dto.employeeNumber?.trim()) {
           const otherTeacher = await tx.teacher.findFirst({
-            where: { tenantId, employeeNumber: dto.employeeNumber.trim(), id: { not: existing.id } },
+            where: {
+              tenantId,
+              employeeNumber: dto.employeeNumber.trim(),
+              id: { not: existing.id },
+            },
             select: { id: true },
           });
-          if (otherTeacher) throw new ConflictException('Employee number already exists');
+          if (otherTeacher)
+            throw new ConflictException('Employee number already exists');
         }
 
         if (dto.firstName || dto.lastName || passwordHash) {
@@ -312,7 +359,10 @@ export class TeachersService {
             where: { id: existing.userId },
             data: {
               firstName: dto.firstName ? toTitleCase(dto.firstName) : undefined,
-              lastName: dto.lastName === undefined ? undefined : toTitleCase(dto.lastName),
+              lastName:
+                dto.lastName === undefined
+                  ? undefined
+                  : toTitleCase(dto.lastName),
               passwordHash,
             },
           });
@@ -328,11 +378,16 @@ export class TeachersService {
         const teacher = await tx.teacher.update({
           where: { id: existing.id },
           data: {
-            employeeNumber: dto.employeeNumber === undefined ? undefined : dto.employeeNumber?.trim() || undefined,
+            employeeNumber:
+              dto.employeeNumber === undefined
+                ? undefined
+                : dto.employeeNumber?.trim() || undefined,
             hireDate: dto.hireDate ? new Date(dto.hireDate) : undefined,
             specialization: dto.specialization,
             gender: dto.gender,
-            dateOfBirth: dto.dateOfBirth ? new Date(dto.dateOfBirth) : undefined,
+            dateOfBirth: dto.dateOfBirth
+              ? new Date(dto.dateOfBirth)
+              : undefined,
             departmentId: dto.departmentId,
             status: dto.status,
           },
@@ -342,37 +397,45 @@ export class TeachersService {
         if (dto.documents) {
           const keptKeys = new Set(dto.documents.map((doc) => doc.objectKey));
           for (const oldDocument of oldDocuments) {
-            if (!keptKeys.has(oldDocument.objectKey)) orphanedKeys.push(oldDocument.objectKey);
+            if (!keptKeys.has(oldDocument.objectKey))
+              orphanedKeys.push(oldDocument.objectKey);
           }
           // Pure mapping only — files were already moved before the
           // transaction opened (see above). No I/O inside the tx.
-          const finalDocuments: Array<{ input: UploadedTeacherDocumentDto; stored: StoredObject }> =
-            dto.documents.map((document) => {
-              if (!document.objectKey.startsWith(`staging/${tenantId}/`)) {
-                return {
-                  input: document,
-                  stored: {
-                    objectKey: document.objectKey,
-                    originalName: document.originalName,
-                    contentType: document.contentType,
-                    size: document.size,
-                  },
-                };
-              }
-              const moved = movedDocuments.find(
-                (m) => m.input.objectKey === document.objectKey,
+          const finalDocuments: Array<{
+            input: UploadedTeacherDocumentDto;
+            stored: StoredObject;
+          }> = dto.documents.map((document) => {
+            if (!document.objectKey.startsWith(`staging/${tenantId}/`)) {
+              return {
+                input: document,
+                stored: {
+                  objectKey: document.objectKey,
+                  originalName: document.originalName,
+                  contentType: document.contentType,
+                  size: document.size,
+                },
+              };
+            }
+            const moved = movedDocuments.find(
+              (m) => m.input.objectKey === document.objectKey,
+            );
+            if (!moved) {
+              throw new BadRequestException(
+                `Staged file ${document.originalName} was not moved before saving`,
               );
-              if (!moved) {
-                throw new BadRequestException(
-                  `Staged file ${document.originalName} was not moved before saving`,
-                );
-              }
-              return moved;
-            });
+            }
+            return moved;
+          });
           await tx.teacherDocument.deleteMany({
             where: { tenantId, teacherId: existing.id },
           });
-          await this.createDocumentRows(tx, tenantId, existing.id, finalDocuments);
+          await this.createDocumentRows(
+            tx,
+            tenantId,
+            existing.id,
+            finalDocuments,
+          );
         }
 
         return this.teacherSelect(tx, tenantId, teacher.id);
@@ -386,13 +449,17 @@ export class TeachersService {
         ),
       );
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('A teacher with this account or employee number already exists');
+        throw new ConflictException(
+          'A teacher with this account or employee number already exists',
+        );
       }
       throw error;
     } finally {
       if (committed) {
         await Promise.all(
-          orphanedKeys.map((key) => this.storage.deleteObject(key).catch(() => undefined)),
+          orphanedKeys.map((key) =>
+            this.storage.deleteObject(key).catch(() => undefined),
+          ),
         );
       }
     }
@@ -447,13 +514,19 @@ export class TeachersService {
         blockers.push(`heads ${teacher._count.classTeacherFor} class(es)`);
       }
       if (teacher._count.classSubjects > 0) {
-        blockers.push(`teaches ${teacher._count.classSubjects} subject assignment(s)`);
+        blockers.push(
+          `teaches ${teacher._count.classSubjects} subject assignment(s)`,
+        );
       }
       if (teacher._count.attendanceSessions > 0) {
-        blockers.push(`has ${teacher._count.attendanceSessions} attendance record(s)`);
+        blockers.push(
+          `has ${teacher._count.attendanceSessions} attendance record(s)`,
+        );
       }
       if (teacher._count.invigilationDuties > 0) {
-        blockers.push(`holds ${teacher._count.invigilationDuties} invigilation duty(ies)`);
+        blockers.push(
+          `holds ${teacher._count.invigilationDuties} invigilation duty(ies)`,
+        );
       }
       if (blockers.length > 0) {
         throw new ConflictException(
@@ -473,8 +546,12 @@ export class TeachersService {
       // Explicit child deletes rather than relying on cascades: the object keys
       // must be captured for file cleanup, and doing it here keeps the
       // guarantee in one visible place.
-      await tx.teacherDocument.deleteMany({ where: { tenantId, teacherId: id } });
-      await tx.teacherCredential.deleteMany({ where: { tenantId, teacherId: id } });
+      await tx.teacherDocument.deleteMany({
+        where: { tenantId, teacherId: id },
+      });
+      await tx.teacherCredential.deleteMany({
+        where: { tenantId, teacherId: id },
+      });
       await tx.teacher.delete({ where: { id_tenantId: { id, tenantId } } });
 
       return {
@@ -542,11 +619,20 @@ export class TeachersService {
     teacherId: string,
     dto: CreateTeacherCredentialDto,
   ) {
-    this.assertCredentialUpload(tenantId, dto.objectKey, dto.contentType, dto.size);
+    this.assertCredentialUpload(
+      tenantId,
+      dto.objectKey,
+      dto.contentType,
+      dto.size,
+    );
 
     const stored = await this.storage.moveToTeacher(dto.objectKey, {
       tenantId,
-      draftId: this.extractDraftId(dto.objectKey, tenantId, CREDENTIAL_DOCUMENT_TYPE),
+      draftId: this.extractDraftId(
+        dto.objectKey,
+        tenantId,
+        CREDENTIAL_DOCUMENT_TYPE,
+      ),
       documentType: CREDENTIAL_DOCUMENT_TYPE,
       teacherId,
     });
@@ -572,7 +658,8 @@ export class TeachersService {
               teacherId,
               title: dto.title.trim(),
               objectKey: stored.objectKey,
-              originalName: dto.originalName.split(/[\\/]/).pop() || dto.originalName,
+              originalName:
+                dto.originalName.split(/[\\/]/).pop() || dto.originalName,
               contentType: dto.contentType,
               size: stored.size,
               source: dto.source ?? TeacherDocumentSource.ACADEMIC_AFFAIRS,
@@ -608,22 +695,39 @@ export class TeachersService {
           'Replacing a document requires originalName, contentType and size',
         );
       }
-      this.assertCredentialUpload(tenantId, replacementKey, dto.contentType, dto.size);
+      this.assertCredentialUpload(
+        tenantId,
+        replacementKey,
+        dto.contentType,
+        dto.size,
+      );
     }
-    if (dto.title === undefined && !replacementKey && dto.source === undefined) {
-      throw new BadRequestException('Provide a title, a source, or a replacement file');
+    if (
+      dto.title === undefined &&
+      !replacementKey &&
+      dto.source === undefined
+    ) {
+      throw new BadRequestException(
+        'Provide a title, a source, or a replacement file',
+      );
     }
 
     let stored: StoredObject | undefined;
     if (replacementKey) {
       stored = await this.storage.moveToTeacher(replacementKey, {
         tenantId,
-        draftId: this.extractDraftId(replacementKey, tenantId, CREDENTIAL_DOCUMENT_TYPE),
+        draftId: this.extractDraftId(
+          replacementKey,
+          tenantId,
+          CREDENTIAL_DOCUMENT_TYPE,
+        ),
         documentType: CREDENTIAL_DOCUMENT_TYPE,
         teacherId,
       });
       if (stored.size !== dto.size) {
-        await this.storage.deleteObject(stored.objectKey).catch(() => undefined);
+        await this.storage
+          .deleteObject(stored.objectKey)
+          .catch(() => undefined);
         throw new BadRequestException(
           `Uploaded file size changed for ${dto.originalName as string}`,
         );
@@ -651,7 +755,7 @@ export class TeachersService {
                     originalName:
                       (dto.originalName as string).split(/[\\/]/).pop() ||
                       (dto.originalName as string),
-                    contentType: dto.contentType as string,
+                    contentType: dto.contentType,
                     size: stored.size,
                   }
                 : {}),
@@ -675,12 +779,19 @@ export class TeachersService {
     } catch (error) {
       // The row still points at the previous file, so the replacement we moved
       // is an orphan and must not be left behind.
-      if (stored) await this.storage.deleteObject(stored.objectKey).catch(() => undefined);
+      if (stored)
+        await this.storage
+          .deleteObject(stored.objectKey)
+          .catch(() => undefined);
       throw error;
     }
   }
 
-  async deleteCredential(tenantId: string, teacherId: string, credentialId: string) {
+  async deleteCredential(
+    tenantId: string,
+    teacherId: string,
+    credentialId: string,
+  ) {
     const removed = await this.prisma.withTenant(tenantId, async (tx) => {
       const existing = await tx.teacherCredential.findFirst({
         where: { id: credentialId, tenantId, teacherId },
@@ -708,7 +819,9 @@ export class TeachersService {
       throw new BadRequestException('Document object key is invalid');
     }
     if (!this.parseStagedKey(objectKey, tenantId, CREDENTIAL_DOCUMENT_TYPE)) {
-      throw new BadRequestException('Document must be a staged upload for this tenant');
+      throw new BadRequestException(
+        'Document must be a staged upload for this tenant',
+      );
     }
     if (!ALLOWED_CREDENTIAL_CONTENT_TYPES.has(contentType)) {
       throw new BadRequestException(`Unsupported file type: ${contentType}`);
@@ -749,28 +862,46 @@ export class TeachersService {
     return teacher;
   }
 
-  private validateDocuments(tenantId: string, documents: UploadedTeacherDocumentDto[]): void {
+  private validateDocuments(
+    tenantId: string,
+    documents: UploadedTeacherDocumentDto[],
+  ): void {
     const documentTypes = new Set<string>();
     const objectKeys = new Set<string>();
-    const allowedContentTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+    const allowedContentTypes = new Set([
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf',
+    ]);
 
     for (const document of documents) {
       if (!isStorageKey(document.objectKey)) {
         throw new BadRequestException('Document object key is invalid');
       }
-      const staged = this.parseStagedKey(document.objectKey, tenantId, document.documentType);
+      const staged = this.parseStagedKey(
+        document.objectKey,
+        tenantId,
+        document.documentType,
+      );
       const finalPrefix = `teachers/${tenantId}/`;
       if (!staged && !document.objectKey.startsWith(finalPrefix)) {
-        throw new BadRequestException('Document object key is outside the teacher upload scope');
+        throw new BadRequestException(
+          'Document object key is outside the teacher upload scope',
+        );
       }
       if (objectKeys.has(document.objectKey)) {
         throw new BadRequestException('Each uploaded document must be unique');
       }
       if (documentTypes.has(document.documentType)) {
-        throw new BadRequestException('Each document type can only be uploaded once');
+        throw new BadRequestException(
+          'Each document type can only be uploaded once',
+        );
       }
       if (!allowedContentTypes.has(document.contentType)) {
-        throw new BadRequestException(`Unsupported file type: ${document.contentType}`);
+        throw new BadRequestException(
+          `Unsupported file type: ${document.contentType}`,
+        );
       }
       if (!document.originalName.trim()) {
         throw new BadRequestException('Document original name is required');
@@ -793,9 +924,14 @@ export class TeachersService {
     return match ? { draftId: match[1] } : null;
   }
 
-  private extractDraftId(objectKey: string, tenantId: string, documentType: string): string {
+  private extractDraftId(
+    objectKey: string,
+    tenantId: string,
+    documentType: string,
+  ): string {
     const staged = this.parseStagedKey(objectKey, tenantId, documentType);
-    if (!staged) throw new BadRequestException('Document object key has no valid draft');
+    if (!staged)
+      throw new BadRequestException('Document object key has no valid draft');
     return staged.draftId;
   }
 
@@ -803,7 +939,10 @@ export class TeachersService {
     tx: any,
     tenantId: string,
     teacherId: string,
-    movedDocuments: Array<{ input: UploadedTeacherDocumentDto; stored: StoredObject }>,
+    movedDocuments: Array<{
+      input: UploadedTeacherDocumentDto;
+      stored: StoredObject;
+    }>,
   ) {
     await tx.teacherDocument.deleteMany({ where: { tenantId, teacherId } });
     await this.createDocumentRows(tx, tenantId, teacherId, movedDocuments);
@@ -813,7 +952,10 @@ export class TeachersService {
     tx: any,
     tenantId: string,
     teacherId: string,
-    movedDocuments: Array<{ input: UploadedTeacherDocumentDto; stored: StoredObject }>,
+    movedDocuments: Array<{
+      input: UploadedTeacherDocumentDto;
+      stored: StoredObject;
+    }>,
   ) {
     for (const { input, stored } of movedDocuments) {
       await tx.teacherDocument.create({
@@ -822,7 +964,8 @@ export class TeachersService {
           teacherId,
           documentType: input.documentType,
           objectKey: stored.objectKey,
-          originalName: input.originalName.split(/[\\/]/).pop() || input.originalName,
+          originalName:
+            input.originalName.split(/[\\/]/).pop() || input.originalName,
           contentType: input.contentType,
           size: stored.size,
         },
@@ -832,7 +975,9 @@ export class TeachersService {
   }
 
   private async ensureTeacherRole(tx: any, tenantId: string) {
-    const existing = await tx.role.findFirst({ where: { tenantId, slug: 'TEACHER' } });
+    const existing = await tx.role.findFirst({
+      where: { tenantId, slug: 'TEACHER' },
+    });
     if (existing) return existing;
     return tx.role.create({
       data: { tenantId, name: 'Teacher', slug: 'TEACHER', scope: 'TENANT' },

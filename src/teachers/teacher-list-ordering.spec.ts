@@ -9,7 +9,10 @@ function build(findMany: jest.Mock) {
     teacher: { findMany, count: jest.fn().mockResolvedValue(0) },
   };
   const prisma = {
-    withTenantRead: jest.fn(async (_tenant: string, callback: (value: unknown) => Promise<unknown>) => callback(tx)),
+    withTenantRead: jest.fn(
+      async (_tenant: string, callback: (value: unknown) => Promise<unknown>) =>
+        callback(tx),
+    ),
   } as unknown as PrismaService;
   return new TeachersService(prisma, {} as StorageService);
 }
@@ -28,7 +31,10 @@ describe('TeachersService.findAll ordering', () => {
     await build(findMany).findAll(tenantId, { page: 1, limit: 50 });
 
     const args = findMany.mock.calls[0][0];
-    expect(args.orderBy).toEqual([{ user: { createdAt: 'asc' } }, { id: 'asc' }]);
+    expect(args.orderBy).toEqual([
+      { user: { createdAt: 'asc' } },
+      { id: 'asc' },
+    ]);
     // `Teacher` has no createdAt column: no sort key may sit at the top level.
     for (const key of args.orderBy) {
       expect(key).not.toHaveProperty('createdAt');

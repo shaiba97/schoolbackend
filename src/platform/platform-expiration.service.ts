@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -14,7 +19,9 @@ import { PrismaService } from '../prisma/prisma.service';
  * of recurring revenue) while it is still a running subscription.
  */
 @Injectable()
-export class PlatformExpirationService implements OnModuleInit, OnModuleDestroy {
+export class PlatformExpirationService
+  implements OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(PlatformExpirationService.name);
   private timer?: NodeJS.Timeout;
 
@@ -52,12 +59,9 @@ export class PlatformExpirationService implements OnModuleInit, OnModuleDestroy 
       next.setUTCDate(next.getUTCDate() + 1);
     }
 
-    this.timer = setTimeout(
-      () => {
-        void this.runScheduledSweep().finally(() => this.scheduleNext());
-      },
-      next.getTime() - now.getTime(),
-    );
+    this.timer = setTimeout(() => {
+      void this.runScheduledSweep().finally(() => this.scheduleNext());
+    }, next.getTime() - now.getTime());
     // A pending sweep must not keep the process alive on its own.
     this.timer.unref?.();
   }

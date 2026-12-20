@@ -18,7 +18,9 @@ export function localDateKey(date: Date): string {
 
 /** `@db.Date` columns read back as UTC midnight; normalize to the YYYY-MM-DD key. */
 export function storedDateKey(value: Date | string): string {
-  return typeof value === 'string' ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  return typeof value === 'string'
+    ? value.slice(0, 10)
+    : value.toISOString().slice(0, 10);
 }
 
 /** Editable only while the session date is today. */

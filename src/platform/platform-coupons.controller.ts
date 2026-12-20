@@ -45,7 +45,11 @@ export class PlatformCouponsController {
     @Body() dto: UpdateCouponDto,
     @Req() request: Request,
   ) {
-    return this.platformOpsService.updateCoupon(id, dto, platformActor(request));
+    return this.platformOpsService.updateCoupon(
+      id,
+      dto,
+      platformActor(request),
+    );
   }
 
   @Delete(':id')

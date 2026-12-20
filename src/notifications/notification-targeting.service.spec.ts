@@ -14,15 +14,21 @@ describe('NotificationTargetingService guardian inclusion', () => {
         findUnique: jest.fn().mockResolvedValue({ userId: 'student-user' }),
       },
       studentGuardian: {
-        findMany: jest.fn().mockResolvedValue([
-          { guardian: { userId: 'guardian-user' } },
-          { guardian: { userId: null } },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { guardian: { userId: 'guardian-user' } },
+            { guardian: { userId: null } },
+          ]),
       },
     };
     const service = setup(db);
 
-    const userIds = await service.resolveTargetUserIds(TENANT, 'STUDENT', 'student-1');
+    const userIds = await service.resolveTargetUserIds(
+      TENANT,
+      'STUDENT',
+      'student-1',
+    );
 
     expect(userIds).toContain('student-user');
     expect(userIds).toContain('guardian-user');
@@ -36,18 +42,26 @@ describe('NotificationTargetingService guardian inclusion', () => {
   it('adds guardians of every enrolled student for a CLASS target', async () => {
     const db = {
       studentEnrollment: {
-        findMany: jest.fn().mockResolvedValue([{ studentId: 's-1' }, { studentId: 's-2' }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ studentId: 's-1' }, { studentId: 's-2' }]),
       },
       student: {
         findMany: jest.fn().mockResolvedValue([{ userId: 'student-user' }]),
       },
       studentGuardian: {
-        findMany: jest.fn().mockResolvedValue([{ guardian: { userId: 'guardian-user' } }]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ guardian: { userId: 'guardian-user' } }]),
       },
     };
     const service = setup(db);
 
-    const userIds = await service.resolveTargetUserIds(TENANT, 'CLASS', 'class-1');
+    const userIds = await service.resolveTargetUserIds(
+      TENANT,
+      'CLASS',
+      'class-1',
+    );
 
     expect(userIds).toContain('student-user');
     expect(userIds).toContain('guardian-user');
@@ -65,7 +79,11 @@ describe('NotificationTargetingService guardian inclusion', () => {
     };
     const service = setup(db);
 
-    const userIds = await service.resolveTargetUserIds(TENANT, 'CLASS', 'class-1');
+    const userIds = await service.resolveTargetUserIds(
+      TENANT,
+      'CLASS',
+      'class-1',
+    );
 
     expect(userIds).toEqual(['student-user']);
   });
